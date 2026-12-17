@@ -157,7 +157,7 @@ func BuildCapabilities(area Area, installed []string, contract Contract, catalog
 	for _, service := range ListVisibleServices(area, installed, contract) {
 		granted := scopes[service]
 		for _, op := range catalog.ListOperations(service) {
-			if slices.Contains(granted, op.Permission) {
+			if op.Permission == "" || slices.Contains(granted, op.Permission) {
 				caps.Operations = append(caps.Operations, op.ReadName())
 			}
 		}

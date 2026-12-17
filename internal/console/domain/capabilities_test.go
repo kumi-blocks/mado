@@ -124,3 +124,17 @@ func TestTheCatalogRefusesADuplicatedOperation(t *testing.T) {
 		t.Fatal("duplicate accepted")
 	}
 }
+
+func TestAnOperationForAnyTokenIsOfferedWhereTheServiceIsVisible(t *testing.T) {
+	catalog, err := NewCatalog([]Operation{
+		{Service: ServiceKagi, ID: "getScopeCatalog", Method: http.MethodGet, Path: "/v1/scopes"},
+		{Service: ServiceKura, ID: "readKuraAnything", Method: http.MethodGet, Path: "/kura/v1/anything"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := BuildCapabilities(AreaTenant, []string{ServiceKagi, ServiceKura}, buildContract(), catalog, map[string][]string{})
+	if want := []string{"kagi.getScopeCatalog"}; !slices.Equal(got.Operations, want) {
+		t.Errorf("operations = %v, want %v", got.Operations, want)
+	}
+}

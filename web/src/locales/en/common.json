@@ -1,0 +1,58 @@
+{
+  "product": "Kumi console",
+  "nav": {
+    "overview": "Overview",
+    "organization": "Organization",
+    "team": "Team",
+    "apps": "Apps"
+  },
+  "area": {
+    "tenant": "Organization",
+    "platform": "Kumi operations"
+  },
+  "session": {
+    "signOut": "Sign out",
+    "mfa": "Signed in with a second factor",
+    "noMfa": "Signed in without a second factor",
+    "otherTenant": "You are signed in to another organization",
+    "otherTenantDetail": "This link opens organization {{tenant}}. Sign in to it to go on.",
+    "signInHere": "Sign in to this organization"
+  },
+  "landing": {
+    "title": "Sign in to the Kumi console",
+    "tenant": "Organization ID",
+    "tenantHint": "The ID your administrator sent you, such as 0199...",
+    "continue": "Continue",
+    "last": "Continue with {{tenant}}",
+    "loginError": "The sign-in did not finish. Start again."
+  },
+  "overview": {
+    "title": "Overview",
+    "products": "Products",
+    "contracted": "Contracted",
+    "notContracted": "Not contracted",
+    "notInstalled": "Not installed",
+    "usageBlocked": "Usage blocked",
+    "contractUnavailable": "The contract could not be read, so only the organization is shown."
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "create": "Create",
+    "delete": "Delete",
+    "copy": "Copy",
+    "copied": "Copied",
+    "loadMore": "Load more",
+    "back": "Back",
+    "retry": "Try again"
+  },
+  "states": {
+    "loading": "Loading…",
+    "empty": "Nothing here yet.",
+    "notFound": "This page does not exist."
+  },
+  "problem": {
+    "trace": "Trace ID",
+    "copyTrace": "Copy the trace ID"
+  }
+}

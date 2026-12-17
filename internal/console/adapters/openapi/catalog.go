@@ -80,7 +80,12 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 }
 
 // readPermission is the one scope of the operation, whichever scheme declares it (bearer or DPoP).
+// readPermission answers the one scope an operation asks for, or "" for one that any token of the tenant may call.
+// Public operations and those that accept any of several scopes stay out of the console.
 func readPermission(security []map[string][]string) (string, bool) {
+	if len(security) == 0 {
+		return "", false
+	}
 	var scopes []string
 	for _, requirement := range security {
 		for _, s := range requirement {
@@ -91,8 +96,12 @@ func readPermission(security []map[string][]string) (string, bool) {
 			}
 		}
 	}
-	if len(scopes) != 1 {
+	switch len(scopes) {
+	case 0:
+		return "", true
+	case 1:
+		return scopes[0], true
+	default:
 		return "", false
 	}
-	return scopes[0], true
 }

@@ -13,3 +13,7 @@ coverage.html
 .DS_Store
 *.log
 .keys/
+/internal/platform/webui/dist/*
+!/internal/platform/webui/dist/.gitkeep
+/web/node_modules/
+/web/dist/

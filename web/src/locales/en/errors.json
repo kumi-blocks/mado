@@ -1,0 +1,11 @@
+{
+  "MADO-0001": "This action needs a second factor. Sign in again with it.",
+  "MADO-0002": "Your session ended. Sign in again.",
+  "MADO-0003": "The request did not come from this console. Reload the page.",
+  "MADO-0004": "The console does not offer this operation.",
+  "MADO-0005": "The sign-in did not finish. Start again.",
+  "MADO-0006": "That return address is not part of the console.",
+  "MADO-0007": "The product did not answer. Try again in a moment.",
+  "MADO-0008": "The request is too large.",
+  "unknown": "Something went wrong ({{status}})."
+}

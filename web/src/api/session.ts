@@ -1,0 +1,35 @@
+import {queryOptions, useQuery} from "@tanstack/react-query";
+import {bff, setCSRFToken} from "./client";
+import {readData} from "./problem";
+import type {components} from "./schema/mado";
+
+export type Me = components["schemas"]["MeBody"];
+
+export const meQuery = queryOptions({
+  queryKey: ["bff", "me"],
+  queryFn: async (): Promise<Me> => {
+    const me = await readData(bff.GET("/bff/me"));
+    setCSRFToken(me.csrf_token);
+    return me;
+  },
+  staleTime: 60_000,
+  retry: false,
+});
+
+export function useMe(): Me {
+  const {data} = useQuery(meQuery);
+  if (!data) {
+    throw new Error("useMe needs the tenant route, which loads /bff/me first");
+  }
+  return data;
+}
+
+// canCall answers whether the menu and the screens may offer an operation, named <service>.<operationId>.
+export function canCall(me: Me, operation: string): boolean {
+  return (me.operations ?? []).includes(operation);
+}
+
+export async function logout() {
+  const {logout_url: logoutURL} = await readData(bff.POST("/bff/logout"));
+  return logoutURL;
+}

@@ -2,6 +2,7 @@ package openapi
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/kumi-blocks/mado/contracts"
@@ -20,14 +21,17 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	perService := map[string]int{}
-	var money []string
+	var money, anyToken []string
 	for _, op := range ops {
 		perService[op.Service]++
 		if op.Money {
 			money = append(money, op.Service+"."+op.ID)
 		}
-		if op.Permission == "" || op.ID == "" {
-			t.Errorf("%+v has no permission or id", op)
+		if op.ID == "" {
+			t.Errorf("%+v has no id", op)
+		}
+		if op.Permission == "" {
+			anyToken = append(anyToken, op.Service+"."+op.ID)
 		}
 	}
 	for _, s := range services {
@@ -42,6 +46,9 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		if name[:5] != "kura." {
 			t.Errorf("%s is money outside Kura", name)
 		}
+	}
+	if !slices.Equal(anyToken, []string{"kagi.getScopeCatalog"}) {
+		t.Errorf("operations open to any token = %v", anyToken)
 	}
 }
 
@@ -60,12 +67,23 @@ func TestTheOwnTenantOfKanriIsInTheCatalog(t *testing.T) {
 	}
 }
 
-func TestAnOperationWithoutScopeIsNotForwarded(t *testing.T) {
+func TestPublicOperationsStayOutAndAnyTokenOperationsComeIn(t *testing.T) {
 	raw := []byte(`
 paths:
   /v1/public:
     get:
       operationId: readPublic
+  /v1/either:
+    get:
+      operationId: readEither
+      security:
+        - bearerAuth: [x:y:read]
+        - bearerAuth: [x:z:read]
+  /v1/catalog:
+    get:
+      operationId: readCatalog
+      security:
+        - bearerAuth: []
   /v1/private:
     get:
       operationId: readPrivate
@@ -76,7 +94,7 @@ paths:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ops) != 1 || ops[0].ID != "readPrivate" {
+	if len(ops) != 2 || ops[0].ID != "readCatalog" || ops[0].Permission != "" || ops[1].ID != "readPrivate" {
 		t.Fatalf("ops = %+v", ops)
 	}
 }

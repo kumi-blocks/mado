@@ -67,6 +67,24 @@ api-lint:
 PRODUCTS_DIR ?= ..
 CONTRACTS := kagi:kagi/kagi/api/openapi/kagi.v1.yaml kanri:kanri/api/openapi/kanri.v1.yaml kura:kura/api/openapi/kura.v1.yaml nagare:nagare/api/openapi/nagare.v1.yaml
 
+.PHONY: web web-install web-check
+
+WEBUI_DIST := internal/platform/webui/dist
+
+web-install:
+	cd web && bun install --frozen-lockfile
+
+# web builds the SPA and copies it where go:embed takes it into the binary (ADR 24, section 9).
+web: web-install
+	cd web && bun run build
+	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
+	cp -R web/dist/. $(WEBUI_DIST)/
+
+# web-check is the CI of the SPA: lint, types, tests, and the generated API types match the contracts.
+web-check: web-install
+	cd web && bun run api && git diff --exit-code -- src/api/schema
+	cd web && bun run lint && bun run typecheck && bun run test
+
 .PHONY: contracts contracts-check
 
 # contracts copies the OpenAPI document of each product next to this repository (ADR 24, section 3).

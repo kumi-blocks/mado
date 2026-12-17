@@ -17,7 +17,7 @@ import (
 const (
 	SecurityScheme = "sessionCookie"
 	SessionCookie  = "__Host-mado"
-	contentPolicy  = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; form-action 'self'"
+	contentPolicy  = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'"
 )
 
 // Register adds operations to api.

@@ -311,13 +311,19 @@ func newFakeProduct(t *testing.T, origin func() string) http.Handler {
 				"products": contractedProducts(claims.TenantID)})
 			return
 		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v1/scopes" {
+			writeJSON(w, http.StatusOK, map[string]any{"profiles": []any{}, "modules": []any{map[string]any{"module": "kagi",
+				"block": "kagi", "scopes": []any{map[string]any{"name": "kagi:users:read", "description": "Read people"}}}}})
+			return
+		}
 		w.Header().Set("Set-Cookie", "product=leak")
 		status := http.StatusOK
 		if r.Method == http.MethodPost {
 			status = http.StatusCreated
 		}
 		writeJSON(w, status, map[string]any{"path": r.URL.Path, "query": r.URL.RawQuery, "scopes": claims.Scopes,
-			"idempotency_key": r.Header.Get("Idempotency-Key"), "cookie": r.Header.Get("Cookie")})
+			"idempotency_key": r.Header.Get("Idempotency-Key"), "cookie": r.Header.Get("Cookie"),
+			"data": []any{}, "page": map[string]any{"has_more": false}})
 	})
 }
 
