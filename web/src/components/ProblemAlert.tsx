@@ -5,6 +5,7 @@ import {toast} from "sonner";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {ApiError} from "@/api/problem";
+import {leaveForLogin} from "@/queryClient";
 
 // translateProblem picks the console's text for the code, and the product's own detail otherwise.
 export function translateProblem(error: unknown, t: TFunction): string {
@@ -45,6 +46,9 @@ export function ProblemAlert({error}: {error: unknown}) {
 }
 
 export function notifyProblem(error: unknown, t: TFunction) {
+  if (leaveForLogin(error)) {
+    return;
+  }
   const traceId = error instanceof ApiError ? error.traceId : "";
   toast.error(translateProblem(error, t), traceId ? {description: `${t("problem.trace")}: ${traceId}`} : undefined);
 }

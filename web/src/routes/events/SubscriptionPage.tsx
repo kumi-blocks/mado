@@ -370,6 +370,7 @@ function ReplayDialog({subscriptionId}: {subscriptionId: string}) {
       description={t("deliveries.replayHint")}
       submitLabel={t("deliveries.replay")}
       icon={null}
+      triggerVariant="outline"
       open={open}
       onOpenChange={setOpen}
       pending={replay.isPending}

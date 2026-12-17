@@ -62,8 +62,8 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request) error {
 	if !ok || !domain.IsReachable(s.Area, service) {
 		return errs.New(domain.ErrOperationNotDeclared, r.Method+" "+path+" is not an operation of "+service)
 	}
-	if op.Money && !s.HasMFA() {
-		return errs.New(domain.ErrStepUpRequired, "moving money needs the second factor")
+	if op.NeedsMFA && !s.HasMFA() {
+		return errs.New(domain.ErrStepUpRequired, op.ReadName()+" needs the second factor")
 	}
 	body, err := readBody(r)
 	if err != nil {

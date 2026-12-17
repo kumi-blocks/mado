@@ -128,7 +128,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 }
 
 // listContracted is every installed product whose contract the console carries; one without a contract here is
-// still installed, but nothing of it is forwarded until the copy arrives (the Kiroku today).
+// still installed, but nothing of it is forwarded until the copy arrives.
 func listContracted(installed []string) []string {
 	var out []string
 	for _, s := range installed {

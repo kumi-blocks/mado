@@ -3,13 +3,14 @@ package openapi
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/kumi-blocks/mado/contracts"
 	"github.com/kumi-blocks/mado/internal/console/domain"
 )
 
-var services = []string{domain.ServiceKagi, domain.ServiceKanri, domain.ServiceKura, domain.ServiceNagare}
+var services = []string{domain.ServiceKagi, domain.ServiceKanri, domain.ServiceKura, domain.ServiceNagare, domain.ServiceKiroku}
 
 // The real contracts load into one catalog without conflicting patterns.
 func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
@@ -21,11 +22,11 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	perService := map[string]int{}
-	var money, anyToken []string
+	var withMFA, anyToken []string
 	for _, op := range ops {
 		perService[op.Service]++
-		if op.Money {
-			money = append(money, op.Service+"."+op.ID)
+		if op.NeedsMFA {
+			withMFA = append(withMFA, op.Service+"."+op.ID)
 		}
 		if op.ID == "" {
 			t.Errorf("%+v has no id", op)
@@ -39,12 +40,15 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 			t.Errorf("%s has no operation", s)
 		}
 	}
-	if len(money) == 0 {
-		t.Error("no Kura operation is marked as money")
+	for _, name := range []string{"kura.createTransaction", "kanri.suspendTenant", "kanri.reactivateTenant",
+		"kanri.requestTenantClose", "kanri.approveTenantClose"} {
+		if !slices.Contains(withMFA, name) {
+			t.Errorf("%s does not ask for the second factor", name)
+		}
 	}
-	for _, name := range money {
-		if name[:5] != "kura." {
-			t.Errorf("%s is money outside Kura", name)
+	for _, name := range withMFA {
+		if !strings.HasPrefix(name, "kura.") && !strings.HasPrefix(name, "kanri.") {
+			t.Errorf("%s asks for the second factor outside Kura and the tenant lifecycle", name)
 		}
 	}
 	if !slices.Equal(anyToken, []string{"kagi.getScopeCatalog"}) {

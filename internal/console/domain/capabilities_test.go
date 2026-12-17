@@ -13,7 +13,7 @@ var testOperations = []Operation{
 	{Service: ServiceKanri, ID: "listTenants", Method: http.MethodGet, Path: "/kanri/v1/tenants", Permission: "kanri:tenants:read"},
 	{Service: ServiceKura, ID: "listLedgers", Method: http.MethodGet, Path: "/kura/v1/ledgers", Permission: "kura:ledgers:read"},
 	{Service: ServiceKura, ID: "createTransaction", Method: http.MethodPost, Path: "/kura/v1/ledgers/{ledger_id}/transactions",
-		Permission: "kura:transactions:write", Money: true},
+		Permission: "kura:transactions:write", NeedsMFA: true},
 	{Service: ServiceNagare, ID: "listSubscriptions", Method: http.MethodGet, Path: "/nagare/v1/subscriptions", Permission: "nagare:subscriptions:read"},
 }
 
@@ -103,7 +103,7 @@ func TestThePlatformAreaNeverReachesCustomerProducts(t *testing.T) {
 func TestTheCatalogMatchesOnlyDeclaredOperations(t *testing.T) {
 	catalog := newTestCatalog(t)
 	op, ok := catalog.FindOperation(ServiceKura, http.MethodPost, "/kura/v1/ledgers/0199/transactions")
-	if !ok || op.ID != "createTransaction" || !op.Money {
+	if !ok || op.ID != "createTransaction" || !op.NeedsMFA {
 		t.Fatalf("op = %+v, %v", op, ok)
 	}
 	for _, c := range []struct{ service, method, path string }{

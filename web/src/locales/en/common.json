@@ -10,7 +10,13 @@
     "assets": "Assets",
     "events": "Events",
     "subscriptions": "Subscriptions",
-    "stream": "Events"
+    "stream": "Events",
+    "operations": "Operations",
+    "tenants": "Tenants",
+    "plans": "Plans",
+    "audit": "Audit",
+    "trail": "Trail",
+    "auditSettings": "Settings"
   },
   "area": {
     "tenant": "Organization",

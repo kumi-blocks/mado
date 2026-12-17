@@ -61,7 +61,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the audit log, newest first */
+        /**
+         * List the audit log, newest first
+         * @deprecated
+         * @description Deprecated: the tenant's audit trail is in Kiroku, GET /kiroku/v1/entries?source=kagi, which also proves it was not changed. This route answers until the console reads from Kiroku.
+         */
         get: operations["listAudit"];
         put?: never;
         post?: never;
@@ -1310,6 +1314,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    Deprecation?: string;
+                    Link?: string;
                     [name: string]: unknown;
                 };
                 content: {

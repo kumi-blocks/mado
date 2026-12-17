@@ -20,6 +20,12 @@ import {TransactionPage} from "@/routes/ledger/TransactionPage";
 import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
+import {PlansPage} from "@/routes/ops/PlansPage";
+import {TenantPage} from "@/routes/ops/TenantPage";
+import {TenantsPage} from "@/routes/ops/TenantsPage";
+import {EntryPage} from "@/routes/audit/EntryPage";
+import {SettingsPage} from "@/routes/audit/SettingsPage";
+import {TrailPage} from "@/routes/audit/TrailPage";
 import {ProblemAlert} from "@/components/ProblemAlert";
 
 interface RouterContext {
@@ -97,6 +103,25 @@ const subscriptionRoute = createRoute({
 });
 const eventsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/events", component: EventsPage});
 
+const tenantsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ops/tenants", component: TenantsPage});
+const opsTenantRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/ops/tenants/$tenantId",
+  component: TenantPage,
+});
+const plansRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ops/plans", component: PlansPage});
+const trailRoute = createRoute({getParentRoute: () => tenantRoute, path: "/audit", component: TrailPage});
+const entryRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/audit/entries/$entryId",
+  component: EntryPage,
+});
+const auditSettingsRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/audit/settings",
+  component: SettingsPage,
+});
+
 export const routeTree = rootRoute.addChildren([
   landingRoute,
   tenantRoute.addChildren([
@@ -113,6 +138,12 @@ export const routeTree = rootRoute.addChildren([
     subscriptionsRoute,
     subscriptionRoute,
     eventsRoute,
+    tenantsRoute,
+    opsTenantRoute,
+    plansRoute,
+    trailRoute,
+    entryRoute,
+    auditSettingsRoute,
   ]),
 ]);
 

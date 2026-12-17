@@ -23,6 +23,7 @@ interface FormDialogProps {
   submitLabel?: string;
   wide?: boolean;
   icon?: ReactNode;
+  triggerVariant?: "default" | "outline" | "destructive";
   children: ReactNode;
 }
 
@@ -36,13 +37,14 @@ export function FormDialog({
   submitLabel,
   wide,
   icon = <PlusIcon />,
+  triggerVariant = "default",
   children,
 }: FormDialogProps) {
   const {t} = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={icon ? "default" : "outline"}>
+        <Button variant={triggerVariant} size={triggerVariant === "default" ? "default" : "sm"}>
           {icon}
           {label}
         </Button>

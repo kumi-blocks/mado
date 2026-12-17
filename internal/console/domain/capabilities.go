@@ -29,7 +29,7 @@ type Operation struct {
 	Method     string
 	Path       string
 	Permission string
-	Money      bool
+	NeedsMFA   bool
 }
 
 // ReadName is the name the SPA knows the operation by.

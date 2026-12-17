@@ -73,7 +73,7 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 				return nil, fmt.Errorf("%s %s has no operationId", strings.ToUpper(method), path)
 			}
 			ops = append(ops, domain.Operation{Service: service, ID: entry.OperationID, Method: strings.ToUpper(method), Path: path,
-				Permission: permission, Money: auth.IsMoneyPermission(auth.Permission(permission))})
+				Permission: permission, NeedsMFA: needsMFA(permission)})
 		}
 	}
 	return ops, nil
@@ -104,4 +104,12 @@ func readPermission(security []map[string][]string) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+// lifecyclePermissions change whether a whole tenant works. Kanri refuses them without the second factor with its own
+// 403 KANRI-0003 instead of the 401 of RFC 9470, so the console asks for the step-up before forwarding them.
+var lifecyclePermissions = []string{"kanri:tenants:lifecycle"}
+
+func needsMFA(permission string) bool {
+	return auth.IsMoneyPermission(auth.Permission(permission)) || slices.Contains(lifecyclePermissions, permission)
 }

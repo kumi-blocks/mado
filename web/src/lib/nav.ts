@@ -51,6 +51,27 @@ const sections: NavSection[] = [
       {key: "stream", label: "nav.stream", to: "/t/$tenant/events", operation: "nagare.listEvents"},
     ],
   },
+  {
+    key: "audit",
+    label: "nav.audit",
+    items: [
+      {key: "trail", label: "nav.trail", to: "/t/$tenant/audit", operation: "kiroku.listEntries"},
+      {
+        key: "auditSettings",
+        label: "nav.auditSettings",
+        to: "/t/$tenant/audit/settings",
+        operation: "kiroku.getSettings",
+      },
+    ],
+  },
+  {
+    key: "operations",
+    label: "nav.operations",
+    items: [
+      {key: "tenants", label: "nav.tenants", to: "/t/$tenant/ops/tenants", operation: "kanri.listTenants"},
+      {key: "plans", label: "nav.plans", to: "/t/$tenant/ops/plans", operation: "kanri.listPlans"},
+    ],
+  },
 ];
 
 export function buildMenu(me: Me): NavSection[] {

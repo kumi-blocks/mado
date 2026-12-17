@@ -7,5 +7,10 @@
   "MADO-0006": "That return address is not part of the console.",
   "MADO-0007": "The product did not answer. Try again in a moment.",
   "MADO-0008": "The request is too large.",
+  "KANRI-0002": "The tenant is not in a state that allows this.",
+  "KANRI-0003": "This action needs a second factor. Sign in again with it.",
+  "KANRI-0004": "There is no close request to approve, it expired, or you asked for it yourself: another operator must approve.",
+  "KANRI-0006": "That plan does not exist.",
+  "KIROKU-0004": "This installation has no object storage, so it cannot export.",
   "unknown": "Something went wrong ({{status}})."
 }

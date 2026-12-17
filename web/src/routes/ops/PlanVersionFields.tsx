@@ -1,0 +1,65 @@
+import {useQuery} from "@tanstack/react-query";
+import {useTranslation} from "react-i18next";
+import {Input} from "@/components/ui/input";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Field} from "@/components/Field";
+import {ProblemAlert} from "@/components/ProblemAlert";
+import {plansQuery} from "./queries";
+
+export interface PlanChoice {
+  planId: string;
+  version: string;
+}
+
+export function PlanVersionFields({
+  value,
+  onChange,
+  error,
+}: {
+  value: PlanChoice;
+  onChange: (value: PlanChoice) => void;
+  error?: string;
+}) {
+  const {t} = useTranslation("ops");
+  const {data, error: failure} = useQuery(plansQuery);
+  const plans = (data?.plans ?? []).filter((plan) => plan.latest_version > 0);
+  if (failure) return <ProblemAlert error={failure} />;
+  return (
+    <div className="grid grid-cols-[2fr_1fr] gap-3">
+      <Field id="contract-plan" label={t("tenants.plan")} error={error}>
+        <Select
+          value={value.planId}
+          onValueChange={(planId) =>
+            onChange({planId, version: String(plans.find((plan) => plan.id === planId)?.latest_version ?? "")})
+          }
+        >
+          <SelectTrigger id="contract-plan" className="w-full">
+            <SelectValue placeholder={t("tenants.pickPlan")} />
+          </SelectTrigger>
+          <SelectContent>
+            {plans.map((plan) => (
+              <SelectItem key={plan.id} value={plan.id}>
+                {`${plan.name} (${plan.id})`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field id="contract-version" label={t("tenants.version")}>
+        <Input
+          id="contract-version"
+          type="number"
+          min={1}
+          value={value.version}
+          onChange={(event) => onChange({...value, version: event.target.value})}
+        />
+      </Field>
+      {data && plans.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">{t("tenants.noPlan")}</p>}
+    </div>
+  );
+}
+
+export function readPlanVersion(choice: PlanChoice): number {
+  const version = Number(choice.version);
+  return choice.planId && Number.isInteger(version) && version >= 1 ? version : 0;
+}

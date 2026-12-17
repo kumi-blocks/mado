@@ -270,6 +270,30 @@ func TestTheOperatorAreaReachesOnlyKagiAndKanri(t *testing.T) {
 	}
 }
 
+func TestTheTenantLifecycleAsksTheOperatorForTheSecondFactor(t *testing.T) {
+	h := newHarness(t)
+	h.kagi.setNextLogin("operator", "pwd")
+	b := h.newBrowser()
+	b.login("tenant=" + h.platform.String())
+	me, _ := b.readMe()
+	if me.MFA || !slices.Contains(me.Operations, "kanri.suspendTenant") {
+		t.Fatalf("me = %+v", me)
+	}
+	suspend := "/api/kanri/kanri/v1/tenants/" + ids.NewV7().String() + "/suspend"
+	status, body, _ := b.call(call{method: http.MethodPost, path: suspend, body: `{"reason":"request"}`})
+	if status != http.StatusUnauthorized || body["code"] != "MADO-0001" {
+		t.Fatalf("suspend without mfa = %d %v", status, body)
+	}
+	h.kagi.setNextLogin("operator", "pwd", "otp", "mfa")
+	b.login("step_up=1&return_to=/t/" + h.platform.String() + "/ops/tenants")
+	if after, _ := b.readMe(); !after.MFA {
+		t.Fatalf("after step-up = %+v", after)
+	}
+	if status, body, _ = b.call(call{method: http.MethodPost, path: suspend, body: `{"reason":"request"}`}); status >= 300 {
+		t.Errorf("suspend after step-up = %d %v", status, body)
+	}
+}
+
 func TestDisablingThePersonInKagiEndsTheConsoleSession(t *testing.T) {
 	h := newHarness(t)
 	tenant := ids.NewV7()

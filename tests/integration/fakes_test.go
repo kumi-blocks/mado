@@ -30,7 +30,7 @@ import (
 // scopesByResource is what Kagi grants a tenant admin per product.
 var scopesByResource = map[string][]string{
 	"urn:kumi:kagi":   {"kagi:users:read", "kagi:users:write", "kagi:apps:read", "kagi:apps:write"},
-	"urn:kumi:kanri":  {"kanri:tenant:read", "kanri:tenants:read", "kanri:tenants:lifecycle"},
+	"urn:kumi:kanri":  {"kanri:tenant:read", "kanri:tenants:read", "kanri:tenants:write", "kanri:tenants:lifecycle", "kanri:plans:read"},
 	"urn:kumi:kura":   {"kura:ledgers:read", "kura:transactions:write"},
 	"urn:kumi:nagare": {"nagare:subscriptions:read", "nagare:subscriptions:write"},
 }

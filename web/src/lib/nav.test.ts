@@ -35,4 +35,17 @@ describe("the menu", () => {
   it("shows both when both are contracted", () => {
     expect(sectionsOf(["kagi.listUsers", ...kura, ...nagare])).toEqual(["home", "organization", "ledger", "events"]);
   });
+
+  it("shows the operator the operations and never a customer product", () => {
+    const menu = buildMenu(buildMe(["kagi.listUsers", "kanri.listTenants", "kanri.listPlans"], {area: "platform"}));
+    expect(menu.map((section) => section.key)).toEqual(["home", "organization", "operations"]);
+  });
+
+  it("shows the audit when Kiroku is contracted", () => {
+    expect(sectionsOf(["kagi.listUsers", "kiroku.listEntries", "kiroku.getSettings"])).toEqual([
+      "home",
+      "organization",
+      "audit",
+    ]);
+  });
 });
