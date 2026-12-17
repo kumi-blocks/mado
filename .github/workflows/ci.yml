@@ -1,0 +1,65 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**.md', 'docs/**']
+  push:
+    branches: [develop]
+    paths-ignore: ['**.md', 'docs/**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    if: ${{ !github.event.pull_request.draft && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
+    uses: kumi-blocks/tools/.github/workflows/go-ci.yml@develop
+    with:
+      integration-targets: '["test-integration"]'
+    secrets: inherit
+
+  contracts:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: mado
+      - name: Check out the products at develop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for repo in kagi kanri kura nagare; do
+            git clone --depth 1 --branch develop "https://x-access-token:${GH_TOKEN}@github.com/kumi-blocks/${repo}.git" "${repo}"
+          done
+      - name: The copied contracts are the products' own
+        run: make -C mado contracts-check PRODUCTS_DIR=..
+
+  ci-ok:
+    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
+    needs: [go, contracts]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All CI jobs passed
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: test "$FAILED" = false
+
+  cd:
+    needs: [go, ci-ok]
+    if: ${{ !failure() && !cancelled() && !github.event.pull_request.draft && (github.base_ref == 'develop' || github.ref == 'refs/heads/develop') }}
+    uses: kumi-blocks/tools/.github/workflows/cd.yml@develop
+    permissions:
+      contents: read
+      packages: write
+    with:
+      images: '[{"name": "platform-mado", "target": "service"}]'
+      gitops-file: environments/dev/platform-mado/image.yaml
+      argocd-app: dev-platform-mado
+    secrets: inherit

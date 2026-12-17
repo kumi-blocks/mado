@@ -1,0 +1,200 @@
+// Package bootstrap builds the console from its configuration: the API (/bff, /api and the SPA) and the worker
+// that sweeps old sessions, in one binary (ADR 24, section 1).
+package bootstrap
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/kumi-blocks/libs/kumi-core/go/clock"
+	"github.com/kumi-blocks/libs/kumi-core/go/ids"
+	"github.com/kumi-blocks/libs/kumi-keys/go/keys"
+	"github.com/kumi-blocks/libs/kumi-keys/go/keys/localkey"
+	"github.com/kumi-blocks/libs/kumi-keys/go/keys/vaulttransit"
+	"github.com/kumi-blocks/libs/kumi-runtime/go/app"
+	"github.com/kumi-blocks/libs/kumi-runtime/go/config"
+	"github.com/kumi-blocks/libs/kumi-store/go/postgres"
+
+	"github.com/kumi-blocks/mado/contracts"
+	"github.com/kumi-blocks/mado/internal/console/adapters/contract"
+	"github.com/kumi-blocks/mado/internal/console/adapters/kagi"
+	"github.com/kumi-blocks/mado/internal/console/adapters/openapi"
+	sessionspg "github.com/kumi-blocks/mado/internal/console/adapters/postgres"
+	"github.com/kumi-blocks/mado/internal/console/adapters/upstream"
+	"github.com/kumi-blocks/mado/internal/console/command"
+	"github.com/kumi-blocks/mado/internal/console/domain"
+	"github.com/kumi-blocks/mado/internal/console/httpapi"
+	"github.com/kumi-blocks/mado/internal/console/proxy"
+	"github.com/kumi-blocks/mado/internal/console/query"
+	"github.com/kumi-blocks/mado/internal/platform/httpkit"
+	"github.com/kumi-blocks/mado/internal/platform/pgtx"
+	"github.com/kumi-blocks/mado/internal/platform/webui"
+)
+
+const serviceName = "platform-mado"
+
+func Run(ctx context.Context, version string) error {
+	a, err := app.New(ctx, app.Options{ServiceName: serviceName, Version: version})
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load[Config]()
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.NewPool(ctx, cfg.Database)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	a.AddReadinessCheck("postgres", postgres.NewReadinessCheck(pool))
+	keysCfg, err := keys.ConfigFromEnv()
+	if err != nil {
+		return err
+	}
+	k, err := keys.Open(ctx, keysCfg, localkey.Factory{}, vaulttransit.Factory{})
+	if err != nil {
+		return err
+	}
+	store := sessionspg.NewStore(pgtx.New(pool), k.Cipher())
+	if a.RunMode().RunsAPI() {
+		if err = addAPI(ctx, a, cfg, store, k.Signer()); err != nil {
+			return err
+		}
+	}
+	if a.RunMode().RunsWorker() {
+		sweep := command.NewSweepSessions(store, store, clock.System(), a.Logger())
+		a.AddWorker(app.NewPollingLoop("session-sweep", cfg.SweepEvery, a.Logger(), sweep.Execute))
+	}
+	return a.Run(ctx)
+}
+
+// Console is every piece of the API, built from its ports so the tests can build it over fakes.
+type Console struct {
+	Handlers httpapi.Handlers
+	Guard    *httpapi.Guard
+	Proxy    *proxy.Handler
+}
+
+type ConsoleDeps struct {
+	Store            *sessionspg.Store
+	Identity         *kagi.Client
+	Upstream         *upstream.Client
+	Contract         contract.Config
+	PlatformTenantID ids.UUID
+	PublicOrigin     string
+	Clock            clock.Clock
+	Logger           *slog.Logger
+}
+
+func NewConsole(d ConsoleDeps) (*Console, error) {
+	installed := d.Upstream.ListInstalled()
+	sort.Strings(installed)
+	operations, err := openapi.ReadOperations(contracts.FS, listContracted(installed))
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := domain.NewCatalog(operations)
+	if err != nil {
+		return nil, err
+	}
+	login := command.LoginDeps{UnitOfWork: d.Store, Logins: d.Store, Sessions: d.Store, Identity: d.Identity, Clock: d.Clock,
+		Logger: d.Logger, PlatformTenantID: d.PlatformTenantID}
+	caller := command.NewCallProduct(command.CallProductDeps{UnitOfWork: d.Store, Sessions: d.Store, Identity: d.Identity,
+		Upstream: d.Upstream, Clock: d.Clock, Logger: d.Logger})
+	contracts, err := contract.NewSource(d.Contract, caller, d.Clock)
+	if err != nil {
+		return nil, err
+	}
+	guard := httpapi.NewGuard(d.Store, d.Clock, strings.TrimSuffix(d.PublicOrigin, "/"), d.Logger)
+	return &Console{
+		Guard: guard,
+		Proxy: proxy.NewHandler(catalog, caller, d.Logger),
+		Handlers: httpapi.Handlers{
+			StartLogin:  command.NewStartLogin(login),
+			FinishLogin: command.NewFinishLogin(login),
+			Logout:      command.NewLogout(login),
+			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Tokens: caller, Catalog: catalog, Installed: installed,
+				Logger: d.Logger}),
+			Guard:      guard,
+			ClientKeys: d.Identity.ListClientKeys,
+			Logger:     d.Logger,
+		},
+	}, nil
+}
+
+// listContracted is every installed product whose contract the console carries; one without a contract here is
+// still installed, but nothing of it is forwarded until the copy arrives (the Kiroku today).
+func listContracted(installed []string) []string {
+	var out []string
+	for _, s := range installed {
+		if _, err := contracts.FS.Open(s + ".v1.yaml"); err == nil {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// NewRouter puts the guard in front of /bff and /api, and serves the SPA everywhere else.
+func (c *Console) NewRouter() (http.Handler, error) {
+	spa, err := webui.NewHandler()
+	if err != nil {
+		return nil, err
+	}
+	mux := http.NewServeMux()
+	c.Handlers.MountBrowserRoutes(mux)
+	httpkit.NewAPI(guardedMux{ServeMux: mux, guard: c.Guard}, httpapi.ListCatalog(), c.Handlers.Register)
+	mux.Handle(proxy.Prefix, c.Guard.Wrap(c.Proxy))
+	mux.Handle("/", spa)
+	return httpkit.AddSecurityHeaders(mux), nil
+}
+
+// guardedMux puts the session guard in front of every route huma registers.
+type guardedMux struct {
+	*http.ServeMux
+	guard *httpapi.Guard
+}
+
+func (m guardedMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	m.Handle(pattern, m.guard.Wrap(http.HandlerFunc(handler)))
+}
+
+var _ humago.Mux = guardedMux{}
+
+func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store, signer keys.Signer) error {
+	if err := cfg.checkAPI(); err != nil {
+		return err
+	}
+	platform, err := cfg.readPlatformTenant()
+	if err != nil {
+		return err
+	}
+	identity := kagi.NewClient(cfg.Kagi, cfg.PublicOrigin, signer, clock.System())
+	if err = identity.EnsureClientKey(ctx); err != nil {
+		return err
+	}
+	up, err := upstream.NewClient(cfg.readUpstreams())
+	if err != nil {
+		return err
+	}
+	console, err := NewConsole(ConsoleDeps{Store: store, Identity: identity, Upstream: up, Contract: cfg.Contract,
+		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, Clock: clock.System(), Logger: a.Logger()})
+	if err != nil {
+		return err
+	}
+	router, err := console.NewRouter()
+	if err != nil {
+		return err
+	}
+	a.AddHTTPAPI("http-api", router)
+	return nil
+}
+
+// ExportSpec is the OpenAPI document of /bff, from routes registered on a mux thrown away.
+func ExportSpec() ([]byte, error) {
+	return httpkit.ExportSpec(httpapi.ListCatalog(), httpapi.Handlers{}.Register)
+}
