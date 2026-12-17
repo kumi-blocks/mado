@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it, vi} from "vitest";
+import {afterEach, assert, describe, expect, it, vi} from "vitest";
 import {bff, CSRF_HEADER, kagi, setCSRFToken} from "./client";
 import {ApiError, isApiError, readData, STEP_UP_REQUIRED} from "./problem";
 import {leaveForLogin, readTenantFromPath} from "@/queryClient";
@@ -27,26 +27,31 @@ describe("the client", () => {
   });
 
   it("turns a problem into an ApiError with its code and trace", async () => {
-    stubFetch(() => ({status: 409, body: {code: "KAGI-0102", title: "Conflict", detail: "username taken", trace_id: "trace-1"}}));
-    const failure = await readData(kagi.POST("/v1/users", {body: {username: "a", password: "b"}})).catch((e: unknown) => e);
-    expect(failure).toBeInstanceOf(ApiError);
+    stubFetch(() => ({
+      status: 409,
+      body: {code: "KAGI-0102", title: "Conflict", detail: "username taken", trace_id: "trace-1"},
+    }));
+    const failure = await readData(kagi.POST("/v1/users", {body: {username: "a", password: "b"}})).catch(
+      (e: unknown) => e,
+    );
+    assert(failure instanceof ApiError);
     expect(isApiError(failure, "KAGI-0102")).toBe(true);
-    expect((failure as ApiError).traceId).toBe("trace-1");
-    expect((failure as ApiError).status).toBe(409);
+    expect(failure.traceId).toBe("trace-1");
+    expect(failure.status).toBe(409);
   });
 });
 
 describe("leaving for the login", () => {
   it("asks Kagi for the second factor and comes back to the same page", () => {
-    const assign = vi.fn();
-    vi.stubGlobal("location", {...window.location, pathname: "/t/x/org/users", search: "?a=1", assign});
+    const assign = vi.fn<(url: string) => void>();
+    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/t/x/org/users", search: "?a=1", assign});
     expect(leaveForLogin(new ApiError(401, {code: STEP_UP_REQUIRED}))).toBe(true);
     expect(assign).toHaveBeenCalledWith("/bff/login?step_up=1&return_to=%2Ft%2Fx%2Forg%2Fusers%3Fa%3D1");
   });
 
   it("signs in again to the tenant of the URL when the session ended", () => {
-    const assign = vi.fn();
-    vi.stubGlobal("location", {...window.location, pathname: "/t/abc/org/apps", search: "", assign});
+    const assign = vi.fn<(url: string) => void>();
+    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/t/abc/org/apps", search: "", assign});
     expect(leaveForLogin(new ApiError(401, {code: "MADO-0002"}))).toBe(true);
     expect(assign).toHaveBeenCalledWith("/bff/login?tenant=abc&return_to=%2Ft%2Fabc%2Forg%2Fapps");
   });

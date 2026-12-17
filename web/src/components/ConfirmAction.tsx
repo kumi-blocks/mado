@@ -11,6 +11,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {Button} from "@/components/ui/button";
+import {PendingButton} from "@/components/PendingButton";
 
 interface ConfirmActionProps {
   label: string;
@@ -53,9 +54,13 @@ export function ConfirmAction({label, description, onConfirm, destructive, icon}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t("actions.cancel")}</AlertDialogCancel>
-          <Button variant={destructive ? "destructive" : "default"} loading={busy} onClick={() => void confirm()}>
+          <PendingButton
+            variant={destructive ? "destructive" : "default"}
+            pending={busy}
+            onClick={() => void confirm()}
+          >
             {label}
-          </Button>
+          </PendingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

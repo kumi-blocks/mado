@@ -80,10 +80,10 @@ web: web-install
 	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
 	cp -R web/dist/. $(WEBUI_DIST)/
 
-# web-check is the CI of the SPA: lint, types, tests, and the generated API types match the contracts.
+# web-check is the CI of the SPA: format, lint, types, tests, and the generated API types match the contracts.
 web-check: web-install
 	cd web && bun run api && git diff --exit-code -- src/api/schema
-	cd web && bun run lint && bun run typecheck && bun run test
+	cd web && bun run format:check && bun run lint && bun run typecheck && bun run test
 
 .PHONY: contracts contracts-check
 

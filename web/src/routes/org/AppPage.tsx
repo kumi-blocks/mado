@@ -1,10 +1,11 @@
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {ArrowLeft, Trash2} from "lucide-react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
+import {PendingButton} from "@/components/PendingButton";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Skeleton} from "@/components/ui/skeleton";
 import {PageHeader} from "@/components/layout/Shell";
@@ -12,10 +13,10 @@ import {ConfirmAction} from "@/components/ConfirmAction";
 import {formatDate} from "@/components/Field";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {kagi} from "@/api/client";
-import {readData} from "@/api/problem";
+import {readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ScopePicker} from "./AccessPicker";
-import {appQuery} from "./queries";
+import {type App, appQuery} from "./queries";
 
 export function AppPage() {
   const {t} = useTranslation("org");
@@ -25,23 +26,10 @@ export function AppPage() {
   const {tenant, appId} = useParams({from: "/t/$tenant/org/apps/$appId"});
   const queryClient = useQueryClient();
   const {data: app, error, isPending} = useQuery(appQuery(appId));
-  const [scopes, setScopes] = useState<string[]>([]);
-  useEffect(() => setScopes(app?.scopes ?? []), [app]);
-  const editable = canCall(me, "kagi.replaceAppScopes");
-
-  const save = useMutation({
-    mutationFn: () => readData(kagi.PUT("/v1/apps/{app_id}/scopes", {params: {path: {app_id: appId}}, body: {scopes}})),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData(appQuery(appId).queryKey, updated);
-      await queryClient.invalidateQueries({queryKey: ["kagi", "apps"], exact: true});
-      toast.success(t("apps.saved"));
-    },
-    onError: (failure) => notifyProblem(failure, tc),
-  });
 
   const remove = async () => {
     try {
-      await readData(kagi.DELETE("/v1/apps/{app_id}", {params: {path: {app_id: appId}}}));
+      await sendCommand(kagi.DELETE("/v1/apps/{app_id}", {params: {path: {app_id: appId}}}));
     } catch (failure) {
       notifyProblem(failure, tc);
       throw failure;
@@ -95,22 +83,43 @@ export function AppPage() {
             </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("apps.scopes")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            <ScopePicker value={scopes} onChange={setScopes} disabled={!editable} />
-            {editable && (
-              <div>
-                <Button loading={save.isPending} onClick={() => save.mutate()}>
-                  {tc("actions.save")}
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <AppScopesCard key={(app.scopes ?? []).join(" ")} app={app} editable={canCall(me, "kagi.replaceAppScopes")} />
       </div>
     </>
+  );
+}
+
+// AppScopesCard edits a copy of the app's scopes; a new key from the saved app starts the copy again.
+function AppScopesCard({app, editable}: {app: App; editable: boolean}) {
+  const {t} = useTranslation("org");
+  const {t: tc} = useTranslation();
+  const queryClient = useQueryClient();
+  const [scopes, setScopes] = useState(app.scopes ?? []);
+  const save = useMutation({
+    mutationFn: () =>
+      readData(kagi.PUT("/v1/apps/{app_id}/scopes", {params: {path: {app_id: app.app_id}}, body: {scopes}})),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(appQuery(app.app_id).queryKey, updated);
+      await queryClient.invalidateQueries({queryKey: ["kagi", "apps"], exact: true});
+      toast.success(t("apps.saved"));
+    },
+    onError: (failure) => notifyProblem(failure, tc),
+  });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t("apps.scopes")}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <ScopePicker value={scopes} onChange={setScopes} disabled={!editable} />
+        {editable && (
+          <div>
+            <PendingButton pending={save.isPending} onClick={() => save.mutate()}>
+              {tc("actions.save")}
+            </PendingButton>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

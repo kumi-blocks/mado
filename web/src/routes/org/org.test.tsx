@@ -9,8 +9,17 @@ const catalog = {
 };
 
 const ana = {
-  user_id: "u-1", username: "ana", display_name: "Ana", enabled: true, locked: false, mfa_enrolled: true, federated: false,
-  profiles: ["admin"], scopes: [], effective_scopes: ["kagi:users:read"], created_at: "2026-12-01T10:00:00Z",
+  user_id: "u-1",
+  username: "ana",
+  display_name: "Ana",
+  enabled: true,
+  locked: false,
+  mfa_enrolled: true,
+  federated: false,
+  profiles: ["admin"],
+  scopes: [],
+  effective_scopes: ["kagi:users:read"],
+  created_at: "2026-12-01T10:00:00Z",
 };
 
 afterEach(() => {
@@ -20,9 +29,11 @@ afterEach(() => {
 describe("the team", () => {
   it("lists the people and adds one", async () => {
     const calls = stubFetch(({method, path}) => {
-      if (method === "GET" && path.startsWith("/api/kagi/v1/users")) return {body: {data: [ana], page: {has_more: false}}};
+      if (method === "GET" && path.startsWith("/api/kagi/v1/users"))
+        return {body: {data: [ana], page: {has_more: false}}};
       if (method === "GET" && path === "/api/kagi/v1/scopes") return {body: catalog};
-      if (method === "POST" && path === "/api/kagi/v1/users") return {status: 201, body: {...ana, user_id: "u-2", username: "bia"}};
+      if (method === "POST" && path === "/api/kagi/v1/users")
+        return {status: 201, body: {...ana, user_id: "u-2", username: "bia"}};
       return undefined;
     });
     renderAt(`/t/${TENANT}/org/users`, buildMe(["kagi.listUsers", "kagi.createUser"]));
@@ -47,7 +58,9 @@ describe("the team", () => {
   });
 
   it("does not offer to add people without the scope to", async () => {
-    stubFetch(({path}) => (path.startsWith("/api/kagi/v1/users") ? {body: {data: [ana], page: {has_more: false}}} : undefined));
+    stubFetch(({path}) =>
+      path.startsWith("/api/kagi/v1/users") ? {body: {data: [ana], page: {has_more: false}}} : undefined,
+    );
     renderAt(`/t/${TENANT}/org/users`, buildMe(["kagi.listUsers"]));
     expect(await screen.findByRole("link", {name: "ana"})).toBeInTheDocument();
     expect(screen.queryByRole("button", {name: "Add person"})).not.toBeInTheDocument();
@@ -88,7 +101,9 @@ describe("the tenant of the URL", () => {
   });
 
   it("shows only the menu the session may use", async () => {
-    stubFetch(({path}) => (path.startsWith("/api/kagi/v1/apps") ? {body: {data: [], page: {has_more: false}}} : undefined));
+    stubFetch(({path}) =>
+      path.startsWith("/api/kagi/v1/apps") ? {body: {data: [], page: {has_more: false}}} : undefined,
+    );
     renderAt(`/t/${TENANT}/org/apps`, buildMe(["kagi.listApps"]));
     const nav = await screen.findByRole("navigation");
     expect(within(nav).getByRole("link", {name: "Apps"})).toBeInTheDocument();

@@ -40,7 +40,12 @@ export function stubFetch(handler: Handler): Call[] {
   vi.stubGlobal("fetch", async (input: Request) => {
     const url = new URL(input.url);
     const text = await input.text();
-    const call = {method: input.method, path: url.pathname + url.search, headers: input.headers, body: text ? JSON.parse(text) : undefined};
+    const call = {
+      method: input.method,
+      path: url.pathname + url.search,
+      headers: input.headers,
+      body: text ? JSON.parse(text) : undefined,
+    };
     calls.push(call);
     const answer = handler(call) ?? {status: 404, body: {code: "MADO-0004", title: "Not found", status: 404}};
     const status = answer.status ?? 200;
@@ -56,10 +61,18 @@ export function renderAt(path: string, me: Me) {
   const queryClient = createQueryClient();
   queryClient.setQueryData(meQuery.queryKey, me);
   setCSRFToken(me.csrf_token);
-  const router = createRouter({routeTree, context: {queryClient}, history: createMemoryHistory({initialEntries: [path]})});
-  return {...render(
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>,
-  ), router, queryClient};
+  const router = createRouter({
+    routeTree,
+    context: {queryClient},
+    history: createMemoryHistory({initialEntries: [path]}),
+  });
+  return {
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+    router,
+    queryClient,
+  };
 }

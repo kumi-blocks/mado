@@ -1,3 +1,4 @@
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {Copy, OctagonX} from "lucide-react";
 import {toast} from "sonner";
@@ -6,7 +7,7 @@ import {Button} from "@/components/ui/button";
 import {ApiError} from "@/api/problem";
 
 // translateProblem picks the console's text for the code, and the product's own detail otherwise.
-export function translateProblem(error: unknown, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function translateProblem(error: unknown, t: TFunction): string {
   if (error instanceof ApiError) {
     const known = t(`errors:${error.code}`, {defaultValue: ""});
     if (known) {
@@ -26,7 +27,9 @@ export function ProblemAlert({error}: {error: unknown}) {
       <AlertTitle>{translateProblem(error, t)}</AlertTitle>
       {traceId && (
         <AlertDescription className="flex items-center gap-2 text-xs">
-          <span>{t("problem.trace")}: <code>{traceId}</code></span>
+          <span>
+            {t("problem.trace")}: <code>{traceId}</code>
+          </span>
           <Button
             variant="ghost"
             size="sm"
@@ -41,7 +44,7 @@ export function ProblemAlert({error}: {error: unknown}) {
   );
 }
 
-export function notifyProblem(error: unknown, t: (key: string, options?: Record<string, unknown>) => string) {
+export function notifyProblem(error: unknown, t: TFunction) {
   const traceId = error instanceof ApiError ? error.traceId : "";
   toast.error(translateProblem(error, t), traceId ? {description: `${t("problem.trace")}: ${traceId}`} : undefined);
 }

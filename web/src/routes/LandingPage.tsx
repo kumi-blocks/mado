@@ -38,9 +38,7 @@ export function LandingPage() {
               <AlertDescription>{t("landing.loginError")}</AlertDescription>
             </Alert>
           )}
-          {last && (
-            <Button onClick={() => goTo(buildLoginURL(last))}>{t("landing.last", {tenant: last})}</Button>
-          )}
+          {last && <Button onClick={() => goTo(buildLoginURL(last))}>{t("landing.last", {tenant: last})}</Button>}
           <form
             className="grid gap-3"
             onSubmit={(event) => {
@@ -49,7 +47,12 @@ export function LandingPage() {
             }}
           >
             <Field id="tenant" label={t("landing.tenant")}>
-              <Input id="tenant" value={tenant} placeholder={t("landing.tenantHint")} onChange={(e) => setTenant(e.target.value)} />
+              <Input
+                id="tenant"
+                value={tenant}
+                placeholder={t("landing.tenantHint")}
+                onChange={(e) => setTenant(e.target.value)}
+              />
             </Field>
             <Button type="submit" variant={last ? "outline" : "default"} disabled={!tenant.trim()}>
               {t("landing.continue")}

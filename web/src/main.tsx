@@ -10,7 +10,12 @@ import {buildRouter} from "./router";
 const queryClient = createQueryClient();
 const router = buildRouter(queryClient);
 
-createRoot(document.getElementById("root") as HTMLElement).render(
+const root = document.getElementById("root");
+if (!root) {
+  throw new Error("index.html has no #root");
+}
+
+createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

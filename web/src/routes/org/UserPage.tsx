@@ -1,10 +1,11 @@
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {ArrowLeft} from "lucide-react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
+import {PendingButton} from "@/components/PendingButton";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Skeleton} from "@/components/ui/skeleton";
 import {PageHeader} from "@/components/layout/Shell";
@@ -30,7 +31,10 @@ export function UserPage() {
     queryClient.setQueryData(userQuery(userId).queryKey, updated);
     await queryClient.invalidateQueries({queryKey: ["kagi", "users"], exact: true});
   };
-  const runAction = (path: "/v1/users/{user_id}/disable" | "/v1/users/{user_id}/unlock" | "/v1/users/{user_id}/mfa/reset", done: string) =>
+  const runAction = (
+    path: "/v1/users/{user_id}/disable" | "/v1/users/{user_id}/unlock" | "/v1/users/{user_id}/mfa/reset",
+    done: string,
+  ) =>
     readData(kagi.POST(path, {params: {path: {user_id: userId}}})).then(
       async (updated) => {
         await store(updated);
@@ -59,7 +63,11 @@ export function UserPage() {
         actions={
           <>
             {canCall(me, "kagi.unlockUser") && user.locked && (
-              <ConfirmAction label={t("team.unlock")} description={user.username} onConfirm={() => runAction("/v1/users/{user_id}/unlock", "team.unlocked")} />
+              <ConfirmAction
+                label={t("team.unlock")}
+                description={user.username}
+                onConfirm={() => runAction("/v1/users/{user_id}/unlock", "team.unlocked")}
+              />
             )}
             {canCall(me, "kagi.resetUserMfa") && user.mfa_enrolled && (
               <ConfirmAction
@@ -93,7 +101,12 @@ export function UserPage() {
             />
           </CardContent>
         </Card>
-        <AccessCard user={user} editable={canCall(me, "kagi.updateUserAccess")} onSaved={store} />
+        <AccessCard
+          key={JSON.stringify([user.profiles, user.scopes])}
+          user={user}
+          editable={canCall(me, "kagi.updateUserAccess")}
+          onSaved={store}
+        />
       </div>
     </>
   );
@@ -108,17 +121,24 @@ function Row({label, value}: {label: string; value: React.ReactNode}) {
   );
 }
 
-function AccessCard({user, editable, onSaved}: {user: User; editable: boolean; onSaved: (user: User) => Promise<void>}) {
+function AccessCard({
+  user,
+  editable,
+  onSaved,
+}: {
+  user: User;
+  editable: boolean;
+  onSaved: (user: User) => Promise<void>;
+}) {
   const {t} = useTranslation("org");
   const {t: tc} = useTranslation();
   const [profiles, setProfiles] = useState(user.profiles ?? []);
   const [scopes, setScopes] = useState(user.scopes ?? []);
-  useEffect(() => {
-    setProfiles(user.profiles ?? []);
-    setScopes(user.scopes ?? []);
-  }, [user]);
   const save = useMutation({
-    mutationFn: () => readData(kagi.PUT("/v1/users/{user_id}/access", {params: {path: {user_id: user.user_id}}, body: {profiles, scopes}})),
+    mutationFn: () =>
+      readData(
+        kagi.PUT("/v1/users/{user_id}/access", {params: {path: {user_id: user.user_id}}, body: {profiles, scopes}}),
+      ),
     onSuccess: async (updated) => {
       await onSaved(updated);
       toast.success(t("team.saved"));
@@ -142,9 +162,9 @@ function AccessCard({user, editable, onSaved}: {user: User; editable: boolean; o
         </div>
         {editable && (
           <div>
-            <Button loading={save.isPending} onClick={() => save.mutate()}>
+            <PendingButton pending={save.isPending} onClick={() => save.mutate()}>
               {tc("actions.save")}
-            </Button>
+            </PendingButton>
           </div>
         )}
       </CardContent>

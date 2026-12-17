@@ -25,7 +25,7 @@ export function Shell({children}: {children: ReactNode}) {
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="flex w-60 shrink-0 flex-col border-r bg-[hsl(var(--sidebar-background))] px-3 py-4">
+      <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground px-3 py-4">
         <div className="px-2 pb-4">
           <div className="text-sm font-semibold">{t("product")}</div>
           <div className="text-xs text-muted-foreground">{t(`area.${me.area}`)}</div>
@@ -59,7 +59,11 @@ export function Shell({children}: {children: ReactNode}) {
         <div className="flex flex-col gap-2 px-2 text-xs">
           <div className="font-medium">{me.user.name || me.user.subject}</div>
           <div className="flex items-center gap-1 text-muted-foreground">
-            {me.mfa ? <ShieldCheck className="size-3.5 text-success" /> : <ShieldAlert className="size-3.5 text-warning" />}
+            {me.mfa ? (
+              <ShieldCheck className="size-3.5 text-emerald-600" />
+            ) : (
+              <ShieldAlert className="size-3.5 text-amber-600" />
+            )}
             {me.mfa ? t("session.mfa") : t("session.noMfa")}
           </div>
           <Button variant="outline" size="sm" onClick={() => void signOut()}>

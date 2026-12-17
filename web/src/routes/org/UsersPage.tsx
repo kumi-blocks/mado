@@ -4,11 +4,13 @@ import {Link, useParams} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {Plus} from "lucide-react";
 import {toast} from "sonner";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
+import {PendingButton} from "@/components/PendingButton";
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
@@ -25,8 +27,8 @@ import {type User, usersQuery} from "./queries";
 export function UserStatus({user}: {user: User}) {
   const {t} = useTranslation("org");
   if (!user.enabled) return <Badge variant="secondary">{t("team.disabled")}</Badge>;
-  if (user.locked) return <Badge variant="warning">{t("team.locked")}</Badge>;
-  return <Badge variant="success">{t("team.enabled")}</Badge>;
+  if (user.locked) return <Badge variant="destructive">{t("team.locked")}</Badge>;
+  return <Badge variant="secondary">{t("team.enabled")}</Badge>;
 }
 
 export function UsersPage() {
@@ -92,18 +94,21 @@ export function UsersPage() {
       )}
       {hasNextPage && (
         <div className="mt-4 flex justify-center">
-          <Button variant="outline" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+          <PendingButton variant="outline" pending={isFetchingNextPage} onClick={() => void fetchNextPage()}>
             {tc("actions.loadMore")}
-          </Button>
+          </PendingButton>
         </div>
       )}
     </>
   );
 }
 
-function buildUserSchema(t: (key: string) => string) {
+function buildUserSchema(t: TFunction<"org">) {
   return z.object({
-    username: z.string().min(1, t("validation.required")).regex(/^[A-Za-z0-9._-]+$/, t("validation.usernameFormat")),
+    username: z
+      .string()
+      .min(1, t("validation.required"))
+      .regex(/^[A-Za-z0-9._-]+$/, t("validation.usernameFormat")),
     display_name: z.string(),
     email: z.union([z.literal(""), z.email(t("validation.email"))]),
     password: z.string().min(12, t("validation.passwordLength")),
@@ -124,7 +129,11 @@ function CreateUserDialog() {
   });
   const create = useMutation({
     mutationFn: (body: UserForm) =>
-      readData(kagi.POST("/v1/users", {body: {...body, email: body.email || undefined, display_name: body.display_name || undefined}})),
+      readData(
+        kagi.POST("/v1/users", {
+          body: {...body, email: body.email || undefined, display_name: body.display_name || undefined},
+        }),
+      ),
     onSuccess: async (user) => {
       toast.success(t("team.created", {username: user.username}));
       setOpen(false);
@@ -147,7 +156,11 @@ function CreateUserDialog() {
         <DialogHeader>
           <DialogTitle>{t("team.new")}</DialogTitle>
         </DialogHeader>
-        <form className="grid gap-4" onSubmit={form.handleSubmit((body) => create.mutate(body))} noValidate>
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
+          noValidate
+        >
           <Field id="username" label={t("team.username")} error={errors.username?.message}>
             <Input id="username" autoComplete="off" {...form.register("username")} />
           </Field>
@@ -171,9 +184,9 @@ function CreateUserDialog() {
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               {tc("actions.cancel")}
             </Button>
-            <Button type="submit" loading={create.isPending}>
+            <PendingButton type="submit" pending={create.isPending}>
               {tc("actions.create")}
-            </Button>
+            </PendingButton>
           </DialogFooter>
         </form>
       </DialogContent>

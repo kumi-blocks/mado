@@ -7,7 +7,7 @@ import {ProblemAlert} from "@/components/ProblemAlert";
 import {scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
-  return on ? [...list, value].sort() : list.filter((v) => v !== value);
+  return on ? [...list, value].toSorted() : list.filter((v) => v !== value);
 }
 
 interface PickerProps {

@@ -4,11 +4,21 @@ import {Link, useParams} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {Copy, Plus} from "lucide-react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
-import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog";
+import {PendingButton} from "@/components/PendingButton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
@@ -78,16 +88,16 @@ export function AppsPage() {
       )}
       {hasNextPage && (
         <div className="mt-4 flex justify-center">
-          <Button variant="outline" loading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+          <PendingButton variant="outline" pending={isFetchingNextPage} onClick={() => void fetchNextPage()}>
             {tc("actions.loadMore")}
-          </Button>
+          </PendingButton>
         </div>
       )}
     </>
   );
 }
 
-function buildAppSchema(t: (key: string) => string) {
+function buildAppSchema(t: TFunction<"org">) {
   return z.object({
     name: z.string().trim().min(1, t("validation.required")),
     scopes: z.array(z.string()),
@@ -137,7 +147,9 @@ function CreateAppDialog() {
               <Button
                 variant="outline"
                 aria-label={tc("actions.copy")}
-                onClick={() => void navigator.clipboard.writeText(secret).then(() => toast.success(tc("actions.copied")))}
+                onClick={() =>
+                  void navigator.clipboard.writeText(secret).then(() => toast.success(tc("actions.copied")))
+                }
               >
                 <Copy />
               </Button>
@@ -151,7 +163,11 @@ function CreateAppDialog() {
             <DialogHeader>
               <DialogTitle>{t("apps.new")}</DialogTitle>
             </DialogHeader>
-            <form className="grid gap-4" onSubmit={form.handleSubmit((body) => create.mutate(body))} noValidate>
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
+              noValidate
+            >
               <Field id="name" label={t("apps.name")} error={form.formState.errors.name?.message}>
                 <Input id="name" {...form.register("name")} />
               </Field>
@@ -166,9 +182,9 @@ function CreateAppDialog() {
                 <Button type="button" variant="outline" onClick={() => close(false)}>
                   {tc("actions.cancel")}
                 </Button>
-                <Button type="submit" loading={create.isPending}>
+                <PendingButton type="submit" pending={create.isPending}>
                   {tc("actions.create")}
-                </Button>
+                </PendingButton>
               </DialogFooter>
             </form>
           </>

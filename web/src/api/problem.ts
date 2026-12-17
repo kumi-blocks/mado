@@ -35,13 +35,26 @@ function readProblem(status: number, error: unknown): Problem {
 
 type Result<T> = {data?: T; error?: unknown; response: Response};
 
-// readData answers the body of a call that worked and throws an ApiError for any other.
-export async function readData<T>(call: Promise<Result<T>>): Promise<T> {
-  const {data, error, response} = await call;
-  if (!response.ok) {
-    throw new ApiError(response.status, readProblem(response.status, error));
+async function checkResult<T>(call: Promise<Result<T>>): Promise<Result<T>> {
+  const result = await call;
+  if (!result.response.ok) {
+    throw new ApiError(result.response.status, readProblem(result.response.status, result.error));
   }
-  return data as T;
+  return result;
+}
+
+// readData answers the body of a call that worked and throws an ApiError for any other.
+export async function readData<T>(call: Promise<Result<T>>): Promise<NonNullable<T>> {
+  const {data, response} = await checkResult(call);
+  if (data === undefined || data === null) {
+    throw new Error(`${response.url} answered ${response.status} without a body`);
+  }
+  return data;
+}
+
+// sendCommand runs a call whose answer has no body, such as a delete, and throws an ApiError when it fails.
+export async function sendCommand<T>(call: Promise<Result<T>>): Promise<void> {
+  await checkResult(call);
 }
 
 export function isApiError(error: unknown, code?: string): error is ApiError {

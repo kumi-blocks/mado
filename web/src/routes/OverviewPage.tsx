@@ -13,7 +13,7 @@ export function OverviewPage() {
     <>
       <PageHeader title={t("overview.title")} subtitle={me.tenant_id} />
       {me.contract_unavailable && (
-        <Alert variant="warning" className="mb-4">
+        <Alert className="mb-4">
           <AlertDescription>{t("overview.contractUnavailable")}</AlertDescription>
         </Alert>
       )}
@@ -29,7 +29,7 @@ export function OverviewPage() {
                 <span className="flex gap-1">
                   {!product.installed && <Badge variant="secondary">{t("overview.notInstalled")}</Badge>}
                   {product.contracted ? (
-                    <Badge variant="success">{t("overview.contracted")}</Badge>
+                    <Badge variant="secondary">{t("overview.contracted")}</Badge>
                   ) : (
                     <Badge variant="outline">{t("overview.notContracted")}</Badge>
                   )}
