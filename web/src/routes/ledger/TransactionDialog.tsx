@@ -15,6 +15,7 @@ import {useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {toMinorUnits} from "@/lib/money";
 import {type Account, type Asset, accountsQuery, assetsQuery, type Leg, readScale} from "./queries";
+import {showCreated} from "@/lib/projection";
 
 interface LegDraft {
   id: number;
@@ -81,7 +82,11 @@ export function TransactionDialog({ledgerId}: {ledgerId: string}) {
     onSuccess: async (transaction) => {
       renewKey();
       setOpen(false);
-      await queryClient.invalidateQueries({queryKey: ["kura", "transactions", {ledgerId}]});
+      showCreated(queryClient, ["kura", "transactions", {ledgerId}], transaction, [
+        "kura",
+        "transactions",
+        transaction.id,
+      ]);
       await queryClient.invalidateQueries({queryKey: ["kura", "balances"]});
       await navigate({
         to: "/t/$tenant/ledger/transactions/$transactionId",

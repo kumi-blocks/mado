@@ -25,6 +25,7 @@ import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {accountsQuery, ledgerQuery, transactionsQuery} from "./queries";
 import {TransactionDialog} from "./TransactionDialog";
+import {showCreated} from "@/lib/projection";
 
 export function LedgerPage() {
   const {t} = useTranslation("ledger");
@@ -133,13 +134,13 @@ function CreateAccountDialog({ledgerId}: {ledgerId: string}) {
           },
         }),
       ),
-    onSuccess: async (account) => {
+    onSuccess: (account) => {
       toast.success(t("accounts.created", {name: account.name}));
       setOpen(false);
       setName("");
       setAlias("");
       renewKey();
-      await queryClient.invalidateQueries({queryKey: ["kura", "accounts", {ledgerId}]});
+      showCreated(queryClient, ["kura", "accounts", {ledgerId}], account, ["kura", "accounts", account.id]);
     },
     onError: (error) => notifyProblem(error, tc),
   });

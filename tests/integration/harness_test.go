@@ -74,7 +74,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	console, err := bootstrap.NewConsole(bootstrap.ConsoleDeps{Store: h.store, Identity: identity, Upstream: up,
-		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: h.platform, PublicOrigin: h.mado.URL,
+		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: h.platform, PublicOrigin: h.mado.URL, KagiAPIURL: h.kagi.server.URL,
 		Clock: clock.System(), Logger: newTestLogger(t)})
 	if err != nil {
 		t.Fatal(err)

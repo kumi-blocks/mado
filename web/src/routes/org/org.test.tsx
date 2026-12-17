@@ -5,7 +5,10 @@ import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
 
 const catalog = {
   modules: [{module: "kagi", block: "kagi", scopes: [{name: "kagi:users:read", description: "Read people"}]}],
-  profiles: [{name: "admin", description: "Everything", scopes: ["kagi:users:read"]}],
+  profiles: [
+    {name: "admin", description: "Everything", scopes: ["kagi:users:read"]},
+    {name: "platform-operator", description: "Runs the platform", scopes: ["kanri:tenants:write"]},
+  ],
 };
 
 const ana = {
@@ -49,7 +52,11 @@ describe("the team", () => {
 
     await user.clear(within(dialog).getByLabelText("Initial password"));
     await user.type(within(dialog).getByLabelText("Initial password"), "a-long-password-1");
-    await user.click(await within(dialog).findByRole("checkbox", {name: "admin"}));
+    await user.click(within(dialog).getByRole("button", {name: "Profiles"}));
+    expect(await screen.findByRole("option", {name: /admin/})).toBeInTheDocument();
+    expect(screen.queryByRole("option", {name: /platform-operator/})).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", {name: /admin/}));
+    await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("button", {name: "Create"}));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const created = calls.find((c) => c.method === "POST");

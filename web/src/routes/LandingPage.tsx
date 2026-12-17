@@ -38,7 +38,12 @@ export function LandingPage() {
               <AlertDescription>{t("landing.loginError")}</AlertDescription>
             </Alert>
           )}
-          {last && <Button onClick={() => goTo(buildLoginURL(last))}>{t("landing.last", {tenant: last})}</Button>}
+          {last && (
+            <Button className="h-auto flex-col items-start gap-0.5 py-2" onClick={() => goTo(buildLoginURL(last))}>
+              <span>{t("landing.last")}</span>
+              <span className="max-w-full truncate font-mono text-xs font-normal opacity-80">{last}</span>
+            </Button>
+          )}
           <form
             className="grid gap-3"
             onSubmit={(event) => {

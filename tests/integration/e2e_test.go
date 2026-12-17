@@ -189,7 +189,7 @@ func startE2EConsole(ctx context.Context, t *testing.T, listener net.Listener, o
 		t.Fatal(err)
 	}
 	console, err := bootstrap.NewConsole(bootstrap.ConsoleDeps{Store: store, Identity: identity, Upstream: up,
-		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: k.platform, PublicOrigin: origin,
+		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: k.platform, PublicOrigin: origin, KagiAPIURL: k.url,
 		Clock: clock.System(), Logger: newTestLogger(t)})
 	if err != nil {
 		t.Fatal(err)

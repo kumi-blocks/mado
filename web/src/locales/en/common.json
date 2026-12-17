@@ -16,7 +16,8 @@
     "plans": "Plans",
     "audit": "Audit",
     "trail": "Trail",
-    "auditSettings": "Settings"
+    "auditSettings": "Settings",
+    "clientPeople": "Customer people"
   },
   "area": {
     "tenant": "Organization",
@@ -28,14 +29,15 @@
     "noMfa": "Signed in without a second factor",
     "otherTenant": "You are signed in to another organization",
     "otherTenantDetail": "This link opens organization {{tenant}}. Sign in to it to go on.",
-    "signInHere": "Sign in to this organization"
+    "signInHere": "Sign in to this organization",
+    "someone": "Signed in"
   },
   "landing": {
     "title": "Sign in to the Kumi console",
     "tenant": "Organization ID",
     "tenantHint": "The ID your administrator sent you, such as 0199...",
     "continue": "Continue",
-    "last": "Continue with {{tenant}}",
+    "last": "Continue with your last organization",
     "loginError": "The sign-in did not finish. Start again."
   },
   "overview": {
@@ -45,7 +47,9 @@
     "notContracted": "Not contracted",
     "notInstalled": "Not installed",
     "usageBlocked": "Usage blocked",
-    "contractUnavailable": "The contract could not be read, so only the organization is shown."
+    "contractUnavailable": "The contract could not be read, so only the organization is shown.",
+    "link": "Sign-in page of this organization",
+    "linkHint": "Send this link to the people of the organization: it opens the sign-in of this organization, with email and password."
   },
   "actions": {
     "save": "Save",
@@ -68,5 +72,6 @@
   "problem": {
     "trace": "Trace ID",
     "copyTrace": "Copy the trace ID"
-  }
+  },
+  "platformName": "Kumi"
 }

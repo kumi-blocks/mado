@@ -4,7 +4,8 @@ import {useTranslation} from "react-i18next";
 import {LogOut, ShieldAlert, ShieldCheck} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Separator} from "@/components/ui/separator";
-import {logout, useMe} from "@/api/session";
+import {logout, readTenantLabel, useMe} from "@/api/session";
+import {usePersonName} from "@/lib/people";
 import {goTo} from "@/api/navigation";
 import {buildMenu} from "@/lib/nav";
 import {notifyProblem} from "@/components/ProblemAlert";
@@ -14,6 +15,8 @@ export function Shell({children}: {children: ReactNode}) {
   const me = useMe();
   const {tenant} = useParams({strict: false});
   const menu = buildMenu(me);
+  const personName = usePersonName(me, me.user.subject);
+  const name = personName || (me.user.name !== me.user.subject ? me.user.name : "") || t("session.someone");
 
   const signOut = async () => {
     try {
@@ -28,6 +31,9 @@ export function Shell({children}: {children: ReactNode}) {
       <aside className="flex w-60 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground px-3 py-4">
         <div className="px-2 pb-4">
           <div className="text-sm font-semibold">{t("product")}</div>
+          <div className="truncate text-sm" title={me.tenant_id}>
+            {readTenantLabel(me, t("platformName"))}
+          </div>
           <div className="text-xs text-muted-foreground">{t(`area.${me.area}`)}</div>
         </div>
         <nav aria-label={t("product")} className="flex flex-1 flex-col gap-4">
@@ -57,7 +63,9 @@ export function Shell({children}: {children: ReactNode}) {
         </nav>
         <Separator className="my-3" />
         <div className="flex flex-col gap-2 px-2 text-xs">
-          <div className="font-medium">{me.user.name || me.user.subject}</div>
+          <div className="truncate font-medium" title={me.user.subject}>
+            {name}
+          </div>
           <div className="flex items-center gap-1 text-muted-foreground">
             {me.mfa ? (
               <ShieldCheck className="size-3.5 text-emerald-600" />

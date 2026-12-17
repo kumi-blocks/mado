@@ -87,6 +87,7 @@ type ConsoleDeps struct {
 	Contract         contract.Config
 	PlatformTenantID ids.UUID
 	PublicOrigin     string
+	KagiAPIURL       string
 	Clock            clock.Clock
 	Logger           *slog.Logger
 }
@@ -122,7 +123,10 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 				Logger: d.Logger}),
 			Guard:      guard,
 			ClientKeys: d.Identity.ListClientKeys,
-			Logger:     d.Logger,
+			People: command.NewCreateClientPerson(command.CreateClientPersonDeps{Tokens: caller,
+				People: kagi.NewPeople(d.Identity, d.KagiAPIURL), PlatformTenantID: d.PlatformTenantID}),
+			PublicOrigin: strings.TrimSuffix(d.PublicOrigin, "/"),
+			Logger:       d.Logger,
 		},
 	}, nil
 }
@@ -182,7 +186,7 @@ func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store
 		return err
 	}
 	console, err := NewConsole(ConsoleDeps{Store: store, Identity: identity, Upstream: up, Contract: cfg.Contract,
-		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, Clock: clock.System(), Logger: a.Logger()})
+		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, KagiAPIURL: cfg.KagiURL, Clock: clock.System(), Logger: a.Logger()})
 	if err != nil {
 		return err
 	}

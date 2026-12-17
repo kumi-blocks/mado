@@ -3,7 +3,8 @@ import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Badge} from "@/components/ui/badge";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {PageHeader} from "@/components/layout/Shell";
-import {useMe} from "@/api/session";
+import {readTenantLabel, useMe} from "@/api/session";
+import {CopyField} from "@/components/CopyField";
 
 export function OverviewPage() {
   const {t} = useTranslation();
@@ -11,7 +12,18 @@ export function OverviewPage() {
   const products = me.products ?? [];
   return (
     <>
-      <PageHeader title={t("overview.title")} subtitle={me.tenant_id} />
+      <PageHeader title={readTenantLabel(me, t("platformName"))} subtitle={t("overview.title")} />
+      {me.area === "tenant" && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle className="text-base">{t("overview.link")}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm text-muted-foreground">
+            <p>{t("overview.linkHint")}</p>
+            <CopyField value={`${window.location.origin}/t/${me.tenant_id}`} label={t("overview.link")} />
+          </CardContent>
+        </Card>
+      )}
       {me.contract_unavailable && (
         <Alert className="mb-4">
           <AlertDescription>{t("overview.contractUnavailable")}</AlertDescription>

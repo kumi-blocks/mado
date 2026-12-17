@@ -29,6 +29,13 @@ export function canCall(me: Me, operation: string): boolean {
   return (me.operations ?? []).includes(operation);
 }
 
+// readTenantLabel answers what the console calls the tenant: its contract name, "Kumi" in the platform area, or the
+// ID when there is no contract to read (ADR 24, section 13.2).
+export function readTenantLabel(me: Me, platformName: string): string {
+  if (me.area === "platform") return platformName;
+  return me.tenant_name || me.tenant_id;
+}
+
 export async function logout() {
   const {logout_url: logoutURL} = await readData(bff.POST("/bff/logout"));
   return logoutURL;

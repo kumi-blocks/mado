@@ -77,6 +77,7 @@ type cached struct {
 }
 
 type ownTenant struct {
+	Name     string                         `json:"name"`
 	Status   tenancy.Status                 `json:"status"`
 	Plan     registry.PlanRef               `json:"plan"`
 	Products map[string]tenancy.Entitlement `json:"products"`
@@ -105,6 +106,7 @@ func (k *KanriSource) ReadContract(ctx context.Context, s domain.Session) (domai
 		return domain.Contract{}, fmt.Errorf("read the tenant from Kanri: %w", err)
 	}
 	contract := buildContract(body.Status, &body.Plan, body.Products)
+	contract.Name = body.Name
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	for id, c := range k.cache {

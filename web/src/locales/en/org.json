@@ -29,7 +29,10 @@
     "unlocked": "{{username}} was unlocked.",
     "resetMfa": "Reset second factor",
     "resetMfaConfirm": "{{username}} will enroll a second factor again on the next sign-in.",
-    "mfaReset": "The second factor of {{username}} was reset."
+    "mfaReset": "The second factor of {{username}} was reset.",
+    "profilesPlaceholder": "Choose profiles",
+    "profilesSearch": "Search profiles",
+    "profilesEmpty": "No profile found"
   },
   "apps": {
     "title": "Apps",

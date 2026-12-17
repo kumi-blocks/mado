@@ -19,6 +19,7 @@ import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {assetsQuery} from "./queries";
+import {showCreated} from "@/lib/projection";
 
 export function AssetsPage() {
   const {t} = useTranslation("ledger");
@@ -87,12 +88,12 @@ function CreateAssetDialog() {
   const create = useMutation({
     mutationFn: (body: AssetBody) =>
       readData(kura.POST("/kura/v1/assets", {params: {header: {"Idempotency-Key": key}}, body})),
-    onSuccess: async (asset) => {
+    onSuccess: (asset) => {
       toast.success(t("assets.created", {code: asset.code}));
       setOpen(false);
       form.reset();
       renewKey();
-      await queryClient.invalidateQueries({queryKey: ["kura", "assets"]});
+      showCreated(queryClient, ["kura", "assets"], asset);
     },
     onError: (error) => notifyProblem(error, tc),
   });

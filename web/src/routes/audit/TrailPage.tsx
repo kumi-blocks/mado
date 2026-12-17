@@ -18,6 +18,8 @@ import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {buildExportURL, entriesQuery, type EntryFilter, type ExportFormat, exportQuery} from "./queries";
+import {translateAction} from "@/lib/actions";
+import {ActorName} from "./ActorName";
 
 const any = "*";
 const kinds = ["change", "access"] as const;
@@ -162,10 +164,12 @@ export function TrailPage() {
                   </Link>
                 </TableCell>
                 <TableCell>
-                  <code className="text-xs">{entry.action}</code>
+                  <span title={entry.action}>{translateAction(t, entry.action)}</span>
                   <span className="block text-xs text-muted-foreground">{entry.source}</span>
                 </TableCell>
-                <TableCell>{entry.actor.label || entry.actor.id}</TableCell>
+                <TableCell>
+                  <ActorName actor={entry.actor} />
+                </TableCell>
                 <TableCell className="font-mono text-xs">{`${entry.target.type}:${entry.target.id}`}</TableCell>
                 <TableCell>
                   <Badge variant={entry.result === "failure" ? "destructive" : "secondary"}>

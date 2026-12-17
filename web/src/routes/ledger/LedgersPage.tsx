@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
-import {useForm} from "react-hook-form";
+import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
 import type {TFunction} from "i18next";
@@ -20,6 +20,8 @@ import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {ledgersQuery} from "./queries";
+import {showCreated} from "@/lib/projection";
+import {SearchSelect} from "@/components/Picker";
 
 export function LedgersPage() {
   const {t} = useTranslation("ledger");
@@ -72,6 +74,13 @@ export function LedgersPage() {
   );
 }
 
+// The ledger's time zone is an IANA name, as Kura expects it (America/Sao_Paulo); the browser's own is the default.
+const browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const timeZoneOptions = Intl.supportedValuesOf("timeZone").map((zone) => ({
+  value: zone,
+  label: zone.replaceAll("_", " "),
+}));
+
 function buildLedgerSchema(t: TFunction<"org">) {
   return z.object({name: z.string().trim().min(1, t("validation.required")), timezone: z.string().trim()});
 }
@@ -87,7 +96,7 @@ function CreateLedgerDialog() {
   const queryClient = useQueryClient();
   const form = useForm<LedgerForm>({
     resolver: zodResolver(buildLedgerSchema(tv)),
-    defaultValues: {name: "", timezone: ""},
+    defaultValues: {name: "", timezone: browserTimeZone},
   });
   const create = useMutation({
     mutationFn: (body: LedgerForm) =>
@@ -97,12 +106,12 @@ function CreateLedgerDialog() {
           body: {name: body.name, timezone: body.timezone || undefined},
         }),
       ),
-    onSuccess: async (ledger) => {
+    onSuccess: (ledger) => {
       toast.success(t("ledgers.created", {name: ledger.name}));
       setOpen(false);
       form.reset();
       renewKey();
-      await queryClient.invalidateQueries({queryKey: ["kura", "ledgers"]});
+      showCreated(queryClient, ["kura", "ledgers"], ledger, ["kura", "ledgers", ledger.id]);
     },
     onError: (error) => notifyProblem(error, tc),
   });
@@ -119,7 +128,21 @@ function CreateLedgerDialog() {
         <Input id="ledger-name" {...form.register("name")} />
       </Field>
       <Field id="ledger-timezone" label={t("ledgers.timezone")}>
-        <Input id="ledger-timezone" placeholder={t("ledgers.timezoneHint")} {...form.register("timezone")} />
+        <Controller
+          control={form.control}
+          name="timezone"
+          render={({field}) => (
+            <SearchSelect
+              id="ledger-timezone"
+              options={timeZoneOptions}
+              value={field.value}
+              onChange={field.onChange}
+              placeholder={t("ledgers.timezoneHint")}
+              searchPlaceholder={t("ledgers.timezoneSearch")}
+              emptyText={t("ledgers.timezoneEmpty")}
+            />
+          )}
+        />
       </Field>
     </FormDialog>
   );

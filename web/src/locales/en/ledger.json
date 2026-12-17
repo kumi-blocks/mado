@@ -5,9 +5,11 @@
     "new": "Create ledger",
     "name": "Name",
     "timezone": "Time zone",
-    "timezoneHint": "Daily closes follow it, such as America/Sao_Paulo",
+    "timezoneHint": "Choose a time zone",
     "createdAt": "Created",
-    "created": "Ledger {{name}} was created."
+    "created": "Ledger {{name}} was created.",
+    "timezoneSearch": "Search, such as Sao Paulo",
+    "timezoneEmpty": "No time zone found"
   },
   "accounts": {
     "title": "Accounts",

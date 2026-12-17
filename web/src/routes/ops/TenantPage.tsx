@@ -10,6 +10,7 @@ import {
   PlayIcon,
   ShieldCheckIcon,
   XCircleIcon,
+  UserPlusIcon,
 } from "lucide-react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
@@ -20,6 +21,7 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {Textarea} from "@/components/ui/textarea";
 import {PageHeader} from "@/components/layout/Shell";
+import {CopyField} from "@/components/CopyField";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
@@ -53,7 +55,25 @@ export function TenantPage() {
           {tc("actions.back")}
         </Link>
       </Button>
-      <PageHeader title={data.name} subtitle={data.id} />
+      <PageHeader
+        title={data.name}
+        subtitle={data.id}
+        actions={
+          data.status !== "closed" && (
+            <Button variant="outline" asChild>
+              <Link to="/t/$tenant/ops/people" params={{tenant}} search={{tenant: data.id}}>
+                <UserPlusIcon />
+                {t("people.add")}
+              </Link>
+            </Button>
+          )
+        }
+      />
+      <div className="mb-6 max-w-xl">
+        <Field id="tenant-link" label={t("people.link")}>
+          <CopyField value={`${window.location.origin}/t/${data.id}`} label={t("people.link")} />
+        </Field>
+      </div>
       <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
         <TenantStatusBadge status={data.status} />
         {data.status_reason && (

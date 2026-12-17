@@ -11,4 +11,6 @@ var (
 	ErrInvalidReturnTo      = errs.Define("MADO-0006", "invalid_return_to", 400, 3, "Invalid return address")
 	ErrProductUnavailable   = errs.Define("MADO-0007", "product_unavailable", 502, 14, "Product unavailable")
 	ErrRequestTooLarge      = errs.Define("MADO-0008", "request_too_large", 413, 3, "Request body too large")
+	ErrPlatformOnly         = errs.Define("MADO-0009", "platform_only", 403, 7, "Only for platform operators")
+	ErrInvalidPerson        = errs.Define("MADO-0010", "invalid_person", 400, 3, "Invalid person")
 )

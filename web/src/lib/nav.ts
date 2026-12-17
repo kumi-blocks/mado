@@ -70,6 +70,7 @@ const sections: NavSection[] = [
     items: [
       {key: "tenants", label: "nav.tenants", to: "/t/$tenant/ops/tenants", operation: "kanri.listTenants"},
       {key: "plans", label: "nav.plans", to: "/t/$tenant/ops/plans", operation: "kanri.listPlans"},
+      {key: "people", label: "nav.clientPeople", to: "/t/$tenant/ops/people", operation: "kanri.createTenant"},
     ],
   },
 ];

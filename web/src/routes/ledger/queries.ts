@@ -2,6 +2,7 @@ import {infiniteQueryOptions, queryOptions} from "@tanstack/react-query";
 import {kura} from "@/api/client";
 import {readData} from "@/api/problem";
 import type {components} from "@/api/schema/kura";
+import {projectingRetryDelay, retryWhileProjecting} from "@/lib/projection";
 
 export type Ledger = components["schemas"]["Ledger"];
 export type Account = components["schemas"]["Account"];
@@ -26,6 +27,8 @@ export const ledgersQuery = infiniteQueryOptions({
 export function ledgerQuery(ledgerId: string) {
   return queryOptions({
     queryKey: ["kura", "ledgers", ledgerId],
+    retry: retryWhileProjecting,
+    retryDelay: projectingRetryDelay,
     queryFn: () => readData(kura.GET("/kura/v1/ledgers/{ledger_id}", {params: {path: {ledger_id: ledgerId}}})),
   });
 }
@@ -47,6 +50,8 @@ export function accountsQuery(ledgerId: string) {
 export function accountQuery(accountId: string) {
   return queryOptions({
     queryKey: ["kura", "accounts", accountId],
+    retry: retryWhileProjecting,
+    retryDelay: projectingRetryDelay,
     queryFn: () => readData(kura.GET("/kura/v1/accounts/{account_id}", {params: {path: {account_id: accountId}}})),
   });
 }
@@ -103,6 +108,8 @@ export function transactionsQuery(ledgerId: string) {
 export function transactionQuery(transactionId: string) {
   return queryOptions({
     queryKey: ["kura", "transactions", transactionId],
+    retry: retryWhileProjecting,
+    retryDelay: projectingRetryDelay,
     queryFn: () =>
       readData(kura.GET("/kura/v1/transactions/{transaction_id}", {params: {path: {transaction_id: transactionId}}})),
   });

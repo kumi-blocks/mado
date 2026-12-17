@@ -98,6 +98,7 @@ func (c *Catalog) ListOperations(service string) []Operation {
 
 // Contract is what the tenant contracted, with the products it may use.
 type Contract struct {
+	Name     string
 	Status   string
 	Plan     string
 	Products map[string]ProductContract

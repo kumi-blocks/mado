@@ -26,6 +26,7 @@ type ReadMeDeps struct {
 
 type Me struct {
 	Session             domain.Session
+	TenantName          string
 	Capabilities        domain.Capabilities
 	ContractUnavailable bool
 }
@@ -66,6 +67,7 @@ func (q *ReadMe) Execute(ctx context.Context, s domain.Session) (Me, error) {
 		}
 		scopes[service] = token.Scopes
 	}
+	me.TenantName = contract.Name
 	me.Capabilities = domain.BuildCapabilities(s.Area, q.deps.Installed, contract, q.deps.Catalog, scopes)
 	return me, nil
 }

@@ -57,5 +57,31 @@
     "name": "Name",
     "latestVersion": "Latest version",
     "createdAt": "Created"
+  },
+  "people": {
+    "title": "Customer people",
+    "subtitle": "Create a person in a customer organization. The console generates the password and shows it once.",
+    "add": "Add person",
+    "tenant": "Organization",
+    "tenantPlaceholder": "Choose an organization",
+    "tenantSearch": "Search by name or ID",
+    "tenantEmpty": "Nothing found",
+    "displayName": "Name",
+    "emailLabel": "Email",
+    "username": "Username",
+    "profile": "Profile",
+    "profiles": {
+      "tenant-admin": "Manages the organization's people, apps and sign-in",
+      "auditor": "Reads and verifies the audit trail"
+    },
+    "mfaHint": "Creating a person needs the second factor; the console asks for it if this session has none.",
+    "create": "Create person",
+    "created": "{{username}} was created",
+    "passwordOnce": "Copy the password now: it is shown only once. Send it with the link, by a separate channel.",
+    "password": "Initial password",
+    "link": "Sign-in page of the organization",
+    "required": "Required",
+    "usernameFormat": "Letters, digits, dots, dashes and underscores",
+    "email": "Not an email address"
   }
 }

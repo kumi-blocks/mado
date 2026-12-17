@@ -31,7 +31,8 @@ describe("the audit trail", () => {
     });
     renderAt(`/t/${TENANT}/audit`, buildMe(["kiroku.listEntries"]));
     const user = userEvent.setup();
-    expect(await screen.findByText("kagi.user.created")).toBeInTheDocument();
+    expect(await screen.findByText("Person added")).toBeInTheDocument();
+    expect(screen.getAllByText("Test Admin").length).toBeGreaterThan(0);
     await user.click(screen.getByLabelText("Kind"));
     await user.click(await screen.findByRole("option", {name: "Change"}));
     await user.type(screen.getByLabelText("Actor"), "u-1");

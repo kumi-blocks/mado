@@ -4,6 +4,8 @@ import {Checkbox} from "@/components/ui/checkbox";
 import {Label} from "@/components/ui/label";
 import {Skeleton} from "@/components/ui/skeleton";
 import {ProblemAlert} from "@/components/ProblemAlert";
+import {MultiSelect} from "@/components/Picker";
+import {useMe} from "@/api/session";
 import {scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
@@ -16,27 +18,30 @@ interface PickerProps {
   disabled?: boolean;
 }
 
+const platformProfile = "platform-operator";
+
+// ProfilePicker offers the profiles of Kagi's catalog that fit the area: platform-operator only in the platform
+// tenant (ADR 24, section 13.4). A person who already has it keeps it on screen, so it can be taken away.
 export function ProfilePicker({value, onChange, disabled}: PickerProps) {
+  const {t} = useTranslation("org");
+  const me = useMe();
   const {data, error, isPending} = useQuery(scopeCatalogQuery);
-  if (isPending) return <Skeleton className="h-16 w-full" />;
+  if (isPending) return <Skeleton className="h-9 w-full" />;
   if (error) return <ProblemAlert error={error} />;
+  const options = (data.profiles ?? [])
+    .filter((profile) => me.area === "platform" || profile.name !== platformProfile || value.includes(profile.name))
+    .map((profile) => ({value: profile.name, label: profile.name, description: profile.description}));
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
-      {(data.profiles ?? []).map((profile) => (
-        <Label key={profile.name} className="flex items-start gap-2 font-normal">
-          <Checkbox
-            checked={value.includes(profile.name)}
-            disabled={disabled}
-            onCheckedChange={(on) => onChange(toggle(value, profile.name, on === true))}
-            aria-label={profile.name}
-          />
-          <span>
-            <span className="font-medium">{profile.name}</span>
-            <span className="block text-xs text-muted-foreground">{profile.description}</span>
-          </span>
-        </Label>
-      ))}
-    </div>
+    <MultiSelect
+      id="profiles"
+      options={options}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      placeholder={t("team.profilesPlaceholder")}
+      searchPlaceholder={t("team.profilesSearch")}
+      emptyText={t("team.profilesEmpty")}
+    />
   );
 }
 

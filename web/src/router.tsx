@@ -21,6 +21,7 @@ import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {PlansPage} from "@/routes/ops/PlansPage";
+import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
 import {TenantPage} from "@/routes/ops/TenantPage";
 import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
@@ -110,6 +111,13 @@ const opsTenantRoute = createRoute({
   component: TenantPage,
 });
 const plansRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ops/plans", component: PlansPage});
+const clientPeopleRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/ops/people",
+  component: ClientPeoplePage,
+  validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
+    typeof search.tenant === "string" ? {tenant: search.tenant} : {},
+});
 const trailRoute = createRoute({getParentRoute: () => tenantRoute, path: "/audit", component: TrailPage});
 const entryRoute = createRoute({
   getParentRoute: () => tenantRoute,
@@ -140,6 +148,7 @@ export const routeTree = rootRoute.addChildren([
     eventsRoute,
     tenantsRoute,
     opsTenantRoute,
+    clientPeopleRoute,
     plansRoute,
     trailRoute,
     entryRoute,

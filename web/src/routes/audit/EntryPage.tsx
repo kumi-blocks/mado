@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import {useMutation, useQuery} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
@@ -14,6 +15,8 @@ import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {entryQuery} from "./queries";
+import {translateAction} from "@/lib/actions";
+import {ActorName} from "./ActorName";
 
 export function EntryPage() {
   const {t} = useTranslation("audit");
@@ -29,14 +32,9 @@ export function EntryPage() {
 
   if (isPending) return <Skeleton className="h-64 w-full" />;
   if (error) return <ProblemAlert error={error} />;
-  const rows: [string, string][] = [
+  const rows: [string, ReactNode][] = [
     [t("trail.occurredAt"), formatDate(entry.occurred_at)],
-    [
-      t("trail.actor"),
-      entry.actor.label
-        ? `${entry.actor.label} (${entry.actor.type}:${entry.actor.id})`
-        : `${entry.actor.type}:${entry.actor.id}`,
-    ],
+    [t("trail.actor"), <ActorName key="actor" actor={entry.actor} />],
     [t("trail.target"), `${entry.target.type}:${entry.target.id}`],
     [t("trail.source"), entry.source],
     [t("trail.kind"), t(`trail.${entry.kind === "access" ? "access" : "change"}`)],
@@ -58,8 +56,8 @@ export function EntryPage() {
         </Link>
       </Button>
       <PageHeader
-        title={entry.action}
-        subtitle={entry.id}
+        title={translateAction(t, entry.action)}
+        subtitle={entry.action}
         actions={
           canCall(me, "kiroku.verifyEntry") ? (
             <PendingButton variant="outline" pending={verify.isPending} onClick={() => verify.mutate()}>
