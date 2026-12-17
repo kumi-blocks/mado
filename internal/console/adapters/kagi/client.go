@@ -3,6 +3,7 @@
 package kagi
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"encoding/base64"
@@ -321,6 +322,7 @@ type idClaims struct {
 	Nonce             string   `json:"nonce"`
 	TenantID          string   `json:"tid"`
 	Name              string   `json:"name"`
+	DisplayName       string   `json:"displayName"`
 	PreferredUsername string   `json:"preferred_username"`
 	AMR               []string `json:"amr"`
 }
@@ -360,10 +362,8 @@ func (c *Client) VerifyIdentity(ctx context.Context, tokens domain.TokenSet, ten
 	if err != nil || tid != tenantID {
 		return refuse("ID token tenant is not the one of this sign-in")
 	}
-	who := domain.Identity{Subject: claims.Subject, TenantID: tid, Name: claims.Name, AMR: claims.AMR}
-	if who.Name == "" {
-		who.Name = claims.PreferredUsername
-	}
+	who := domain.Identity{Subject: claims.Subject, TenantID: tid, Name: cmp.Or(claims.DisplayName, claims.Name, claims.PreferredUsername),
+		AMR: claims.AMR}
 	if who.AMR == nil {
 		who.AMR = readAMR(tokens.AccessToken)
 	}

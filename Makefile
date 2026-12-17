@@ -11,7 +11,7 @@ SQUAWK_CHECK := $(SQUAWK) -c migrations/.squawk.toml --reporter gcc
 CHECK_IGNORE_REASONS := awk 'FNR == 1 { prev = "" } /^[[:space:]]*-- squawk-ignore/ && prev !~ /^[[:space:]]*-- reason: [^[:space:]]/ { printf "%s:%d: squawk-ignore needs a \"-- reason: ...\" line right above it\n", FILENAME, FNR; bad = 1 } { prev = $$0 } END { exit bad }'
 MIGRATIONS := $(wildcard migrations/mado/*.sql)
 
-.PHONY: build test test-integration lint run migrate migrate-status migrate-lint openapi api-lint
+.PHONY: build test test-integration e2e lint run migrate migrate-status migrate-lint openapi api-lint
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/platform-mado ./cmd/platform-mado
@@ -21,7 +21,13 @@ test:
 
 test-integration: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 test-integration:
-	go test -tags integration -race -count=1 -timeout 10m ./tests/integration/...
+	go test -tags integration -race -count=1 -timeout 10m -skip 'TestTheConsoleInABrowser' ./tests/integration/...
+
+# e2e builds Kagi from KAGI_DIR and signs in to the console in a browser (ADR 24, section 10). Run make web first.
+KAGI_DIR ?= $(abspath ../kagi)
+e2e: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
+e2e:
+	MADO_E2E_KAGI_DIR=$(KAGI_DIR) go test -tags integration -count=1 -timeout 20m -run 'TestTheConsoleInABrowser' ./tests/integration/...
 
 lint: migrate-lint api-lint
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
