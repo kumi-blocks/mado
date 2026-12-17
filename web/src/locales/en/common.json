@@ -4,7 +4,13 @@
     "overview": "Overview",
     "organization": "Organization",
     "team": "Team",
-    "apps": "Apps"
+    "apps": "Apps",
+    "ledger": "Ledger",
+    "ledgers": "Ledgers",
+    "assets": "Assets",
+    "events": "Events",
+    "subscriptions": "Subscriptions",
+    "stream": "Events"
   },
   "area": {
     "tenant": "Organization",
@@ -44,7 +50,9 @@
     "copied": "Copied",
     "loadMore": "Load more",
     "back": "Back",
-    "retry": "Try again"
+    "retry": "Try again",
+    "edit": "Edit",
+    "close": "Close"
   },
   "states": {
     "loading": "Loading…",

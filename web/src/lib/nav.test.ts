@@ -6,6 +6,10 @@ function listKeys(operations: string[]) {
   return buildMenu(buildMe(operations)).flatMap((section) => section.items.map((item) => item.key));
 }
 
+const kura = ["kura.listLedgers", "kura.listAssets", "kura.createTransaction"];
+const nagare = ["nagare.listSubscriptions", "nagare.listEvents", "nagare.createSubscription"];
+const sectionsOf = (operations: string[]) => buildMenu(buildMe(operations)).map((section) => section.key);
+
 describe("the menu", () => {
   it("offers what the session may call", () => {
     expect(listKeys(["kagi.listUsers", "kagi.listApps"])).toEqual(["overview", "team", "apps"]);
@@ -18,5 +22,17 @@ describe("the menu", () => {
   it("drops a section with nothing to offer", () => {
     const sections = buildMenu(buildMe([])).map((section) => section.key);
     expect(sections).toEqual(["home"]);
+  });
+
+  it("shows the ledger alone when only Kura is contracted", () => {
+    expect(sectionsOf(["kagi.listUsers", ...kura])).toEqual(["home", "organization", "ledger"]);
+  });
+
+  it("shows the events alone when only Nagare is contracted", () => {
+    expect(sectionsOf(["kagi.listUsers", ...nagare])).toEqual(["home", "organization", "events"]);
+  });
+
+  it("shows both when both are contracted", () => {
+    expect(sectionsOf(["kagi.listUsers", ...kura, ...nagare])).toEqual(["home", "organization", "ledger", "events"]);
   });
 });

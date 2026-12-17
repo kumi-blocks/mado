@@ -1025,7 +1025,7 @@ export interface components {
              * @description Allows the balance to go below zero
              * @default false
              */
-            allow_overdraft: boolean;
+            allow_overdraft?: boolean;
             /** @description Caller identifier, unique per tenant and resource type */
             external_id?: string;
             /**
@@ -1047,7 +1047,7 @@ export interface components {
              * @default credit
              * @enum {string}
              */
-            normal_side: "debit" | "credit";
+            normal_side?: "debit" | "credit";
         };
         CreateAssetRequest: {
             code: string;
@@ -1071,7 +1071,7 @@ export interface components {
             amount: string;
             asset: string;
             /** @default default */
-            balance_key: string;
+            balance_key?: string;
             description?: string;
             /**
              * Format: date-time
@@ -1199,7 +1199,7 @@ export interface components {
              * @description Record the legs without moving any balance; see createTransaction
              * @default false
              */
-            noted: boolean;
+            noted?: boolean;
             route_code?: string;
             /**
              * Format: int64
@@ -1311,7 +1311,7 @@ export interface components {
             actual: string;
             asset?: string;
             /** @default default */
-            balance_key: string;
+            balance_key?: string;
             /**
              * @description `zero_sum`: per asset, debits equal credits. `entries_match_operations`: per balance, the
              *     posted entries of the day add up to the change of `posted`. `version_chain`: per balance,
@@ -1385,7 +1385,7 @@ export interface components {
             /** @description Account parameter of the route; the posting's `accounts` gives the account */
             account_param?: string;
             /** @default default */
-            balance_key: string;
+            balance_key?: string;
         };
         FeeExemptions: {
             /** @description Debit accounts that never pay */
@@ -1579,7 +1579,7 @@ export interface components {
             amount: string;
             asset: string;
             /** @default default */
-            balance_key: string;
+            balance_key?: string;
             /** @enum {string} */
             direction: "debit" | "credit";
         };
@@ -1627,7 +1627,7 @@ export interface components {
             amount: string;
             asset: string;
             /** @default default */
-            balance_key: string;
+            balance_key?: string;
             /** @enum {string} */
             direction: "debit" | "credit";
         };
@@ -1698,7 +1698,7 @@ export interface components {
             amount: components["schemas"]["RouteAmount"];
             asset: string;
             /** @default default */
-            balance_key: string;
+            balance_key?: string;
             /** @enum {string} */
             direction: "debit" | "credit";
             /** @description Unique in the route */

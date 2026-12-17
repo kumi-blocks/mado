@@ -30,6 +30,27 @@ const sections: NavSection[] = [
       {key: "apps", label: "nav.apps", to: "/t/$tenant/org/apps", operation: "kagi.listApps"},
     ],
   },
+  {
+    key: "ledger",
+    label: "nav.ledger",
+    items: [
+      {key: "ledgers", label: "nav.ledgers", to: "/t/$tenant/ledger", operation: "kura.listLedgers"},
+      {key: "assets", label: "nav.assets", to: "/t/$tenant/ledger/assets", operation: "kura.listAssets"},
+    ],
+  },
+  {
+    key: "events",
+    label: "nav.events",
+    items: [
+      {
+        key: "subscriptions",
+        label: "nav.subscriptions",
+        to: "/t/$tenant/events/subscriptions",
+        operation: "nagare.listSubscriptions",
+      },
+      {key: "stream", label: "nav.stream", to: "/t/$tenant/events", operation: "nagare.listEvents"},
+    ],
+  },
 ];
 
 export function buildMenu(me: Me): NavSection[] {

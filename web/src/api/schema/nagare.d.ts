@@ -400,7 +400,7 @@ export interface components {
              * @description How long the previous secret keeps signing.
              * @default 86400
              */
-            overlap_seconds: number;
+            overlap_seconds?: number;
         };
         SecretRotation: {
             /**

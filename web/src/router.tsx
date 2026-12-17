@@ -12,6 +12,14 @@ import {AppPage} from "@/routes/org/AppPage";
 import {AppsPage} from "@/routes/org/AppsPage";
 import {UserPage} from "@/routes/org/UserPage";
 import {UsersPage} from "@/routes/org/UsersPage";
+import {AccountPage} from "@/routes/ledger/AccountPage";
+import {AssetsPage} from "@/routes/ledger/AssetsPage";
+import {LedgerPage} from "@/routes/ledger/LedgerPage";
+import {LedgersPage} from "@/routes/ledger/LedgersPage";
+import {TransactionPage} from "@/routes/ledger/TransactionPage";
+import {EventsPage} from "@/routes/events/EventsPage";
+import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
+import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {ProblemAlert} from "@/components/ProblemAlert";
 
 interface RouterContext {
@@ -64,9 +72,48 @@ const userRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/us
 const appsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/apps", component: AppsPage});
 const appRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/apps/$appId", component: AppPage});
 
+const ledgersRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ledger", component: LedgersPage});
+const assetsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ledger/assets", component: AssetsPage});
+const accountRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/ledger/accounts/$accountId",
+  component: AccountPage,
+});
+const transactionRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/ledger/transactions/$transactionId",
+  component: TransactionPage,
+});
+const ledgerRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ledger/$ledgerId", component: LedgerPage});
+const subscriptionsRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/events/subscriptions",
+  component: SubscriptionsPage,
+});
+const subscriptionRoute = createRoute({
+  getParentRoute: () => tenantRoute,
+  path: "/events/subscriptions/$subscriptionId",
+  component: SubscriptionPage,
+});
+const eventsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/events", component: EventsPage});
+
 export const routeTree = rootRoute.addChildren([
   landingRoute,
-  tenantRoute.addChildren([overviewRoute, usersRoute, userRoute, appsRoute, appRoute]),
+  tenantRoute.addChildren([
+    overviewRoute,
+    usersRoute,
+    userRoute,
+    appsRoute,
+    appRoute,
+    ledgersRoute,
+    assetsRoute,
+    accountRoute,
+    transactionRoute,
+    ledgerRoute,
+    subscriptionsRoute,
+    subscriptionRoute,
+    eventsRoute,
+  ]),
 ]);
 
 export function buildRouter(queryClient: QueryClient) {
