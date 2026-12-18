@@ -204,8 +204,7 @@ function BreakGlassAction({user, onSaved}: {user: User; onSaved: (user: User) =>
       onConfirm={async () => {
         const updated = await readData(
           kagi.PUT("/v1/users/{user_id}/break-glass", {
-            // oxlint-disable-next-line no-unsafe-type-assertion -- Kagi's contract leaves user_id out of this operation's parameters.
-            params: {path: {user_id: user.user_id}} as unknown as {path?: never},
+            params: {path: {user_id: user.user_id}},
             body: {break_glass: mark},
           }),
         );

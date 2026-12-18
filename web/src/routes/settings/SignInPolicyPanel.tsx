@@ -92,8 +92,7 @@ function BreakGlassPicker({editable}: {editable: boolean}) {
     mutationFn: ({user, breakGlass}: {user: User; breakGlass: boolean}) =>
       readData(
         kagi.PUT("/v1/users/{user_id}/break-glass", {
-          // oxlint-disable-next-line no-unsafe-type-assertion -- Kagi's contract leaves user_id out of this operation's parameters.
-          params: {path: {user_id: user.user_id}} as unknown as {path?: never},
+          params: {path: {user_id: user.user_id}},
           body: {break_glass: breakGlass},
         }),
       ),

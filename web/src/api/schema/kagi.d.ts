@@ -9217,7 +9217,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description User id */
+                user_id: string;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -9671,6 +9674,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description User id */
+                user_id: string;
                 /** @description Name of the identity provider */
                 provider_name: string;
             };
