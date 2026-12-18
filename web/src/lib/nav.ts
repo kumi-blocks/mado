@@ -2,6 +2,7 @@ import type {LucideIcon} from "lucide-react";
 import {
   AppWindow,
   Archive,
+  BellRing,
   BookOpenCheck,
   Building2,
   Coins,
@@ -43,7 +44,7 @@ export interface NavSection {
   items: NavItem[];
 }
 
-export type SettingsSectionKey = "account" | "system" | "brand" | "security" | "products" | "audit";
+export type SettingsSectionKey = "account" | "system" | "brand" | "security" | "notifications" | "products" | "audit";
 
 export interface SettingsSection extends Offer {
   key: SettingsSectionKey;
@@ -129,6 +130,12 @@ export const settingsSections: SettingsSection[] = [
   {key: "system", label: "settings.system", icon: Settings2},
   {key: "brand", label: "settings.brand", icon: Palette, operation: "kagi.updateBranding"},
   {key: "security", label: "settings.security", icon: ShieldCheck, anyOf: securityOperations},
+  {
+    key: "notifications",
+    label: "settings.notifications",
+    icon: BellRing,
+    anyOf: ["kagi.getEmailProvider", "kagi.getSmsProvider"],
+  },
   {key: "products", label: "settings.products", icon: Package, area: "tenant"},
   {key: "audit", label: "settings.audit", icon: Archive, operation: "kiroku.getSettings"},
 ];

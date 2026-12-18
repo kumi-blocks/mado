@@ -1,6 +1,6 @@
 import {queryOptions} from "@tanstack/react-query";
 import {kagi} from "@/api/client";
-import {readData} from "@/api/problem";
+import {isApiError, readData} from "@/api/problem";
 import type {components} from "@/api/schema/kagi";
 
 export type PasswordPolicy = components["schemas"]["PasswordPolicyBody"];
@@ -81,4 +81,28 @@ export type IdentityDomain = components["schemas"]["DomainBody"];
 export const identityDomainsQuery = queryOptions({
   queryKey: ["kagi", "identity-domains"],
   queryFn: () => readData(kagi.GET("/v1/identity-domains")),
+});
+
+export type EmailProvider = components["schemas"]["EmailProviderBody"];
+export type SmsProvider = components["schemas"]["SmsProviderBody"];
+export type MessagingChannel = "email" | "sms";
+
+// readUnlessMissing answers null for a provider the tenant never saved: Kagi answers 404 for it.
+async function readUnlessMissing<T>(read: () => Promise<T>): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    if (isApiError(error) && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export const emailProviderQuery = queryOptions({
+  queryKey: ["kagi", "messaging", "email"],
+  queryFn: () => readUnlessMissing(() => readData(kagi.GET("/v1/messaging/email"))),
+});
+
+export const smsProviderQuery = queryOptions({
+  queryKey: ["kagi", "messaging", "sms"],
+  queryFn: () => readUnlessMissing(() => readData(kagi.GET("/v1/messaging/sms"))),
 });

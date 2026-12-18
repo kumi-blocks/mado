@@ -114,6 +114,8 @@
     "brandPage": "Settings: brand",
     "security": "Security",
     "securityPage": "Settings: security",
+    "notifications": "Notifications",
+    "notificationsPage": "Settings: notifications",
     "products": "Products and contract",
     "productsPage": "Settings: products and contract",
     "audit": "Audit retention",

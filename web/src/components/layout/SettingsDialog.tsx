@@ -9,6 +9,7 @@ import {useOpenSettings, useSettingsSection} from "@/components/layout/settingsL
 import {AccountSection} from "@/routes/settings/AccountSection";
 import {AuditRetentionSection} from "@/routes/settings/AuditRetentionSection";
 import {BrandSection} from "@/routes/settings/BrandSection";
+import {NotificationsSection} from "@/routes/settings/NotificationsSection";
 import {ProductsSection} from "@/routes/settings/ProductsSection";
 import {SecuritySection} from "@/routes/settings/SecuritySection";
 import {SystemSection} from "@/routes/settings/SystemSection";
@@ -18,6 +19,7 @@ const contents: Record<SettingsSectionKey, ComponentType> = {
   system: SystemSection,
   brand: BrandSection,
   security: SecuritySection,
+  notifications: NotificationsSection,
   products: ProductsSection,
   audit: AuditRetentionSection,
 };

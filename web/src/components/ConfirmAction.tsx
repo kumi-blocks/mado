@@ -14,6 +14,7 @@ import {
 import {Button} from "@/components/ui/button";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
+import {StepUpNotice} from "@/components/StepUpNotice";
 import {leaveForLogin} from "@/queryClient";
 
 interface ConfirmActionProps {
@@ -28,6 +29,8 @@ interface ConfirmActionProps {
   size?: "default" | "sm";
   variant?: "outline" | "ghost" | "default";
   disabled?: boolean;
+  // stepUpOperation names the operation whose second factor the confirmation warns about before it is sent.
+  stepUpOperation?: string;
 }
 
 // ConfirmAction asks before an action that cannot be undone, or that changes access or money. The question says
@@ -42,6 +45,7 @@ export function ConfirmAction({
   size = "default",
   variant = "outline",
   disabled,
+  stepUpOperation,
 }: ConfirmActionProps) {
   const {t} = useTranslation();
   const [open, setOpen] = useState(false);
@@ -85,6 +89,7 @@ export function ConfirmAction({
           <AlertDialogTitle>{title ?? label}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {stepUpOperation && <StepUpNotice operation={stepUpOperation} />}
         <ProblemAlert error={error} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t("actions.cancel")}</AlertDialogCancel>
