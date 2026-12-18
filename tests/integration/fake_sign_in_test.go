@@ -87,7 +87,7 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("POST /v1/sign-in/mfa/confirm", k.withFlow("mfa_setup", func(w http.ResponseWriter, f *fakeFlow, body map[string]string) {
 		if body["passcode"] != fakePasscode {
-			writeProblem(w, http.StatusBadRequest, "KAGI-0017")
+			writeProblem(w, http.StatusUnauthorized, "KAGI-0017")
 			return
 		}
 		f.person.enrolled = true
@@ -95,7 +95,7 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("POST /v1/sign-in/mfa/verify", k.withFlow("mfa", func(w http.ResponseWriter, f *fakeFlow, body map[string]string) {
 		if body["passcode"] != fakePasscode && body["recovery_code"] != fakeRecoveryCode {
-			writeProblem(w, http.StatusBadRequest, "KAGI-0017")
+			writeProblem(w, http.StatusUnauthorized, "KAGI-0017")
 			return
 		}
 		k.issueCode(w, f, nil)
@@ -131,7 +131,7 @@ func (k *fakeKagi) withFlow(stage string, next func(w http.ResponseWriter, f *fa
 	return k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		f, ok := k.flows[body["flow_token"]]
 		if !ok || f.stage != stage {
-			writeProblem(w, http.StatusBadRequest, "KAGI-0018")
+			writeProblem(w, http.StatusUnauthorized, "KAGI-0018")
 			return
 		}
 		next(w, f, body)

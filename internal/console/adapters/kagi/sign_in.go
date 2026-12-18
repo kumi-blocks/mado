@@ -33,8 +33,12 @@ const (
 	pathMFAVerify      = "/v1/sign-in/mfa/verify"
 )
 
-// signInErrors is how Kagi's codes read in the console. A refusal without a known code is a failed sign-in.
+// signInErrors is how Kagi's codes read in the console. A refused assertion (KUMI-0002) and the ceiling of calls of
+// the console (KUMI-0012) are the installation's fault, never the person's. A refusal without a known code is a failed
+// sign-in.
 var signInErrors = map[string]errs.Definition{
+	"KUMI-0002": domain.ErrProductUnavailable,
+	"KUMI-0012": domain.ErrProductUnavailable,
 	"KAGI-0004": domain.ErrPasswordRejected,
 	"KAGI-0014": domain.ErrLoginFailed,
 	"KAGI-0015": domain.ErrPasswordExpired,
