@@ -25,7 +25,7 @@ export function PlanVersionFields({
   const plans = (data?.plans ?? []).filter((plan) => plan.latest_version > 0);
   if (failure) return <ProblemAlert error={failure} />;
   return (
-    <div className="grid grid-cols-[2fr_1fr] gap-3">
+    <div className="grid gap-4 sm:grid-cols-[2fr_1fr] sm:gap-3">
       <Field id="contract-plan" label={t("tenants.plan")} error={error}>
         <Select
           value={value.planId}
@@ -45,7 +45,7 @@ export function PlanVersionFields({
           </SelectContent>
         </Select>
       </Field>
-      <Field id="contract-version" label={t("tenants.version")}>
+      <Field id="contract-version" label={t("tenants.version")} hint={t("tenants.versionHint")}>
         <Input
           id="contract-version"
           type="number"
@@ -54,7 +54,9 @@ export function PlanVersionFields({
           onChange={(event) => onChange({...value, version: event.target.value})}
         />
       </Field>
-      {data && plans.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">{t("tenants.noPlan")}</p>}
+      {data && plans.length === 0 && (
+        <p className="text-sm text-muted-foreground sm:col-span-2">{t("tenants.noPlan")}</p>
+      )}
     </div>
   );
 }

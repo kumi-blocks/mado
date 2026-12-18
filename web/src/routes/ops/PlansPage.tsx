@@ -1,46 +1,53 @@
 import {useQuery} from "@tanstack/react-query";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
+import {Layers} from "lucide-react";
+import {DataTable} from "@/components/data/DataTable";
+import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {formatDate} from "@/components/Field";
-import {EmptyRow} from "@/components/LoadMore";
-import {ProblemAlert} from "@/components/ProblemAlert";
-import {plansQuery} from "./queries";
+import {type Plan, plansQuery} from "./queries";
+
+// buildPlanColumns are the columns of the plans' table: the ID the API knows a plan by, then its name and versions.
+function buildPlanColumns(t: TFunction<"ops">): ColumnDef<Plan>[] {
+  return [
+    {accessorKey: "id", header: t("plans.id"), enableSorting: true, meta: {mono: true}},
+    {
+      accessorKey: "name",
+      header: t("plans.name"),
+      enableSorting: true,
+      cell: ({row}) => <span className="font-medium">{row.original.name}</span>,
+    },
+    {accessorKey: "latest_version", header: t("plans.latestVersion"), enableSorting: true, meta: {align: "right"}},
+    {
+      accessorKey: "created_at",
+      header: t("plans.createdAt"),
+      enableSorting: true,
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) => formatDate(row.original.created_at),
+    },
+  ];
+}
 
 export function PlansPage() {
   const {t} = useTranslation("ops");
-  const {data, error, isPending} = useQuery(plansQuery);
-  const plans = data?.plans ?? [];
+  const {data, error, isPending, refetch} = useQuery(plansQuery);
   return (
     <>
       <PageHeader title={t("plans.title")} subtitle={t("plans.subtitle")} />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("plans.id")}</TableHead>
-              <TableHead>{t("plans.name")}</TableHead>
-              <TableHead>{t("plans.latestVersion")}</TableHead>
-              <TableHead>{t("plans.createdAt")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {plans.map((plan) => (
-              <TableRow key={plan.id}>
-                <TableCell className="font-mono text-xs">{plan.id}</TableCell>
-                <TableCell>{plan.name}</TableCell>
-                <TableCell>{plan.latest_version}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{formatDate(plan.created_at)}</TableCell>
-              </TableRow>
-            ))}
-            {plans.length === 0 && <EmptyRow columns={4} />}
-          </TableBody>
-        </Table>
-      )}
+      <DataTable
+        label={t("plans.title")}
+        columns={buildPlanColumns(t)}
+        data={data?.plans ?? []}
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        getRowId={(plan) => plan.id}
+        search={{placeholder: t("plans.search"), searchText: (plan) => `${plan.name} ${plan.id}`}}
+        initialSort={[{id: "id", desc: false}]}
+        empty={<EmptyState icon={Layers} title={t("plans.empty")} description={t("plans.emptyHint")} />}
+      />
     </>
   );
 }

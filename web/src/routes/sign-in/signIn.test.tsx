@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {screen, waitFor} from "@testing-library/react";
+import {screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {CSRF_HEADER} from "@/api/client";
 import {renderAt, stubFetch, type Call} from "@/test/render";
@@ -68,6 +68,15 @@ describe("the sign-in of the console", () => {
 
     expect(await screen.findByText("Save your recovery codes")).toBeInTheDocument();
     expect(screen.getByText("rec-1")).toBeInTheDocument();
+    const list = screen.getByRole("list", {name: "Recovery codes"});
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["rec-1", "rec-2"]);
+    await user.click(screen.getByRole("button", {name: "Copy the codes"}));
+    expect(await navigator.clipboard.readText()).toBe("rec-1\nrec-2");
+    expect(await screen.findByRole("button", {name: "Codes copied"})).toBeInTheDocument();
     expect(assign).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", {name: "Continue to the console"}));
     expect(assign).toHaveBeenCalledWith("/ledger");
@@ -80,6 +89,27 @@ describe("the sign-in of the console", () => {
       ["/bff/sign-in/mfa/setup", undefined, "login-csrf-1"],
       ["/bff/sign-in/mfa/confirm", {passcode: "123456"}, "login-csrf-1"],
     ]);
+  });
+
+  it("reaches the console without a code step when the organization has the second factor off", async () => {
+    const assign = stubLocation();
+    const {calls} = answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false}},
+      password: {body: {next: "done", return_to: "/ledger"}},
+    });
+    renderAt("/sign-in?return_to=%2Fledger");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("heading", {level: 1, name: "Sign in to the Kumi console"})).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    expect(await screen.findByRole("heading", {level: 1, name: "Enter your password"})).toBeInTheDocument();
+    expect(screen.getByText(email)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/ledger"));
+    expect(screen.queryByLabelText("Code from the app")).not.toBeInTheDocument();
+    expect(readPosts(calls).map(([path]) => path)).toEqual(["/bff/sign-in/discover", "/bff/sign-in/password"]);
   });
 
   it("says a wrong password without saying whether the email exists", async () => {

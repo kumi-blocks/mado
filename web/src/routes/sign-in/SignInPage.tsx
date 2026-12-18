@@ -3,9 +3,9 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useSearch} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {QRCodeSVG} from "qrcode.react";
+import {Check, Copy, RotateCcw, ShieldAlert, Smartphone} from "lucide-react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {Input} from "@/components/ui/input";
 import {CopyField} from "@/components/CopyField";
 import {Field} from "@/components/Field";
@@ -29,13 +29,13 @@ const SIGN_IN_EXPIRED = "MADO-0011";
 
 type Stage = "email" | "password" | SignInStep["next"];
 
-const stageTitles = {
-  email: "title",
-  password: "title",
-  password_change: "passwordChange.title",
-  mfa_setup: "mfaSetup.title",
-  mfa: "mfa.title",
-  done: "recovery.title",
+const stageTexts = {
+  email: {title: "title", description: "subtitle"},
+  password: {title: "passwordTitle", description: undefined},
+  password_change: {title: "passwordChange.title", description: "passwordChange.hint"},
+  mfa_setup: {title: "mfaSetup.title", description: "mfaSetup.hint"},
+  mfa: {title: "mfa.title", description: undefined},
+  done: {title: "recovery.title", description: undefined},
 } as const;
 
 // SignInPage is the console's own sign-in, the same address for every organization: the email, the password, the
@@ -105,32 +105,50 @@ export function SignInPage() {
     body = <RecoveryCodes codes={recoveryCodes} onDone={() => goTo(returnTo || "/")} />;
   }
 
+  const texts = stageTexts[stage];
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-muted/40 p-4">
-      <KumiMark />
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>{t(stageTitles[stage])}</CardTitle>
-          {stage === "email" && <CardDescription>{t("subtitle")}</CardDescription>}
-        </CardHeader>
-        <CardContent className="grid gap-4">
+    <div className="flex min-h-svh flex-col bg-background">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 sm:py-16">
+        <KumiSeal />
+        <section
+          aria-labelledby="sign-in-title"
+          className="grid w-full max-w-sm gap-6 rounded-lg border bg-card p-6 sm:p-8"
+        >
+          <header className="grid gap-1.5">
+            <h1 id="sign-in-title" className="text-xl leading-7 font-semibold tracking-tight">
+              {t(texts.title)}
+            </h1>
+            {texts.description && <p className="text-sm text-muted-foreground">{t(texts.description)}</p>}
+          </header>
           {restarted && (
             <Alert>
+              <RotateCcw />
               <AlertDescription>{t("restarted")}</AlertDescription>
             </Alert>
           )}
           {body}
-        </CardContent>
-      </Card>
+        </section>
+        <p className="max-w-sm text-center text-xs text-muted-foreground">{t("help")}</p>
+      </main>
     </div>
   );
 }
 
-function KumiMark() {
+// KumiSeal is the ink seal of Kumi with its name, the same seal the console's sidebar shows its operators.
+function KumiSeal() {
+  const {t} = useTranslation("signIn");
   return (
-    <div className="flex items-center gap-2 text-lg font-semibold tracking-tight" aria-hidden="true">
-      <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">K</span>
-      Kumi
+    <div className="flex items-center gap-2.5">
+      <span
+        aria-hidden
+        className="flex size-9 items-center justify-center rounded-md bg-seal-platform text-sm font-semibold tracking-tight text-background"
+      >
+        K
+      </span>
+      <span className="grid leading-tight">
+        <span className="text-[15px] font-semibold tracking-tight">{t("brand")}</span>
+        <span className="text-xs font-medium text-primary">{t("console")}</span>
+      </span>
     </div>
   );
 }
@@ -165,18 +183,19 @@ function EmailStep({
   const discover = useMutation({mutationFn: discoverSignIn, onSuccess: () => onDone(typed.trim()), onError});
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => discover.mutate(typed.trim()))}>
-      {discover.error ? <ProblemAlert error={discover.error} /> : null}
+      <ProblemAlert error={discover.error} />
       <Field id="email" label={t("email")} hint={t("emailHint")}>
         <Input
           id="email"
           type="email"
           autoComplete="username"
           required
+          aria-describedby="email-hint"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
       </Field>
-      <PendingButton type="submit" pending={discover.isPending} disabled={!ready || !typed.trim()}>
+      <PendingButton type="submit" className="w-full" pending={discover.isPending} disabled={!ready || !typed.trim()}>
         {t("continue")}
       </PendingButton>
     </form>
@@ -189,13 +208,16 @@ function PasswordStep({email, onBack, ...props}: StepProps & {email: string; onB
   const step = useStep(submitPassword, props);
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => step.mutate(password))}>
-      {step.error ? <ProblemAlert error={step.error} /> : null}
-      <div className="flex items-center justify-between gap-2 text-sm">
-        <span className="truncate font-medium">{email}</span>
-        <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onBack}>
+      <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/50 px-3 py-2">
+        <span className="grid min-w-0">
+          <span className="text-xs text-muted-foreground">{t("passwordSubtitle")}</span>
+          <span className="truncate text-sm font-medium">{email}</span>
+        </span>
+        <Button type="button" variant="link" size="sm" className="h-auto shrink-0 p-0" onClick={onBack}>
           {t("notYou")}
         </Button>
       </div>
+      <ProblemAlert error={step.error} />
       <Field id="password" label={t("password")}>
         <Input
           id="password"
@@ -206,7 +228,7 @@ function PasswordStep({email, onBack, ...props}: StepProps & {email: string; onB
           onChange={(e) => setPassword(e.target.value)}
         />
       </Field>
-      <PendingButton type="submit" pending={step.isPending} disabled={!password}>
+      <PendingButton type="submit" className="w-full" pending={step.isPending} disabled={!password}>
         {t("signIn")}
       </PendingButton>
     </form>
@@ -221,14 +243,14 @@ function PasswordChangeStep(props: StepProps) {
   const mismatch = again !== "" && again !== password;
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => !mismatch && step.mutate(password))}>
-      <p className="text-sm text-muted-foreground">{t("passwordChange.hint")}</p>
-      {step.error ? <ProblemAlert error={step.error} /> : null}
-      <Field id="new-password" label={t("passwordChange.new")}>
+      <ProblemAlert error={step.error} />
+      <Field id="new-password" label={t("passwordChange.new")} hint={t("passwordChange.newHint")}>
         <Input
           id="new-password"
           type="password"
           autoComplete="new-password"
           required
+          aria-describedby="new-password-hint"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
@@ -243,14 +265,39 @@ function PasswordChangeStep(props: StepProps) {
           type="password"
           autoComplete="new-password"
           required
+          aria-invalid={mismatch || undefined}
+          aria-describedby={mismatch ? "confirm-password-error" : undefined}
           value={again}
           onChange={(e) => setAgain(e.target.value)}
         />
       </Field>
-      <PendingButton type="submit" pending={step.isPending} disabled={!password || again !== password}>
+      <PendingButton
+        type="submit"
+        className="w-full"
+        pending={step.isPending}
+        disabled={!password || again !== password}
+      >
         {t("passwordChange.submit")}
       </PendingButton>
     </form>
+  );
+}
+
+// SetupStep is one numbered step of the enrollment of the authenticator.
+function SetupStep({number, text, children}: {number: number; text: string; children: ReactNode}) {
+  return (
+    <li className="grid gap-3">
+      <p className="flex items-start gap-2.5 text-sm font-medium">
+        <span
+          aria-hidden
+          className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-xs text-accent-foreground tabular-nums"
+        >
+          {number}
+        </span>
+        {text}
+      </p>
+      {children}
+    </li>
   );
 }
 
@@ -263,9 +310,12 @@ function MFASetupStep(props: StepProps) {
   if (!setup) {
     return (
       <div className="grid gap-4">
-        <p className="text-sm text-muted-foreground">{t("mfaSetup.hint")}</p>
-        {start.error ? <ProblemAlert error={start.error} /> : null}
-        <PendingButton pending={start.isPending} onClick={() => start.mutate()}>
+        <div className="flex items-start gap-3 rounded-md border bg-muted/50 p-3">
+          <Smartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-sm">{t("mfaSetup.intro")}</p>
+        </div>
+        <ProblemAlert error={start.error} />
+        <PendingButton className="w-full" pending={start.isPending} onClick={() => start.mutate()}>
           {t("mfaSetup.start")}
         </PendingButton>
       </div>
@@ -273,16 +323,21 @@ function MFASetupStep(props: StepProps) {
   }
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => confirm.mutate(passcode.trim()))}>
-      <p className="text-sm text-muted-foreground">{t("mfaSetup.hint")}</p>
-      <div className="mx-auto rounded-md bg-white p-3">
-        <QRCodeSVG value={setup.otpauth_url} size={176} title={t("mfaSetup.qr")} />
-      </div>
-      <Field id="setup-key" label={t("mfaSetup.key")} hint={t("mfaSetup.keyHint")}>
-        <CopyField value={setup.secret} label={t("mfaSetup.key")} />
-      </Field>
-      {confirm.error ? <ProblemAlert error={confirm.error} /> : null}
-      <PasscodeField id="passcode" label={t("mfaSetup.code")} value={passcode} onChange={setPasscode} />
-      <PendingButton type="submit" pending={confirm.isPending} disabled={!passcode.trim()}>
+      <ol className="grid gap-6">
+        <SetupStep number={1} text={t("mfaSetup.scan")}>
+          <div className="mx-auto rounded-md border bg-white p-3">
+            <QRCodeSVG value={setup.otpauth_url} size={176} title={t("mfaSetup.qr")} />
+          </div>
+          <Field id="setup-key" label={t("mfaSetup.key")} hint={t("mfaSetup.keyHint")}>
+            <CopyField id="setup-key" value={setup.secret} label={t("mfaSetup.key")} />
+          </Field>
+        </SetupStep>
+        <SetupStep number={2} text={t("mfaSetup.type")}>
+          <ProblemAlert error={confirm.error} />
+          <PasscodeField id="passcode" label={t("mfaSetup.code")} value={passcode} onChange={setPasscode} />
+        </SetupStep>
+      </ol>
+      <PendingButton type="submit" className="w-full" pending={confirm.isPending} disabled={!passcode.trim()}>
         {t("mfaSetup.submit")}
       </PendingButton>
     </form>
@@ -298,13 +353,14 @@ function MFAStep(props: StepProps) {
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => step.mutate(answer))}>
       <p className="text-sm text-muted-foreground">{recovery ? t("mfa.recoveryHint") : t("mfa.hint")}</p>
-      {step.error ? <ProblemAlert error={step.error} /> : null}
+      <ProblemAlert error={step.error} />
       {recovery ? (
         <Field id="recovery-code" label={t("mfa.recoveryCode")}>
           <Input
             id="recovery-code"
             autoComplete="off"
             required
+            className="font-mono"
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
@@ -312,13 +368,14 @@ function MFAStep(props: StepProps) {
       ) : (
         <PasscodeField id="passcode" label={t("mfa.code")} value={value} onChange={setValue} />
       )}
-      <PendingButton type="submit" pending={step.isPending} disabled={!value.trim()}>
+      <PendingButton type="submit" className="w-full" pending={step.isPending} disabled={!value.trim()}>
         {t("mfa.submit")}
       </PendingButton>
       <Button
         type="button"
         variant="link"
         size="sm"
+        className="justify-self-center"
         onClick={() => {
           setRecovery(!recovery);
           setValue("");
@@ -351,7 +408,7 @@ function PasscodeField({
         pattern="[0-9]*"
         maxLength={8}
         required
-        className="font-mono tracking-widest"
+        className="h-10 text-center font-mono text-base tracking-[0.3em]"
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\s/g, ""))}
       />
@@ -361,18 +418,35 @@ function PasscodeField({
 
 function RecoveryCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   const {t} = useTranslation("signIn");
+  const [copied, setCopied] = useState(false);
+  const copy = () =>
+    void navigator.clipboard.writeText(codes.join("\n")).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    });
   return (
     <div className="grid gap-4">
       <Alert>
-        <AlertDescription>{t("recovery.hint")}</AlertDescription>
+        <ShieldAlert />
+        <AlertDescription className="text-foreground">{t("recovery.hint")}</AlertDescription>
       </Alert>
-      <ul className="grid grid-cols-2 gap-1 rounded-md border p-3 font-mono text-sm" aria-label={t("recovery.codes")}>
+      <ol
+        aria-label={t("recovery.codes")}
+        className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-md border bg-muted/50 p-4 font-mono text-[13px] tabular-nums"
+      >
         {codes.map((code) => (
-          <li key={code}>{code}</li>
+          <li key={code} className="text-center">
+            {code}
+          </li>
         ))}
-      </ul>
-      <CopyField value={codes.join(" ")} label={t("recovery.codes")} />
-      <Button onClick={onDone}>{t("recovery.submit")}</Button>
+      </ol>
+      <Button type="button" variant="outline" className="w-full" onClick={copy}>
+        {copied ? <Check className="text-success" /> : <Copy />}
+        {copied ? t("recovery.copied") : t("recovery.copy")}
+      </Button>
+      <Button className="w-full" onClick={onDone}>
+        {t("recovery.submit")}
+      </Button>
     </div>
   );
 }

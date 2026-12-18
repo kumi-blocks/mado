@@ -1,30 +1,38 @@
-import {useState} from "react";
+import {type ReactNode, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {
-  ArrowLeftIcon,
-  BanIcon,
   CheckCheckIcon,
+  ClockIcon,
   FileSignatureIcon,
+  PackageIcon,
+  PauseIcon,
   PlayIcon,
   ShieldCheckIcon,
-  XCircleIcon,
   UserPlusIcon,
+  XCircleIcon,
 } from "lucide-react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {Textarea} from "@/components/ui/textarea";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {DataTable} from "@/components/data/DataTable";
+import {type DetailItem, DetailList} from "@/components/data/DetailList";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Section} from "@/components/data/Section";
+import {StatusBadge} from "@/components/data/StatusBadge";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
+import {CopyButton} from "@/components/CopyField";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
+import {StepUpNotice} from "@/components/StepUpNotice";
 import {kanri} from "@/api/client";
 import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {readData} from "@/api/problem";
@@ -34,96 +42,146 @@ import {type PlanChoice, PlanVersionFields, readPlanVersion} from "./PlanVersion
 import {type CloseRequest, type SuspendReason, type Tenant, tenantQuery} from "./queries";
 import {TenantStatusBadge} from "./TenantsPage";
 
+type Entitlement = Tenant["products"][string];
+
+interface ProductRow {
+  name: string;
+  entitlement: Entitlement;
+}
+
+// buildProductColumns are the columns of the contract's table: one product per row, its numbers on the right.
+function buildProductColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
+  return [
+    {accessorKey: "name", header: t("tenants.product"), enableSorting: true, meta: {mono: true}},
+    {
+      id: "rps",
+      accessorFn: (row) => row.entitlement.rate.rps,
+      header: t("tenants.rate"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+    {
+      id: "burst",
+      accessorFn: (row) => row.entitlement.rate.burst,
+      header: t("tenants.burst"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+    {
+      id: "usage",
+      header: t("tenants.usage"),
+      cell: ({row}) =>
+        row.original.entitlement.usage_blocked ? (
+          <StatusBadge tone="danger">{t("tenants.usageBlocked")}</StatusBadge>
+        ) : (
+          <StatusBadge tone="success">{t("tenants.usageAllowed")}</StatusBadge>
+        ),
+    },
+  ];
+}
+
+// TenantPage is one customer tenant for Kumi's operators: its contract, its people and its lifecycle, the close
+// taken by two operators.
 export function TenantPage() {
   const {t} = useTranslation("ops");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const {tenantId} = useParams({from: "/console/ops/tenants/$tenantId"});
-  const {data, error, isPending} = useQuery(tenantQuery(tenantId));
+  const {data, error, isPending, refetch} = useQuery(tenantQuery(tenantId));
   const [closeRequest, setCloseRequest] = useState<CloseRequest | null>(null);
+  const back = <BackLink to="/ops/tenants" label={t("tenants.back")} />;
 
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
-  const products = Object.entries(data.products ?? {}).toSorted(([a], [b]) => a.localeCompare(b));
+  if (isPending) {
+    return (
+      <>
+        <PageHeader back={back} title={<Skeleton className="h-7 w-48" />} />
+        <div className="grid gap-6">
+          <Skeleton className="h-36 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </>
+    );
+  }
+  if (error) {
+    return (
+      <>
+        <PageHeader back={back} title={t("tenants.title")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      </>
+    );
+  }
+
+  const products = Object.entries(data.products ?? {})
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([name, entitlement]) => ({name, entitlement}));
+  const canChangeContract = canCall(me, "kanri.changeTenantContract") && data.status !== "closed";
+  const summary: DetailItem[] = [
+    {label: t("tenants.plan"), value: data.plan.id, mono: true},
+    {label: t("tenants.version"), value: data.plan.version},
+    {label: t("tenants.identity"), value: <IdentityState tenant={data} />},
+    {label: t("tenants.createdAt"), value: formatDate(data.created_at)},
+    ...(data.status_reason ? [{label: t("tenants.statusReason"), value: data.status_reason}] : []),
+    ...(data.purge_after ? [{label: t("tenants.purgeAfter"), value: formatDate(data.purge_after)}] : []),
+  ];
 
   return (
     <>
-      <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/ops/tenants">
-          <ArrowLeftIcon />
-          {tc("actions.back")}
-        </Link>
-      </Button>
       <PageHeader
+        back={back}
         title={data.name}
-        subtitle={data.id}
-        actions={
-          data.status !== "closed" && (
-            <Button variant="outline" asChild>
-              <Link to="/ops/people" search={{tenant: data.id}}>
-                <UserPlusIcon />
-                {t("people.add")}
-              </Link>
-            </Button>
-          )
+        badges={<TenantStatusBadge status={data.status} />}
+        subtitle={
+          <span className="inline-flex items-center gap-1 font-mono text-[13px]">
+            {data.id}
+            <CopyButton value={data.id} label={t("tenants.copyId")} />
+          </span>
         }
       />
-      <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
-        <TenantStatusBadge status={data.status} />
-        {data.status_reason && (
-          <span className="text-muted-foreground">{`${t("tenants.statusReason")}: ${data.status_reason}`}</span>
+      <div className="grid gap-8">
+        <DetailList items={summary} />
+        <Section
+          title={t("tenants.contract")}
+          description={t("tenants.contractHint")}
+          actions={canChangeContract && <ChangeContractDialog tenant={data} />}
+        >
+          <DataTable
+            label={t("tenants.contract")}
+            columns={buildProductColumns(t)}
+            data={products}
+            isPending={false}
+            getRowId={(row) => row.name}
+            empty={
+              <EmptyState
+                icon={PackageIcon}
+                title={t("tenants.noProducts")}
+                description={t("tenants.noProductsHint")}
+              />
+            }
+          />
+        </Section>
+        {data.status !== "closed" && (
+          <Section
+            title={t("tenants.people")}
+            description={t("tenants.peopleHint")}
+            actions={
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/ops/people" search={{tenant: data.id}}>
+                  <UserPlusIcon />
+                  {t("people.add")}
+                </Link>
+              </Button>
+            }
+          >
+            <Link
+              to="/ops/people"
+              search={{tenant: data.id}}
+              className="w-fit text-sm font-medium text-primary hover:underline"
+            >
+              {t("tenants.peopleLink")}
+            </Link>
+          </Section>
         )}
-        {data.purge_after && (
-          <span className="text-muted-foreground">{t("tenants.purgeAfter", {date: formatDate(data.purge_after)})}</span>
-        )}
-      </div>
-      {closeRequest && (
-        <Alert className="mb-6">
-          <AlertDescription>
-            {t("tenants.closeRequested", {expires: formatDate(closeRequest.expires_at)})}
-          </AlertDescription>
-        </Alert>
-      )}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("tenants.contract")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            <p className="text-sm">{`${data.plan.id} v${data.plan.version}`}</p>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("tenants.product")}</TableHead>
-                  <TableHead className="text-right">{t("tenants.rate")}</TableHead>
-                  <TableHead>{t("tenants.usageBlocked")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {products.map(([name, entitlement]) => (
-                  <TableRow key={name}>
-                    <TableCell>{name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{entitlement.rate.rps}</TableCell>
-                    <TableCell>{entitlement.usage_blocked ? t("tenants.yes") : t("tenants.no")}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {canCall(me, "kanri.changeTenantContract") && data.status !== "closed" && (
-              <ChangeContractDialog tenant={data} />
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("tenants.identity")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2 text-sm">
-            <IdentityState tenant={data} />
-          </CardContent>
-        </Card>
         {data.status !== "closed" && data.status !== "provisioning" && (
-          <LifecycleCard tenant={data} onCloseRequested={setCloseRequest} />
+          <Lifecycle tenant={data} closeRequest={closeRequest} onCloseRequested={setCloseRequest} />
         )}
       </div>
     </>
@@ -134,20 +192,36 @@ function IdentityState({tenant}: {tenant: Tenant}) {
   const {t} = useTranslation("ops");
   const identity = tenant.identity;
   if (identity.applied_version >= identity.desired_version) {
-    return <p>{t("tenants.identitySynced", {version: identity.applied_version})}</p>;
+    return (
+      <span className="flex flex-wrap items-center gap-2 break-normal">
+        <StatusBadge tone="success">{t("tenants.identitySynced")}</StatusBadge>
+        <span className="text-muted-foreground">
+          {t("tenants.identitySyncedHint", {version: identity.applied_version})}
+        </span>
+      </span>
+    );
   }
   return (
-    <>
-      <p>
-        {t("tenants.identityPending", {
-          since: identity.pending_since ? formatDate(identity.pending_since) : "",
-          applied: identity.applied_version,
-          desired: identity.desired_version,
-          attempts: identity.attempts,
-        })}
-      </p>
-      {identity.last_error && <p className="text-destructive">{`${t("tenants.lastError")}: ${identity.last_error}`}</p>}
-    </>
+    <span className="grid gap-1 break-normal">
+      <span className="flex flex-wrap items-center gap-2">
+        <StatusBadge tone="warning">{t("tenants.identityPending")}</StatusBadge>
+        <span className="text-muted-foreground">
+          {t("tenants.identityPendingHint", {
+            applied: identity.applied_version,
+            desired: identity.desired_version,
+            attempts: identity.attempts,
+          })}
+        </span>
+      </span>
+      {identity.pending_since && (
+        <span className="text-muted-foreground">
+          {t("tenants.identitySince", {date: formatDate(identity.pending_since)})}
+        </span>
+      )}
+      {identity.last_error && (
+        <span className="text-destructive">{`${t("tenants.lastError")}: ${identity.last_error}`}</span>
+      )}
+    </span>
   );
 }
 
@@ -159,15 +233,42 @@ function useStoreTenant(tenantId: string) {
   };
 }
 
-function LifecycleCard({
+// LifecycleAction is one change of the tenant's state: what it is, what it does, and the buttons that do it.
+function LifecycleAction({
+  title,
+  description,
+  children,
+  notice,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  notice?: ReactNode;
+}) {
+  return (
+    <div className="grid gap-3 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="grid max-w-xl gap-1">
+          <h3 className="text-sm font-medium">{title}</h3>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
+      </div>
+      {notice}
+    </div>
+  );
+}
+
+function Lifecycle({
   tenant,
+  closeRequest,
   onCloseRequested,
 }: {
   tenant: Tenant;
+  closeRequest: CloseRequest | null;
   onCloseRequested: (request: CloseRequest) => void;
 }) {
   const {t} = useTranslation("ops");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const store = useStoreTenant(tenant.id);
   const [approveKey, renewApproveKey] = useIdempotencyKey();
@@ -178,54 +279,70 @@ function LifecycleCard({
   if (!canSuspend && !canReactivate && !canRequestClose && !canApproveClose) return null;
 
   const approve = async () => {
-    try {
-      const closed = await readData(
-        kanri.POST("/kanri/v1/tenants/{tenant_id}/close/approve", {
-          params: {path: {tenant_id: tenant.id}, header: {"Idempotency-Key": approveKey}},
-        }),
-      );
-      renewApproveKey();
-      await store(closed);
-      toast.success(t("tenants.closedOk"));
-    } catch (failure) {
-      notifyProblem(failure, tc);
-      throw failure;
-    }
+    const closed = await readData(
+      kanri.POST("/kanri/v1/tenants/{tenant_id}/close/approve", {
+        params: {path: {tenant_id: tenant.id}, header: {"Idempotency-Key": approveKey}},
+      }),
+    );
+    renewApproveKey();
+    await store(closed);
+    toast.success(t("tenants.closedOk"));
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("tenants.lifecycle")}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {!me.mfa && (
-          <Alert>
-            <ShieldCheckIcon />
-            <AlertDescription className="flex flex-wrap items-center gap-3">
-              {t("tenants.lifecycleMfa")}
-              <Button size="sm" variant="outline" onClick={() => signInAgain(readCurrentPath())}>
-                {t("transactions.stepUp", {ns: "ledger"})}
-              </Button>
-            </AlertDescription>
-          </Alert>
+    <Section title={t("tenants.lifecycle")} description={t("tenants.lifecycleHint")}>
+      {!me.mfa && (
+        <Alert>
+          <ShieldCheckIcon />
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            {t("tenants.lifecycleMfa")}
+            <Button size="sm" variant="outline" onClick={() => signInAgain(readCurrentPath())}>
+              {t("tenants.stepUp")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      <div className="divide-y rounded-lg border bg-card">
+        {canSuspend && (
+          <LifecycleAction title={t("tenants.suspendTitle")} description={t("tenants.suspendHint")}>
+            <SuspendDialog tenant={tenant} onDone={store} />
+          </LifecycleAction>
         )}
-        <div className="flex flex-wrap gap-2">
-          {canSuspend && <SuspendDialog tenant={tenant} onDone={store} />}
-          {canReactivate && <ReactivateDialog tenant={tenant} onDone={store} />}
-          {canRequestClose && <RequestCloseDialog tenant={tenant} onRequested={onCloseRequested} />}
-          {canApproveClose && (
-            <ConfirmAction
-              destructive
-              icon={<CheckCheckIcon />}
-              label={t("tenants.approveClose")}
-              description={t("tenants.approveCloseHint")}
-              onConfirm={approve}
-            />
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        {canReactivate && (
+          <LifecycleAction title={t("tenants.reactivateTitle")} description={t("tenants.reactivateHint")}>
+            <ReactivateDialog tenant={tenant} onDone={store} />
+          </LifecycleAction>
+        )}
+        {(canRequestClose || canApproveClose) && (
+          <LifecycleAction
+            title={t("tenants.closeTitle")}
+            description={t("tenants.closeRule")}
+            notice={
+              closeRequest && (
+                <Alert>
+                  <ClockIcon />
+                  <AlertDescription>
+                    {t("tenants.closeRequested", {expires: formatDate(closeRequest.expires_at)})}
+                  </AlertDescription>
+                </Alert>
+              )
+            }
+          >
+            {canRequestClose && <RequestCloseDialog tenant={tenant} onRequested={onCloseRequested} />}
+            {canApproveClose && (
+              <ConfirmAction
+                destructive
+                icon={<CheckCheckIcon />}
+                label={t("tenants.approveClose")}
+                title={t("tenants.approveCloseTitle", {name: tenant.name})}
+                description={t("tenants.approveCloseHint")}
+                onConfirm={approve}
+              />
+            )}
+          </LifecycleAction>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -233,7 +350,6 @@ const suspendReasons: SuspendReason[] = ["payment", "fraud", "request"];
 
 function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenant) => Promise<void>}) {
   const {t} = useTranslation("ops");
-  const {t: tc} = useTranslation();
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
   const [reason, setReason] = useState<SuspendReason>("request");
@@ -252,18 +368,20 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
       await onDone(updated);
       toast.success(t("tenants.suspendedOk"));
     },
-    onError: (error) => notifyProblem(error, tc),
   });
   return (
     <FormDialog
       label={t("tenants.suspend")}
       description={t("tenants.suspendHint")}
-      submitLabel={t("tenants.suspend")}
-      icon={<BanIcon />}
+      icon={<PauseIcon />}
       triggerVariant="outline"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) suspend.reset();
+      }}
       pending={suspend.isPending}
+      error={suspend.error}
       onSubmit={(event) => {
         event.preventDefault();
         suspend.mutate();
@@ -286,7 +404,7 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
           </SelectContent>
         </Select>
       </Field>
-      <Field id="suspend-note" label={t("tenants.note")}>
+      <Field id="suspend-note" label={t("tenants.note")} optional={t("tenants.optional")} hint={t("tenants.noteHint")}>
         <Textarea id="suspend-note" value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
     </FormDialog>
@@ -295,7 +413,6 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
 
 function ReactivateDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenant) => Promise<void>}) {
   const {t} = useTranslation("ops");
-  const {t: tc} = useTranslation();
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
   const [note, setNote] = useState("");
@@ -313,24 +430,31 @@ function ReactivateDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Te
       await onDone(updated);
       toast.success(t("tenants.reactivated"));
     },
-    onError: (error) => notifyProblem(error, tc),
   });
   return (
     <FormDialog
       label={t("tenants.reactivate")}
       description={t("tenants.reactivateHint")}
-      submitLabel={t("tenants.reactivate")}
       icon={<PlayIcon />}
       triggerVariant="outline"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) reactivate.reset();
+      }}
       pending={reactivate.isPending}
+      error={reactivate.error}
       onSubmit={(event) => {
         event.preventDefault();
         reactivate.mutate();
       }}
     >
-      <Field id="reactivate-note" label={t("tenants.note")}>
+      <Field
+        id="reactivate-note"
+        label={t("tenants.note")}
+        optional={t("tenants.optional")}
+        hint={t("tenants.noteHint")}
+      >
         <Textarea id="reactivate-note" value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
     </FormDialog>
@@ -339,8 +463,6 @@ function ReactivateDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Te
 
 function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested: (request: CloseRequest) => void}) {
   const {t} = useTranslation("ops");
-  const {t: tv} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
   const [reason, setReason] = useState("");
@@ -359,19 +481,25 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
       setReason("");
       setChecked(false);
       onRequested(created);
+      toast.success(t("tenants.closeRequestedOk"));
     },
-    onError: (error) => notifyProblem(error, tc),
   });
   return (
     <FormDialog
       label={t("tenants.requestClose")}
       description={t("tenants.requestCloseHint")}
-      submitLabel={t("tenants.requestClose")}
       icon={<XCircleIcon />}
       triggerVariant="outline"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          request.reset();
+          setChecked(false);
+        }
+      }}
       pending={request.isPending}
+      error={request.error}
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
@@ -381,7 +509,8 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
       <Field
         id="close-reason"
         label={t("tenants.reason")}
-        error={checked && !reason.trim() ? tv("validation.required") : undefined}
+        hint={t("tenants.closeReasonHint")}
+        error={checked && !reason.trim() ? t("tenants.required") : undefined}
       >
         <Textarea id="close-reason" value={reason} onChange={(event) => setReason(event.target.value)} />
       </Field>
@@ -391,11 +520,11 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
 
 function ChangeContractDialog({tenant}: {tenant: Tenant}) {
   const {t} = useTranslation("ops");
-  const {t: tc} = useTranslation();
   const store = useStoreTenant(tenant.id);
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
   const [plan, setPlan] = useState<PlanChoice>({planId: tenant.plan.id, version: String(tenant.plan.version)});
+  const [checked, setChecked] = useState(false);
   const change = useMutation({
     mutationFn: () =>
       readData(
@@ -410,25 +539,36 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
       await store(updated);
       toast.success(t("tenants.contractChanged"));
     },
-    onError: (error) => notifyProblem(error, tc),
   });
   return (
-    <div>
-      <FormDialog
-        label={t("tenants.changeContract")}
-        submitLabel={tc("actions.save")}
-        icon={<FileSignatureIcon />}
-        triggerVariant="outline"
-        open={open}
-        onOpenChange={setOpen}
-        pending={change.isPending}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (readPlanVersion(plan)) change.mutate();
-        }}
-      >
-        <PlanVersionFields value={plan} onChange={setPlan} />
-      </FormDialog>
-    </div>
+    <FormDialog
+      label={t("tenants.changeContract")}
+      description={t("tenants.changeContractHint")}
+      icon={<FileSignatureIcon />}
+      triggerVariant="outline"
+      triggerSize="sm"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          change.reset();
+          setChecked(false);
+        }
+      }}
+      pending={change.isPending}
+      error={change.error}
+      onSubmit={(event) => {
+        event.preventDefault();
+        setChecked(true);
+        if (readPlanVersion(plan)) change.mutate();
+      }}
+    >
+      <PlanVersionFields
+        value={plan}
+        onChange={setPlan}
+        error={checked && !readPlanVersion(plan) ? t("tenants.required") : undefined}
+      />
+      <StepUpNotice operation="kanri.changeTenantContract" />
+    </FormDialog>
   );
 }

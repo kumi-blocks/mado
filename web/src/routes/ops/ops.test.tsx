@@ -57,7 +57,7 @@ describe("the operations area", () => {
     await user.click(within(dialog).getByLabelText("Plan"));
     await user.click(await screen.findByRole("option", {name: "Starter (starter)"}));
     expect(within(dialog).getByLabelText("Version")).toHaveValue(2);
-    await user.click(within(dialog).getByRole("button", {name: "Create"}));
+    await user.click(within(dialog).getByRole("button", {name: "Create tenant"}));
 
     expect(await screen.findByRole("heading", {name: "Acme"})).toBeInTheDocument();
     const create = calls.find((c) => c.method === "POST");
@@ -95,8 +95,93 @@ describe("the operations area", () => {
     expect(calls.find((c) => c.path.endsWith("/close"))?.body).toEqual({reason: "Contract ended"});
 
     await user.click(screen.getByRole("button", {name: "Approve close"}));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Approve close"}));
-    expect(await screen.findByText(/you asked for it yourself: another operator must approve/)).toBeInTheDocument();
+    const confirmation = await screen.findByRole("alertdialog");
+    expect(within(confirmation).getByRole("heading", {name: "Close Acme?"})).toBeInTheDocument();
+    await user.click(within(confirmation).getByRole("button", {name: "Approve close"}));
+    expect(
+      await within(confirmation).findByText(/you asked for it yourself: another operator must approve/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("lists the tenants with a search by name or ID and a filter by status", async () => {
+    const globex = {...tenant, id: "0199cccc-0000-7000-8000-000000000003", name: "Globex", status: "suspended"};
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?"))
+        return {body: {tenants: [tenant, globex]}};
+      return undefined;
+    });
+    renderAt(`/ops/tenants`, buildOperator());
+    const user = userEvent.setup();
+    const table = await screen.findByRole("table", {name: "Tenants"});
+    expect(await within(table).findByRole("link", {name: "Acme"})).toHaveAttribute("href", `/ops/tenants/${customer}`);
+    expect(within(table).getByText("Active")).toHaveAttribute("data-tone", "success");
+    expect(within(table).getByText("Suspended")).toHaveAttribute("data-tone", "warning");
+    expect(within(table).getAllByText("starter")).toHaveLength(2);
+
+    await user.type(screen.getByRole("searchbox", {name: "Search by name or ID"}), "0199cccc");
+    expect(within(table).queryByRole("link", {name: "Acme"})).not.toBeInTheDocument();
+    expect(within(table).getByRole("link", {name: "Globex"})).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Clear filters"}));
+
+    await user.click(screen.getByRole("combobox", {name: "Filter by Status"}));
+    await user.click(await screen.findByRole("option", {name: "Active"}));
+    expect(within(table).getByRole("link", {name: "Acme"})).toBeInTheDocument();
+    expect(within(table).queryByRole("link", {name: "Globex"})).not.toBeInTheDocument();
+  });
+
+  it("keeps the create dialog open with the problem inside when the tenant is refused", async () => {
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
+      if (method === "GET" && path === "/api/kanri/kanri/v1/plans") {
+        return {body: {plans: [{id: "starter", name: "Starter", latest_version: 2, created_at: ""}]}};
+      }
+      if (method === "POST" && path === "/api/kanri/kanri/v1/tenants") {
+        return {status: 409, body: {code: "KANRI-9999", title: "A tenant with this name exists", status: 409}};
+      }
+      return undefined;
+    });
+    renderAt(`/ops/tenants`, buildOperator());
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Create tenant"}));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", {name: "Create tenant"}));
+    expect(within(dialog).getAllByText("Required")).toHaveLength(2);
+    await user.type(within(dialog).getByLabelText("Name"), "Acme");
+    await user.click(within(dialog).getByLabelText("Plan"));
+    await user.click(await screen.findByRole("option", {name: "Starter (starter)"}));
+    await user.click(within(dialog).getByRole("button", {name: "Create tenant"}));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("A tenant with this name exists");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows the tenant's summary, contract and lifecycle", async () => {
+    const pendingIdentity = {
+      ...tenant,
+      identity: {desired_version: 2, applied_version: 1, attempts: 3, last_error: "Kagi unavailable"},
+    };
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path === `/api/kanri/kanri/v1/tenants/${customer}`) return {body: pendingIdentity};
+      return undefined;
+    });
+    renderAt(`/ops/tenants/${customer}`, buildOperator());
+    expect(await screen.findByRole("heading", {level: 1, name: "Acme"})).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByRole("link", {name: "Tenants"})).toHaveAttribute(
+      "href",
+      "/ops/tenants",
+    );
+    expect(screen.getByRole("button", {name: "Copy tenant ID"})).toBeInTheDocument();
+    expect(screen.getByText("Waiting for Kagi")).toHaveAttribute("data-tone", "warning");
+    expect(screen.getByText("Last error: Kagi unavailable")).toBeInTheDocument();
+    const contract = screen.getByRole("table", {name: "Contract"});
+    expect(within(contract).getByText("kura")).toBeInTheDocument();
+    expect(within(contract).getByText("50").closest("td")).toHaveClass("text-right");
+    expect(screen.getByRole("link", {name: "Add person"})).toHaveAttribute("href", `/ops/people?tenant=${customer}`);
+    const headings = within(screen.getByRole("main"))
+      .getAllByRole("heading", {level: 2})
+      .map((h) => h.textContent);
+    expect(headings).toEqual(["Contract", "People", "Lifecycle"]);
+    expect(screen.getByText(/Closing takes two operators/)).toBeInTheDocument();
   });
 
   it("sends an operator without a second factor to the step-up when suspending", async () => {
@@ -117,9 +202,9 @@ describe("the operations area", () => {
     });
     const user = userEvent.setup();
     expect(await screen.findByText(/ask for your second factor/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", {name: "Suspend"}));
+    await user.click(screen.getByRole("button", {name: "Suspend tenant"}));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", {name: "Suspend"}));
+    await user.click(within(dialog).getByRole("button", {name: "Suspend tenant"}));
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
     expect(assign).toHaveBeenCalledWith(`/sign-in?return_to=${encodeURIComponent(`/ops/tenants/${customer}`)}`);
   });
@@ -172,7 +257,7 @@ describe("the onboarding of customer people", () => {
     expect(await screen.findByText("ana")).toBeInTheDocument();
     expect(screen.getByText("Waiting for the first sign-in")).toBeInTheDocument();
     expect(screen.getByText("Signed in")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", {name: "New password"})).toHaveLength(1);
+    expect(screen.getAllByRole("button", {name: "Issue new password"})).toHaveLength(1);
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", {name: "Add person"}));
@@ -204,13 +289,24 @@ describe("the onboarding of customer people", () => {
     });
     renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", {name: "New password"}));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "New password"}));
+    await user.click(await screen.findByRole("button", {name: "Issue new password"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Issue new password"}));
     expect(await screen.findByLabelText("Temporary password")).toHaveValue("Other-Pass-456");
 
     await user.click(screen.getByRole("button", {name: "Cancel onboarding"}));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Cancel onboarding"}));
     await waitFor(() => expect(calls.some((c) => c.path === `${onboardings}/u-1/cancel`)).toBe(true));
+  });
+
+  it("asks to choose a tenant before listing its people", async () => {
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
+      return undefined;
+    });
+    renderAt(`/ops/people`, buildOnboarder());
+    expect(await screen.findByText("Choose a tenant", {selector: "div"})).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Add person"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("asks for the second factor again when the session has none", async () => {

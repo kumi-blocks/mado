@@ -1,96 +1,150 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
+import {Building2, PlusIcon} from "lucide-react";
 import {toast} from "sonner";
-import {Badge} from "@/components/ui/badge";
+import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
+import {DataTable} from "@/components/data/DataTable";
+import {EmptyState} from "@/components/data/EmptyState";
+import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {EmptyRow, LoadMore} from "@/components/LoadMore";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {StepUpNotice} from "@/components/StepUpNotice";
 import {kanri} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {type PlanChoice, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
-import {type TenantStatus, tenantsQuery} from "./queries";
+import {type Tenant, type TenantStatus, tenantsQuery} from "./queries";
 
-const statusVariant = {
-  provisioning: "outline",
-  active: "secondary",
-  suspended: "destructive",
-  closed: "outline",
-} as const;
+const statusTones: Record<TenantStatus, Tone> = {
+  provisioning: "info",
+  active: "success",
+  suspended: "warning",
+  closed: "neutral",
+};
+
+const tenantStatuses: TenantStatus[] = ["provisioning", "active", "suspended", "closed"];
 
 export function TenantStatusBadge({status}: {status: TenantStatus}) {
   const {t} = useTranslation("ops");
-  return <Badge variant={statusVariant[status]}>{t(`tenants.${status}`)}</Badge>;
+  return <StatusBadge tone={statusTones[status]}>{t(`tenants.${status}`)}</StatusBadge>;
+}
+
+// buildTenantColumns are the columns of the tenants' table: the name links to the tenant, its ID under it.
+function buildTenantColumns(t: TFunction<"ops">): ColumnDef<Tenant>[] {
+  return [
+    {
+      accessorKey: "name",
+      header: t("tenants.name"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <span className="grid">
+          <Link
+            to="/ops/tenants/$tenantId"
+            params={{tenantId: row.original.id}}
+            className="w-fit font-medium text-primary hover:underline"
+          >
+            {row.original.name}
+          </Link>
+          <span className="font-mono text-xs text-muted-foreground">{row.original.id}</span>
+        </span>
+      ),
+    },
+    {
+      id: "plan",
+      accessorFn: (tenant) => `${tenant.plan.id} v${tenant.plan.version}`,
+      header: t("tenants.plan"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <span>
+          <span className="font-mono text-[13px]">{row.original.plan.id}</span>
+          <span className="text-muted-foreground">{` v${row.original.plan.version}`}</span>
+        </span>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: t("tenants.status"),
+      enableSorting: true,
+      cell: ({row}) => <TenantStatusBadge status={row.original.status} />,
+    },
+    {
+      accessorKey: "created_at",
+      header: t("tenants.createdAt"),
+      enableSorting: true,
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) => formatDate(row.original.created_at),
+    },
+  ];
 }
 
 export function TenantsPage() {
   const {t} = useTranslation("ops");
   const me = useMe();
-  const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(tenantsQuery);
+  const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} =
+    useInfiniteQuery(tenantsQuery);
   const tenants = data?.pages.flatMap((page) => page.tenants ?? []) ?? [];
+  const canCreate = canCall(me, "kanri.createTenant") && canCall(me, "kanri.listPlans");
+  const none = !isPending && !error && tenants.length === 0;
+  const [creating, setCreating] = useState(false);
+  const createButton = (
+    <Button onClick={() => setCreating(true)}>
+      <PlusIcon />
+      {t("tenants.new")}
+    </Button>
+  );
 
   return (
     <>
       <PageHeader
         title={t("tenants.title")}
         subtitle={t("tenants.subtitle")}
-        actions={
-          canCall(me, "kanri.createTenant") && canCall(me, "kanri.listPlans") ? <CreateTenantDialog /> : undefined
+        actions={canCreate && !isPending && !none && createButton}
+      />
+      <DataTable
+        label={t("tenants.title")}
+        columns={buildTenantColumns(t)}
+        data={tenants}
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        getRowId={(tenant) => tenant.id}
+        search={{placeholder: t("tenants.search"), searchText: (tenant) => `${tenant.name} ${tenant.id}`}}
+        filters={[
+          {
+            columnId: "status",
+            label: t("tenants.status"),
+            options: tenantStatuses.map((status) => ({value: status, label: t(`tenants.${status}`)})),
+          },
+        ]}
+        initialSort={[{id: "created_at", desc: true}]}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        empty={
+          <EmptyState
+            icon={Building2}
+            title={t("tenants.empty")}
+            description={t("tenants.emptyHint")}
+            action={canCreate && createButton}
+          />
         }
       />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("tenants.name")}</TableHead>
-              <TableHead>{t("tenants.plan")}</TableHead>
-              <TableHead>{t("tenants.status")}</TableHead>
-              <TableHead>{t("tenants.createdAt")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {tenants.map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>
-                  <Link to="/ops/tenants/$tenantId" params={{tenantId: row.id}} className="font-medium hover:underline">
-                    {row.name}
-                  </Link>
-                  <span className="block font-mono text-xs text-muted-foreground">{row.id}</span>
-                </TableCell>
-                <TableCell>{`${row.plan.id} v${row.plan.version}`}</TableCell>
-                <TableCell>
-                  <TenantStatusBadge status={row.status} />
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{formatDate(row.created_at)}</TableCell>
-              </TableRow>
-            ))}
-            {tenants.length === 0 && <EmptyRow columns={4} />}
-          </TableBody>
-        </Table>
-      )}
-      <LoadMore hasMore={hasNextPage} pending={isFetchingNextPage} onLoad={() => void fetchNextPage()} />
+      {canCreate && <CreateTenantDialog open={creating} onOpenChange={setCreating} />}
     </>
   );
 }
 
-function CreateTenantDialog() {
+function CreateTenantDialog({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
   const {t} = useTranslation("ops");
-  const {t: tv} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
   const [name, setName] = useState("");
   const [plan, setPlan] = useState<PlanChoice>({planId: "", version: ""});
@@ -105,20 +159,28 @@ function CreateTenantDialog() {
       ),
     onSuccess: async (created) => {
       renewKey();
-      setOpen(false);
-      toast.success(t("tenants.created", {name: created.name}));
+      onOpenChange(false);
+      toast.success(t("tenants.created"), {description: t("tenants.createdHint", {name: created.name})});
       await queryClient.invalidateQueries({queryKey: ["kanri", "tenants"]});
       await navigate({to: "/ops/tenants/$tenantId", params: {tenantId: created.id}});
     },
-    onError: (error) => notifyProblem(error, tc),
   });
 
   return (
     <FormDialog
       label={t("tenants.new")}
+      description={t("tenants.newHint")}
+      hideTrigger
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) {
+          create.reset();
+          setChecked(false);
+        }
+      }}
       pending={create.isPending}
+      error={create.error}
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
@@ -128,15 +190,17 @@ function CreateTenantDialog() {
       <Field
         id="tenant-name"
         label={t("tenants.name")}
-        error={checked && !name.trim() ? tv("validation.required") : undefined}
+        hint={t("tenants.nameHint")}
+        error={checked && !name.trim() ? t("tenants.required") : undefined}
       >
         <Input id="tenant-name" value={name} onChange={(event) => setName(event.target.value)} />
       </Field>
       <PlanVersionFields
         value={plan}
         onChange={setPlan}
-        error={checked && !readPlanVersion(plan) ? tv("validation.required") : undefined}
+        error={checked && !readPlanVersion(plan) ? t("tenants.required") : undefined}
       />
+      <StepUpNotice operation="kanri.createTenant" />
     </FormDialog>
   );
 }

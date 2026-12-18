@@ -1,9 +1,14 @@
 {
   "title": "Sign in to the Kumi console",
   "subtitle": "One address for every organization: your email tells the console which one is yours.",
+  "brand": "Kumi",
+  "console": "Console",
+  "help": "Trouble signing in? Ask your organization's administrator to check your account.",
   "email": "Email",
   "emailHint": "The email your administrator registered for you",
   "continue": "Continue",
+  "passwordTitle": "Enter your password",
+  "passwordSubtitle": "Signing in as",
   "password": "Password",
   "signIn": "Sign in",
   "notYou": "Use another email",
@@ -11,17 +16,21 @@
     "title": "Choose your password",
     "hint": "You signed in with a temporary password. Choose your own before you go on.",
     "new": "New password",
+    "newHint": "Use a password you do not use anywhere else.",
     "confirm": "Repeat the new password",
     "mismatch": "The passwords are not the same",
     "submit": "Change password"
   },
   "mfaSetup": {
     "title": "Set up your second factor",
-    "hint": "Scan the QR code with an authenticator app, then type the 6-digit code it shows.",
+    "hint": "Your organization asks for a code from an authenticator app at every sign-in. It takes a minute.",
+    "intro": "You need an authenticator app, on your phone or in your password manager.",
+    "scan": "Scan the QR code with the authenticator app.",
     "qr": "QR code of the authenticator",
     "key": "Setup key",
     "keyHint": "If you cannot scan it, type this key in the app.",
     "start": "Show the QR code",
+    "type": "Type the 6-digit code the app shows.",
     "code": "Code from the app",
     "submit": "Verify"
   },
@@ -29,7 +38,7 @@
     "title": "Second factor",
     "hint": "Type the 6-digit code of your authenticator app.",
     "code": "Code from the app",
-    "recoveryHint": "Type one of the recovery codes you saved when you set up the second factor.",
+    "recoveryHint": "Type one of the recovery codes you saved when you set up the second factor. Each code works once.",
     "recoveryCode": "Recovery code",
     "useRecovery": "Use a recovery code",
     "useCode": "Use the authenticator app",
@@ -37,8 +46,10 @@
   },
   "recovery": {
     "title": "Save your recovery codes",
-    "hint": "Each code signs you in once if you lose your authenticator. They are shown only now: keep them somewhere safe.",
+    "hint": "Each code signs you in once if you lose your authenticator. They are shown only now: keep them somewhere safe, such as a password manager.",
     "codes": "Recovery codes",
+    "copy": "Copy the codes",
+    "copied": "Codes copied",
     "submit": "Continue to the console"
   },
   "restarted": "The sign-in expired. Start again with your email."
