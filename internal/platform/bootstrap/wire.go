@@ -120,9 +120,9 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 		return nil, err
 	}
 	origin := strings.TrimSuffix(d.PublicOrigin, "/")
-	settings := kagi.NewCachedTenantSettings(d.Identity, time.Now, d.Logger)
+	settings := command.NewTenantSettings(caller, time.Now, d.Logger)
 	return &Console{
-		Guard:       httpapi.NewGuard(d.Store, settings, d.TrustedProxies, d.Clock, origin, d.Logger),
+		Guard:       httpapi.NewGuard(d.Store, d.TrustedProxies, d.Clock, origin, d.Logger),
 		SignInGuard: httpapi.NewSignInGuard(d.Store, d.Clock, origin, d.TrustedProxies, d.SignInLimiter, d.Logger),
 		Proxy:       proxy.NewHandler(catalog, caller, d.Logger),
 		Handlers: httpapi.Handlers{

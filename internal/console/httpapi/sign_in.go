@@ -105,7 +105,7 @@ type SignInStepOutput struct {
 }
 
 var signInStepErrors = []errs.Definition{domain.ErrCSRFRejected, domain.ErrSignInExpired, domain.ErrSignInLocked,
-	domain.ErrProductUnavailable}
+	domain.ErrProductUnavailable, domain.ErrAddressNotAllowed}
 
 func declareStep(defs ...errs.Definition) []errs.Definition {
 	return append(append([]errs.Definition{}, signInStepErrors...), defs...)

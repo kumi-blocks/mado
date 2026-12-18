@@ -1280,6 +1280,13 @@ paths:
                     status: 403
                     title: Request not sent by the console
                     type: https://kumi.dev/errors/MADO-0003
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -1289,6 +1296,7 @@ paths:
                           - KUMI-0003
                           - KUMI-0004
                           - MADO-0003
+                          - MADO-0017
                         type: string
                     type: object
           description: Forbidden
@@ -1403,6 +1411,7 @@ paths:
         - MADO-0007
         - MADO-0011
         - MADO-0013
+        - MADO-0017
   /bff/sign-in/mfa/confirm:
     post:
       description: Finishes the sign-in and answers the recovery codes, once.
@@ -1526,6 +1535,13 @@ paths:
                     status: 403
                     title: Request not sent by the console
                     type: https://kumi.dev/errors/MADO-0003
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -1535,6 +1551,7 @@ paths:
                           - KUMI-0003
                           - KUMI-0004
                           - MADO-0003
+                          - MADO-0017
                         type: string
                     type: object
           description: Forbidden
@@ -1650,6 +1667,7 @@ paths:
         - MADO-0011
         - MADO-0013
         - MADO-0014
+        - MADO-0017
   /bff/sign-in/mfa/setup:
     post:
       description: The secret stays in Kagi; the browser draws the QR code.
@@ -1748,6 +1766,13 @@ paths:
                     status: 403
                     title: Request not sent by the console
                     type: https://kumi.dev/errors/MADO-0003
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -1757,6 +1782,7 @@ paths:
                           - KUMI-0003
                           - KUMI-0004
                           - MADO-0003
+                          - MADO-0017
                         type: string
                     type: object
           description: Forbidden
@@ -1870,6 +1896,7 @@ paths:
         - MADO-0007
         - MADO-0011
         - MADO-0013
+        - MADO-0017
   /bff/sign-in/mfa/verify:
     post:
       description: The code of the authenticator or a recovery code; finishes the sign-in.
@@ -1993,6 +2020,13 @@ paths:
                     status: 403
                     title: Request not sent by the console
                     type: https://kumi.dev/errors/MADO-0003
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -2002,6 +2036,7 @@ paths:
                           - KUMI-0003
                           - KUMI-0004
                           - MADO-0003
+                          - MADO-0017
                         type: string
                     type: object
           description: Forbidden
@@ -2117,6 +2152,7 @@ paths:
         - MADO-0011
         - MADO-0013
         - MADO-0014
+        - MADO-0017
   /bff/sign-in/password:
     post:
       description: A wrong password and an unknown email answer the same.
@@ -2246,6 +2282,13 @@ paths:
                     status: 403
                     title: Organization unavailable
                     type: https://kumi.dev/errors/MADO-0015
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -2257,6 +2300,7 @@ paths:
                           - MADO-0003
                           - MADO-0012
                           - MADO-0015
+                          - MADO-0017
                         type: string
                     type: object
           description: Forbidden
@@ -2373,6 +2417,7 @@ paths:
         - MADO-0012
         - MADO-0013
         - MADO-0015
+        - MADO-0017
   /bff/sign-in/password-change:
     post:
       description: Comes before the enrollment of the second factor.
@@ -2488,6 +2533,13 @@ paths:
                     status: 403
                     title: Request not sent by the console
                     type: https://kumi.dev/errors/MADO-0003
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -2497,6 +2549,7 @@ paths:
                           - KUMI-0003
                           - KUMI-0004
                           - MADO-0003
+                          - MADO-0017
                         type: string
                     type: object
           description: Forbidden
@@ -2611,6 +2664,7 @@ paths:
         - MADO-0011
         - MADO-0013
         - MADO-0016
+        - MADO-0017
 tags:
   - description: The console session.
     name: Session

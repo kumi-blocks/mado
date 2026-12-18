@@ -822,7 +822,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003";
+                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0017";
                     };
                 };
             };
@@ -932,7 +932,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003";
+                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0017";
                     };
                 };
             };
@@ -1037,7 +1037,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003";
+                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0017";
                     };
                 };
             };
@@ -1147,7 +1147,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003";
+                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0017";
                     };
                 };
             };
@@ -1257,7 +1257,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0012" | "MADO-0015";
+                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0012" | "MADO-0015" | "MADO-0017";
                     };
                 };
             };
@@ -1367,7 +1367,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003";
+                        code?: "KUMI-0003" | "KUMI-0004" | "MADO-0003" | "MADO-0017";
                     };
                 };
             };

@@ -67,7 +67,7 @@ func (q *ReadMe) Execute(ctx context.Context, s domain.Session) (Me, error) {
 	me.MFARequired = true
 	for _, service := range domain.ListVisibleServices(s.Area, q.deps.Installed, contract) {
 		token, _, err := q.deps.Tokens.ObtainToken(ctx, s, service)
-		if errs.HasCode(err, domain.ErrSessionRequired) {
+		if errs.HasCode(err, domain.ErrSessionRequired) || errs.HasCode(err, domain.ErrAddressNotAllowed) {
 			return Me{}, err
 		}
 		if err != nil {
@@ -82,7 +82,7 @@ func (q *ReadMe) Execute(ctx context.Context, s domain.Session) (Me, error) {
 	}
 	slices.Sort(me.Scopes)
 	me.Scopes = slices.Compact(me.Scopes)
-	settings, err := q.deps.Settings.ReadTenantSettings(ctx, s.TenantID)
+	settings, err := q.deps.Settings.ReadTenantSettings(ctx, s)
 	if err != nil {
 		return Me{}, err
 	}

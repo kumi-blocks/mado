@@ -46,6 +46,7 @@ var signInErrors = map[string]errs.Definition{
 	"KAGI-0017": domain.ErrMFAFailed,
 	"KAGI-0018": domain.ErrSignInExpired,
 	"KAGI-0019": domain.ErrTenantUnavailable,
+	"KAGI-0024": domain.ErrAddressNotAllowed,
 }
 
 type discoverRequest struct {
@@ -189,6 +190,7 @@ func (c *Client) sendSignIn(ctx context.Context, client domain.SignInClient, pat
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	setClientAddress(req)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set(signInAssertionHeader, assertion)
 	resp, err := c.http.Do(req)

@@ -3,23 +3,8 @@ package domain
 import (
 	"encoding/base64"
 	"encoding/json"
-	"net/netip"
 	"testing"
 )
-
-func TestTheAllowlistAdmitsOnlyItsAddresses(t *testing.T) {
-	open := TenantSettings{}
-	if !open.AllowsAddress("203.0.113.9") || !open.AllowsAddress("not an address") {
-		t.Fatal("without a list every address uses the console")
-	}
-	listed := TenantSettings{ConsoleAllowlist: []netip.Prefix{netip.MustParsePrefix("198.51.100.0/24"), netip.MustParsePrefix("2001:db8::/32")}}
-	for address, want := range map[string]bool{"198.51.100.7": true, "::ffff:198.51.100.7": true, "2001:db8::1": true,
-		"203.0.113.9": false, "": false, "garbage": false} {
-		if got := listed.AllowsAddress(address); got != want {
-			t.Errorf("AllowsAddress(%q) = %v, want %v", address, got, want)
-		}
-	}
-}
 
 func TestTheTimeZoneDefaultsToSaoPaulo(t *testing.T) {
 	if got := (TenantSettings{}).ReadTimeZone(); got != "America/Sao_Paulo" {

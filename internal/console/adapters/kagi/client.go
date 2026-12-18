@@ -31,15 +31,17 @@ import (
 )
 
 const (
-	consoleAppID        = "console"
-	assertionType       = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-	assertionLifetime   = time.Minute
-	requestTimeout      = 10 * time.Second
-	maxResponseBytes    = 1 << 20
-	errorInvalidGrant   = "invalid_grant"
-	discoveryPath       = "/.well-known/openid-configuration"
-	signingAlgorithmES  = "ES256"
-	clientKeysCacheTime = time.Minute
+	consoleAppID      = "console"
+	assertionType     = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+	assertionLifetime = time.Minute
+	requestTimeout    = 10 * time.Second
+	maxResponseBytes  = 1 << 20
+	errorInvalidGrant = "invalid_grant"
+	// errorUnauthorizedClient is Kagi's answer to a renewal from an address the tenant's IP allowlist leaves out.
+	errorUnauthorizedClient = "unauthorized_client"
+	discoveryPath           = "/.well-known/openid-configuration"
+	signingAlgorithmES      = "ES256"
+	clientKeysCacheTime     = time.Minute
 )
 
 var idTokenAlgorithms = []jose.SignatureAlgorithm{jose.ES256, jose.RS256, jose.RS512, jose.PS256}
@@ -153,6 +155,7 @@ func (c *Client) requestToken(ctx context.Context, tenantID ids.UUID, form url.V
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
+	setClientAddress(req)
 	dpop, err := proof.SignProof(http.MethodPost, d.TokenEndpoint, "")
 	if err != nil {
 		return domain.TokenSet{}, err
@@ -170,6 +173,9 @@ func (c *Client) requestToken(ctx context.Context, tenantID ids.UUID, form url.V
 	if body.Error != "" || body.AccessToken == "" {
 		if body.Error == errorInvalidGrant {
 			return domain.TokenSet{}, errs.New(domain.ErrSessionRequired, "Kagi ended the session")
+		}
+		if body.Error == errorUnauthorizedClient && form.Get("grant_type") == "refresh_token" {
+			return domain.TokenSet{}, errs.New(domain.ErrAddressNotAllowed, strings.TrimSpace(body.ErrorDescription))
 		}
 		return domain.TokenSet{}, errs.New(domain.ErrLoginFailed, strings.TrimSpace(body.Error+" "+body.ErrorDescription))
 	}
@@ -221,6 +227,14 @@ func (c *Client) addClientAssertion(ctx context.Context, form url.Values, tenant
 	form.Set("client_assertion_type", assertionType)
 	form.Set("client_assertion", assertion)
 	return nil
+}
+
+// setClientAddress names the browser in X-Forwarded-For: Kagi trusts the console as a proxy (trustedProxies) and
+// checks the tenant's IP allowlist against that address at every renewal of a token (ADR 32, point 5).
+func setClientAddress(req *http.Request) {
+	if ip := domain.ReadClient(req.Context()).IP; ip != "" {
+		req.Header.Set("X-Forwarded-For", ip)
+	}
 }
 
 // readClientClaims puts the browser behind the request in the assertion, as the sign-in does, so Kagi checks the

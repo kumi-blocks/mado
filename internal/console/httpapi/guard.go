@@ -17,26 +17,25 @@ const CSRFHeader = "X-Mado-CSRF"
 
 type sessionKey struct{}
 
-// Guard admits a request with a live session, from an address the tenant's IP allowlist admits, and a write only
-// from the console's own origin with the CSRF token of the session (ADR 24; ADR 32, point 5).
+// Guard admits a request with a live session, and a write only from the console's own origin with the CSRF token of
+// the session (ADR 24). It keeps the browser's address for Kagi, which applies the tenant's IP allowlist (ADR 32).
 type Guard struct {
 	sessions domain.SessionStore
-	settings domain.TenantSettingsSource
 	proxies  httpkit.TrustedProxies
 	clock    clock.Clock
 	origin   string
 	logger   *slog.Logger
 }
 
-func NewGuard(sessions domain.SessionStore, settings domain.TenantSettingsSource, proxies httpkit.TrustedProxies, c clock.Clock,
-	origin string, logger *slog.Logger) *Guard {
-	return &Guard{sessions: sessions, settings: settings, proxies: proxies, clock: c, origin: origin, logger: logger}
+func NewGuard(sessions domain.SessionStore, proxies httpkit.TrustedProxies, c clock.Clock, origin string,
+	logger *slog.Logger) *Guard {
+	return &Guard{sessions: sessions, proxies: proxies, clock: c, origin: origin, logger: logger}
 }
 
 func (g *Guard) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		client := domain.SignInClient{IP: g.proxies.ReadClientIP(r), UserAgent: r.UserAgent()}
-		s, err := g.admit(r, client)
+		s, err := g.admit(r)
 		if err != nil {
 			httpkit.WriteError(w, r, g.logger, err)
 			return
@@ -46,12 +45,9 @@ func (g *Guard) Wrap(next http.Handler) http.Handler {
 	})
 }
 
-func (g *Guard) admit(r *http.Request, client domain.SignInClient) (domain.Session, error) {
+func (g *Guard) admit(r *http.Request) (domain.Session, error) {
 	s, err := g.readSession(r)
 	if err != nil {
-		return s, err
-	}
-	if err = g.checkAddress(r, s, client); err != nil {
 		return s, err
 	}
 	if isSafe(r.Method) {
@@ -65,17 +61,6 @@ func (g *Guard) admit(r *http.Request, client domain.SignInClient) (domain.Sessi
 		return s, errs.New(domain.ErrCSRFRejected, "the CSRF token is missing or wrong")
 	}
 	return s, nil
-}
-
-func (g *Guard) checkAddress(r *http.Request, s domain.Session, client domain.SignInClient) error {
-	settings, err := g.settings.ReadTenantSettings(r.Context(), s.TenantID)
-	if err != nil {
-		return err
-	}
-	if !settings.AllowsAddress(client.IP) {
-		return errs.New(domain.ErrAddressNotAllowed, "the tenant's IP allowlist does not admit "+client.IP)
-	}
-	return nil
 }
 
 // readSession answers the live session of the cookie. An expired one is deleted on sight.
