@@ -1,149 +1,252 @@
 import {useInfiniteQuery, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ArrowLeftIcon, Undo2Icon} from "lucide-react";
+import {ListTree, Undo2Icon} from "lucide-react";
 import {toast} from "sonner";
-import {Button} from "@/components/ui/button";
-import {Card, CardContent} from "@/components/ui/card";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {DataTable} from "@/components/data/DataTable";
+import {type DetailItem, DetailList} from "@/components/data/DetailList";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Section} from "@/components/data/Section";
+import {StatusBadge} from "@/components/data/StatusBadge";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {formatDate} from "@/components/Field";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
 import {kura} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
-import {formatMinorUnits} from "@/lib/money";
-import {assetsQuery, readScale, transactionQuery} from "./queries";
+import {
+  type Account,
+  accountsQuery,
+  type Asset,
+  assetsQuery,
+  compareMinorUnits,
+  type Entry,
+  ledgerQuery,
+  readScale,
+  type Transaction,
+  transactionQuery,
+} from "./queries";
+import {Amount, LoadingDetail, TransactionType} from "./LedgerParts";
 
+// buildEntryColumns are the columns of a transaction's entries; the account opens the account.
+function buildEntryColumns(
+  t: TFunction<"ledger">,
+  assets: Asset[],
+  accounts: Map<string, Account>,
+): ColumnDef<Entry>[] {
+  const readEntryScale = (entry: Entry) => readScale(assets, entry.asset);
+  return [
+    {
+      id: "account",
+      accessorFn: (entry) => accounts.get(entry.account_id)?.name ?? entry.account_id,
+      header: t("transactions.account"),
+      enableSorting: true,
+      cell: ({row}) => {
+        const account = accounts.get(row.original.account_id);
+        return (
+          <Link
+            to="/ledger/accounts/$accountId"
+            params={{accountId: row.original.account_id}}
+            className="text-primary hover:underline"
+          >
+            {account ? (
+              <span className="grid">
+                <span className="font-medium">{account.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{account.alias}</span>
+              </span>
+            ) : (
+              <span className="font-mono text-xs">{row.original.account_id}</span>
+            )}
+          </Link>
+        );
+      },
+    },
+    {
+      accessorKey: "direction",
+      header: t("transactions.direction"),
+      enableSorting: true,
+      cell: ({row}) => t(`accounts.${row.original.direction}`),
+    },
+    {
+      accessorKey: "kind",
+      header: t("transactions.kind"),
+      cell: ({row}) =>
+        row.original.kind === "fee" ? (
+          <StatusBadge tone="info">{t("transactions.fee")}</StatusBadge>
+        ) : (
+          <span className="text-muted-foreground">{t("transactions.principal")}</span>
+        ),
+    },
+    {
+      accessorKey: "amount",
+      header: t("transactions.amount"),
+      enableSorting: true,
+      sortingFn: (a, b) => compareMinorUnits(a.original.amount, b.original.amount),
+      meta: {align: "right"},
+      cell: ({row}) => (
+        <Amount minor={row.original.amount} scale={readEntryScale(row.original)} asset={row.original.asset} />
+      ),
+    },
+    {
+      id: "before",
+      header: t("transactions.before"),
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) =>
+        row.original.balance_before !== undefined && (
+          <Amount minor={row.original.balance_before} scale={readEntryScale(row.original)} asset={row.original.asset} />
+        ),
+    },
+    {
+      id: "after",
+      header: t("transactions.after"),
+      meta: {align: "right"},
+      cell: ({row}) =>
+        row.original.balance_after !== undefined && (
+          <Amount minor={row.original.balance_after} scale={readEntryScale(row.original)} asset={row.original.asset} />
+        ),
+    },
+  ];
+}
+
+function buildTransactionItems(t: TFunction<"ledger">, transaction: Transaction, ledgerName: string): DetailItem[] {
+  const items: DetailItem[] = [
+    {label: t("transactions.id"), value: transaction.id, copy: transaction.id},
+    {label: t("transactions.type"), value: <TransactionType type={transaction.type} />},
+    {label: t("transactions.createdAt"), value: formatDate(transaction.created_at)},
+    {
+      label: t("transactions.ledger"),
+      value: (
+        <Link
+          to="/ledger/$ledgerId"
+          params={{ledgerId: transaction.ledger_id}}
+          className="text-primary hover:underline"
+        >
+          {ledgerName || transaction.ledger_id}
+        </Link>
+      ),
+    },
+  ];
+  if (transaction.external_id) {
+    items.push({label: t("transactions.externalId"), value: transaction.external_id, copy: transaction.external_id});
+  }
+  if (transaction.reversal_of) {
+    items.push({
+      label: t("transactions.reversalOf"),
+      mono: true,
+      value: <TransactionLink transactionId={transaction.reversal_of} />,
+    });
+  }
+  if (transaction.reversed_by) {
+    items.push({
+      label: t("transactions.reversedBy"),
+      mono: true,
+      value: <TransactionLink transactionId={transaction.reversed_by} />,
+    });
+  }
+  return items;
+}
+
+// TransactionPage is one posted transaction: its summary, what it moved on each account, and its reversal.
 export function TransactionPage() {
   const {t} = useTranslation("ledger");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {transactionId} = useParams({from: "/console/ledger/transactions/$transactionId"});
-  const {data: transaction, error, isPending} = useQuery(transactionQuery(transactionId));
+  const {data: transaction, error, isPending, refetch} = useQuery(transactionQuery(transactionId));
+  const ledgerId = transaction?.ledger_id ?? "";
+  const ledger = useQuery({...ledgerQuery(ledgerId), enabled: ledgerId !== "" && canCall(me, "kura.getLedger")});
+  const accountPages = useInfiniteQuery({
+    ...accountsQuery(ledgerId),
+    enabled: ledgerId !== "" && canCall(me, "kura.listAccounts"),
+  });
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
+  const accounts = new Map(
+    (accountPages.data?.pages.flatMap((page) => page.data) ?? []).map((account) => [account.id, account]),
+  );
   const [key, renewKey] = useIdempotencyKey();
+  const ledgerName = ledger.data?.name ?? "";
 
   const reverse = async () => {
-    try {
-      const reversal = await readData(
-        kura.POST("/kura/v1/transactions/{transaction_id}/reversal", {
-          params: {path: {transaction_id: transactionId}, header: {"Idempotency-Key": key}},
-          body: {},
-        }),
-      );
-      renewKey();
-      toast.success(t("transactions.reversed"));
-      await queryClient.invalidateQueries({queryKey: ["kura"]});
-      await navigate({
-        to: "/ledger/transactions/$transactionId",
-        params: {transactionId: reversal.id},
-      });
-    } catch (failure) {
-      notifyProblem(failure, tc);
-      throw failure;
-    }
+    const reversal = await readData(
+      kura.POST("/kura/v1/transactions/{transaction_id}/reversal", {
+        params: {path: {transaction_id: transactionId}, header: {"Idempotency-Key": key}},
+        body: {},
+      }),
+    );
+    renewKey();
+    toast.success(t("transactions.reversed"));
+    await queryClient.invalidateQueries({queryKey: ["kura"]});
+    await navigate({to: "/ledger/transactions/$transactionId", params: {transactionId: reversal.id}});
   };
 
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
+  if (isPending) return <LoadingDetail />;
+  if (error) {
+    return (
+      <>
+        <PageHeader back={<BackLink to="/ledger" label={t("ledgers.title")} />} title={t("transactions.title")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      </>
+    );
+  }
   const reversible =
     transaction.type !== "reversal" && !transaction.reversed_by && canCall(me, "kura.reverseTransaction");
 
   return (
     <>
-      <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/ledger/$ledgerId" params={{ledgerId: transaction.ledger_id}}>
-          <ArrowLeftIcon />
-          {tc("actions.back")}
-        </Link>
-      </Button>
       <PageHeader
+        back={
+          <BackLink
+            to="/ledger/$ledgerId"
+            params={{ledgerId: transaction.ledger_id}}
+            label={ledgerName || t("transactions.ledger")}
+          />
+        }
         title={transaction.description || t(`transactions.${transaction.type}`)}
-        subtitle={`${t(`transactions.${transaction.type}`)} · ${formatDate(transaction.created_at)}`}
+        badges={
+          <>
+            <TransactionType type={transaction.type} />
+            {transaction.reversed_by && <StatusBadge tone="warning">{t("transactions.reversedBadge")}</StatusBadge>}
+          </>
+        }
+        subtitle={formatDate(transaction.created_at)}
         actions={
-          reversible ? (
+          reversible && (
             <ConfirmAction
               destructive
               icon={<Undo2Icon />}
               label={t("transactions.reverse")}
+              title={t("transactions.reverseTitle")}
               description={t("transactions.reverseConfirm")}
               onConfirm={reverse}
             />
-          ) : undefined
+          )
         }
       />
-      <div className="mb-4 flex flex-wrap gap-4 text-sm">
-        {transaction.reversed_by && (
-          <TransactionLink label={t("transactions.reversedBy")} transactionId={transaction.reversed_by} />
-        )}
-        {transaction.reversal_of && (
-          <TransactionLink label={t("transactions.reversalOf")} transactionId={transaction.reversal_of} />
-        )}
+      <div className="grid gap-8">
+        <DetailList items={buildTransactionItems(t, transaction, ledgerName)} />
+        <Section title={t("transactions.entries")} description={t("transactions.entriesHint")}>
+          <DataTable
+            label={t("transactions.entries")}
+            columns={buildEntryColumns(t, assets, accounts)}
+            data={transaction.entries}
+            isPending={false}
+            empty={<EmptyState icon={ListTree} title={t("transactions.noEntries")} />}
+          />
+        </Section>
       </div>
-      <Card>
-        <CardContent className="pt-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("transactions.account")}</TableHead>
-                <TableHead>{t("transactions.asset")}</TableHead>
-                <TableHead>{t("transactions.direction")}</TableHead>
-                <TableHead className="text-right">{t("transactions.amount")}</TableHead>
-                <TableHead className="text-right">{t("transactions.before")}</TableHead>
-                <TableHead className="text-right">{t("transactions.after")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {transaction.entries.map((entry, index) => {
-                const scale = readScale(assets, entry.asset);
-                return (
-                  <TableRow key={`${entry.account_id}/${index}`}>
-                    <TableCell>
-                      <Link
-                        to="/ledger/accounts/$accountId"
-                        params={{accountId: entry.account_id}}
-                        className="font-mono text-xs hover:underline"
-                      >
-                        {entry.account_id}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="font-mono">{entry.asset}</TableCell>
-                    <TableCell>{t(`accounts.${entry.direction}`)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatMinorUnits(entry.amount, scale)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {entry.balance_before === undefined ? "" : formatMinorUnits(entry.balance_before, scale)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {entry.balance_after === undefined ? "" : formatMinorUnits(entry.balance_after, scale)}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
     </>
   );
 }
 
-function TransactionLink({label, transactionId}: {label: string; transactionId: string}) {
+function TransactionLink({transactionId}: {transactionId: string}) {
   return (
-    <span>
-      <span className="text-muted-foreground">{label}: </span>
-      <Link
-        to="/ledger/transactions/$transactionId"
-        params={{transactionId}}
-        className="font-mono text-xs hover:underline"
-      >
-        {transactionId}
-      </Link>
-    </span>
+    <Link to="/ledger/transactions/$transactionId" params={{transactionId}} className="text-primary hover:underline">
+      {transactionId}
+    </Link>
   );
 }

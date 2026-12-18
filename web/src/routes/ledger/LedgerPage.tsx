@@ -1,204 +1,371 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
+import {Controller, useForm} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ShieldCheckIcon} from "lucide-react";
+import {ArrowLeftRight, Plus, ShieldCheckIcon, Wallet} from "lucide-react";
 import {toast} from "sonner";
-import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {Skeleton} from "@/components/ui/skeleton";
 import {Switch} from "@/components/ui/switch";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/ui/tabs";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {DataTable, type DataTableFilter} from "@/components/data/DataTable";
+import {DetailList} from "@/components/data/DetailList";
+import {EmptyState} from "@/components/data/EmptyState";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {EmptyRow, LoadMore} from "@/components/LoadMore";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
 import {kura} from "@/api/client";
 import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
-import {accountsQuery, ledgerQuery, transactionsQuery} from "./queries";
-import {TransactionDialog} from "./TransactionDialog";
 import {showCreated} from "@/lib/projection";
+import {type Account, accountsQuery, ledgerQuery, type Transaction, transactionsQuery} from "./queries";
+import {AccountStatus, LoadingDetail, TransactionType} from "./LedgerParts";
+import {TransactionDialog} from "./TransactionDialog";
 
+const transactionTypes: Transaction["type"][] = ["posting", "hold_commit", "reversal", "noted"];
+
+// LedgerPage is one ledger: its summary, and its accounts and transactions in tabs.
 export function LedgerPage() {
   const {t} = useTranslation("ledger");
   const {ledgerId} = useParams({from: "/console/ledger/$ledgerId"});
-  const {data: ledger, error, isPending} = useQuery(ledgerQuery(ledgerId));
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
+  const {data: ledger, error, isPending, refetch} = useQuery(ledgerQuery(ledgerId));
+  const back = <BackLink to="/ledger" label={t("ledgers.title")} />;
+  if (isPending) return <LoadingDetail />;
+  if (error) {
+    return (
+      <>
+        <PageHeader back={back} title={t("ledgers.title")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      </>
+    );
+  }
   return (
     <>
-      <PageHeader title={ledger.name} subtitle={ledger.timezone} />
-      <Tabs defaultValue="accounts">
-        <TabsList>
-          <TabsTrigger value="accounts">{t("accounts.title")}</TabsTrigger>
-          <TabsTrigger value="transactions">{t("transactions.title")}</TabsTrigger>
-        </TabsList>
-        <TabsContent value="accounts">
-          <AccountsTab ledgerId={ledgerId} />
-        </TabsContent>
-        <TabsContent value="transactions">
-          <TransactionsTab ledgerId={ledgerId} />
-        </TabsContent>
-      </Tabs>
+      <PageHeader back={back} title={ledger.name} subtitle={t("ledgers.subtitle")} />
+      <div className="grid gap-6">
+        <DetailList
+          items={[
+            {label: t("ledgers.id"), value: ledger.id, copy: ledger.id},
+            {label: t("ledgers.timezone"), value: ledger.timezone || t("ledgers.noTimezone")},
+            {label: t("ledgers.createdAt"), value: formatDate(ledger.created_at)},
+          ]}
+        />
+        <Tabs defaultValue="accounts">
+          <TabsList variant="line" className="w-full justify-start border-b">
+            <TabsTrigger value="accounts" className="flex-none">
+              {t("accounts.title")}
+            </TabsTrigger>
+            <TabsTrigger value="transactions" className="flex-none">
+              {t("transactions.title")}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="accounts" className="pt-4">
+            <AccountsTab ledgerId={ledgerId} />
+          </TabsContent>
+          <TabsContent value="transactions" className="pt-4">
+            <TransactionsTab ledgerId={ledgerId} />
+          </TabsContent>
+        </Tabs>
+      </div>
     </>
   );
+}
+
+// buildAccountColumns are the columns of a ledger's accounts; the name opens the account.
+function buildAccountColumns(t: TFunction<"ledger">): ColumnDef<Account>[] {
+  return [
+    {
+      accessorKey: "name",
+      header: t("accounts.name"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <Link
+          to="/ledger/accounts/$accountId"
+          params={{accountId: row.original.id}}
+          className="font-medium text-primary hover:underline"
+        >
+          {row.original.name}
+        </Link>
+      ),
+    },
+    {accessorKey: "alias", header: t("accounts.alias"), enableSorting: true, meta: {mono: true}},
+    {
+      accessorKey: "normal_side",
+      header: t("accounts.normalSide"),
+      enableSorting: true,
+      cell: ({row}) => t(`accounts.${row.original.normal_side}`),
+    },
+    {
+      accessorKey: "status",
+      header: t("accounts.status"),
+      enableSorting: true,
+      cell: ({row}) => <AccountStatus status={row.original.status} />,
+    },
+    {
+      accessorKey: "created_at",
+      header: t("accounts.createdAt"),
+      enableSorting: true,
+      meta: {align: "right"},
+      cell: ({row}) => <span className="text-muted-foreground">{formatDate(row.original.created_at)}</span>,
+    },
+  ];
+}
+
+function buildAccountFilters(t: TFunction<"ledger">): DataTableFilter[] {
+  return [
+    {
+      columnId: "status",
+      label: t("accounts.status"),
+      options: (["active", "blocked", "closed"] as const).map((status) => ({
+        value: status,
+        label: t(`accounts.${status}`),
+      })),
+    },
+    {
+      columnId: "normal_side",
+      label: t("accounts.normalSide"),
+      options: (["debit", "credit"] as const).map((side) => ({value: side, label: t(`accounts.${side}`)})),
+    },
+  ];
 }
 
 function AccountsTab({ledgerId}: {ledgerId: string}) {
   const {t} = useTranslation("ledger");
   const me = useMe();
-  const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
+  const [creating, setCreating] = useState(false);
+  const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     accountsQuery(ledgerId),
   );
   const accounts = data?.pages.flatMap((page) => page.data) ?? [];
+  const creatable = canCall(me, "kura.createAccount");
   return (
-    <div className="grid gap-4 pt-2">
-      <div className="flex justify-end">
-        {canCall(me, "kura.createAccount") && <CreateAccountDialog ledgerId={ledgerId} />}
-      </div>
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("accounts.name")}</TableHead>
-              <TableHead>{t("accounts.alias")}</TableHead>
-              <TableHead>{t("accounts.normalSide")}</TableHead>
-              <TableHead>{t("accounts.status")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {accounts.map((account) => (
-              <TableRow key={account.id}>
-                <TableCell>
-                  <Link
-                    to="/ledger/accounts/$accountId"
-                    params={{accountId: account.id}}
-                    className="font-medium hover:underline"
-                  >
-                    {account.name}
-                  </Link>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{account.alias}</TableCell>
-                <TableCell>{t(`accounts.${account.normal_side}`)}</TableCell>
-                <TableCell>
-                  <Badge variant={account.status === "active" ? "secondary" : "outline"}>
-                    {t(`accounts.${account.status}`)}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-            {accounts.length === 0 && <EmptyRow columns={4} />}
-          </TableBody>
-        </Table>
-      )}
-      <LoadMore hasMore={hasNextPage} pending={isFetchingNextPage} onLoad={() => void fetchNextPage()} />
-    </div>
+    <DataTable
+      label={t("accounts.title")}
+      columns={buildAccountColumns(t)}
+      data={accounts}
+      isPending={isPending}
+      error={error}
+      onRetry={() => void refetch()}
+      getRowId={(account) => account.id}
+      search={{
+        placeholder: t("accounts.search"),
+        searchText: (account) => `${account.name} ${account.alias} ${account.external_id ?? ""}`,
+      }}
+      filters={buildAccountFilters(t)}
+      toolbar={creatable && <CreateAccountDialog ledgerId={ledgerId} open={creating} onOpenChange={setCreating} />}
+      hasNextPage={hasNextPage}
+      isFetchingNextPage={isFetchingNextPage}
+      fetchNextPage={fetchNextPage}
+      empty={
+        <EmptyState
+          icon={Wallet}
+          title={t("accounts.empty")}
+          description={t("accounts.emptyHint")}
+          action={
+            creatable && (
+              <Button variant="outline" onClick={() => setCreating(true)}>
+                <Plus />
+                {t("accounts.new")}
+              </Button>
+            )
+          }
+        />
+      }
+    />
   );
 }
 
-function CreateAccountDialog({ledgerId}: {ledgerId: string}) {
+function buildAccountSchema(t: TFunction<"org">) {
+  return z.object({
+    name: z.string().trim().min(1, t("validation.required")),
+    alias: z.string().trim().min(1, t("validation.required")),
+    externalId: z.string().trim(),
+    normalSide: z.enum(["debit", "credit"]),
+    allowOverdraft: z.boolean(),
+  });
+}
+
+type AccountForm = z.infer<ReturnType<typeof buildAccountSchema>>;
+
+const emptyAccount: AccountForm = {name: "", alias: "", externalId: "", normalSide: "debit", allowOverdraft: false};
+
+function CreateAccountDialog({
+  ledgerId,
+  open,
+  onOpenChange,
+}: {
+  ledgerId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const {t} = useTranslation("ledger");
   const {t: tv} = useTranslation("org");
-  const {t: tc} = useTranslation();
-  const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
-  const [name, setName] = useState("");
-  const [alias, setAlias] = useState("");
-  const [normalSide, setNormalSide] = useState<"debit" | "credit">("debit");
-  const [allowOverdraft, setAllowOverdraft] = useState(false);
-  const [missing, setMissing] = useState(false);
   const queryClient = useQueryClient();
+  const form = useForm<AccountForm>({resolver: zodResolver(buildAccountSchema(tv)), defaultValues: emptyAccount});
   const create = useMutation({
-    mutationFn: () =>
+    mutationFn: (body: AccountForm) =>
       readData(
         kura.POST("/kura/v1/accounts", {
           params: {header: {"Idempotency-Key": key}},
           body: {
             ledger_id: ledgerId,
-            name: name.trim(),
-            alias: alias.trim(),
-            normal_side: normalSide,
-            allow_overdraft: allowOverdraft,
+            name: body.name,
+            alias: body.alias,
+            external_id: body.externalId || undefined,
+            normal_side: body.normalSide,
+            allow_overdraft: body.allowOverdraft,
           },
         }),
       ),
     onSuccess: (account) => {
       toast.success(t("accounts.created", {name: account.name}));
-      setOpen(false);
-      setName("");
-      setAlias("");
+      onOpenChange(false);
+      form.reset();
       renewKey();
       showCreated(queryClient, ["kura", "accounts", {ledgerId}], account, ["kura", "accounts", account.id]);
     },
-    onError: (error) => notifyProblem(error, tc),
   });
+  const errors = form.formState.errors;
 
   return (
     <FormDialog
       label={t("accounts.new")}
       open={open}
-      onOpenChange={setOpen}
-      pending={create.isPending}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const empty = !name.trim() || !alias.trim();
-        setMissing(empty);
-        if (!empty) create.mutate();
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) create.reset();
       }}
+      pending={create.isPending}
+      error={create.error}
+      onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
     >
-      <Field
-        id="account-name"
-        label={t("accounts.name")}
-        error={missing && !name.trim() ? tv("validation.required") : undefined}
-      >
-        <Input id="account-name" value={name} onChange={(event) => setName(event.target.value)} />
+      <Field id="account-name" label={t("accounts.name")} error={errors.name?.message}>
+        <Input id="account-name" autoComplete="off" {...form.register("name")} />
       </Field>
       <Field
         id="account-alias"
         label={t("accounts.alias")}
-        error={missing && !alias.trim() ? tv("validation.required") : undefined}
+        hint={t("accounts.aliasHelp")}
+        error={errors.alias?.message}
       >
         <Input
           id="account-alias"
+          autoComplete="off"
+          className="font-mono"
           placeholder={t("accounts.aliasHint")}
-          value={alias}
-          onChange={(event) => setAlias(event.target.value)}
+          {...form.register("alias")}
         />
       </Field>
-      <Field id="account-side" label={t("accounts.normalSide")}>
-        <Select value={normalSide} onValueChange={(side) => setNormalSide(side === "credit" ? "credit" : "debit")}>
-          <SelectTrigger id="account-side" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
-            <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
-          </SelectContent>
-        </Select>
+      <Field
+        id="account-external-id"
+        label={t("accounts.externalId")}
+        optional={t("form.optional")}
+        hint={t("accounts.externalIdHelp")}
+      >
+        <Input id="account-external-id" autoComplete="off" className="font-mono" {...form.register("externalId")} />
       </Field>
-      <div className="flex items-center gap-2">
-        <Switch id="account-overdraft" checked={allowOverdraft} onCheckedChange={setAllowOverdraft} />
-        <Label htmlFor="account-overdraft">{t("accounts.allowOverdraft")}</Label>
-      </div>
+      <Field id="account-side" label={t("accounts.normalSide")} hint={t("accounts.normalSideHelp")}>
+        <Controller
+          control={form.control}
+          name="normalSide"
+          render={({field}) => (
+            <Select
+              value={field.value}
+              onValueChange={(side) => field.onChange(side === "credit" ? "credit" : "debit")}
+            >
+              <SelectTrigger id="account-side" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
+                <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </Field>
+      <Controller
+        control={form.control}
+        name="allowOverdraft"
+        render={({field}) => (
+          <div className="flex items-start gap-3">
+            <Switch
+              id="account-overdraft"
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              aria-describedby="account-overdraft-hint"
+            />
+            <div className="grid gap-1">
+              <Label htmlFor="account-overdraft" className="text-[13px]">
+                {t("accounts.allowOverdraft")}
+              </Label>
+              <p id="account-overdraft-hint" className="text-xs text-muted-foreground">
+                {t("accounts.allowOverdraftHelp")}
+              </p>
+            </div>
+          </div>
+        )}
+      />
     </FormDialog>
   );
+}
+
+// buildTransactionColumns are the columns of a ledger's transactions; the description opens the transaction.
+function buildTransactionColumns(t: TFunction<"ledger">): ColumnDef<Transaction>[] {
+  return [
+    {
+      id: "description",
+      accessorFn: (transaction) => transaction.description ?? "",
+      header: t("transactions.description"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <Link
+          to="/ledger/transactions/$transactionId"
+          params={{transactionId: row.original.id}}
+          className="font-medium text-primary hover:underline"
+        >
+          {row.original.description || <span className="font-normal italic">{t("transactions.noDescription")}</span>}
+        </Link>
+      ),
+    },
+    {
+      accessorKey: "type",
+      header: t("transactions.type"),
+      enableSorting: true,
+      cell: ({row}) => <TransactionType type={row.original.type} />,
+    },
+    {
+      id: "entries",
+      accessorFn: (transaction) => transaction.entries.length,
+      header: t("transactions.entries"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+    {
+      accessorKey: "created_at",
+      header: t("transactions.createdAt"),
+      enableSorting: true,
+      meta: {align: "right"},
+      cell: ({row}) => <span className="text-muted-foreground">{formatDate(row.original.created_at)}</span>,
+    },
+  ];
 }
 
 function TransactionsTab({ledgerId}: {ledgerId: string}) {
   const {t} = useTranslation("ledger");
   const me = useMe();
-  const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
+  const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     transactionsQuery(ledgerId),
   );
   const transactions = data?.pages.flatMap((page) => page.data) ?? [];
@@ -207,50 +374,39 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
     action = <TransactionDialog ledgerId={ledgerId} />;
   } else if (!me.mfa && me.mfa_required) {
     action = (
-      <Button variant="outline" onClick={() => signInAgain(readCurrentPath())}>
+      <Button variant="outline" title={t("transactions.stepUpHint")} onClick={() => signInAgain(readCurrentPath())}>
         <ShieldCheckIcon />
         {t("transactions.stepUp")}
       </Button>
     );
   }
   return (
-    <div className="grid gap-4 pt-2">
-      <div className="flex justify-end">{action}</div>
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("transactions.createdAt")}</TableHead>
-              <TableHead>{t("transactions.type")}</TableHead>
-              <TableHead>{t("transactions.description")}</TableHead>
-              <TableHead>{t("transactions.entries")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {transactions.map((transaction) => (
-              <TableRow key={transaction.id}>
-                <TableCell>
-                  <Link
-                    to="/ledger/transactions/$transactionId"
-                    params={{transactionId: transaction.id}}
-                    className="font-medium hover:underline"
-                  >
-                    {formatDate(transaction.created_at)}
-                  </Link>
-                </TableCell>
-                <TableCell>{t(`transactions.${transaction.type}`)}</TableCell>
-                <TableCell>{transaction.description}</TableCell>
-                <TableCell>{transaction.entries.length}</TableCell>
-              </TableRow>
-            ))}
-            {transactions.length === 0 && <EmptyRow columns={4} />}
-          </TableBody>
-        </Table>
-      )}
-      <LoadMore hasMore={hasNextPage} pending={isFetchingNextPage} onLoad={() => void fetchNextPage()} />
-    </div>
+    <DataTable
+      label={t("transactions.title")}
+      columns={buildTransactionColumns(t)}
+      data={transactions}
+      isPending={isPending}
+      error={error}
+      onRetry={() => void refetch()}
+      getRowId={(transaction) => transaction.id}
+      search={{
+        placeholder: t("transactions.search"),
+        searchText: (transaction) => `${transaction.description ?? ""} ${transaction.external_id ?? ""}`,
+      }}
+      filters={[
+        {
+          columnId: "type",
+          label: t("transactions.type"),
+          options: transactionTypes.map((type) => ({value: type, label: t(`transactions.${type}`)})),
+        },
+      ]}
+      toolbar={action}
+      hasNextPage={hasNextPage}
+      isFetchingNextPage={isFetchingNextPage}
+      fetchNextPage={fetchNextPage}
+      empty={
+        <EmptyState icon={ArrowLeftRight} title={t("transactions.empty")} description={t("transactions.emptyHint")} />
+      }
+    />
   );
 }

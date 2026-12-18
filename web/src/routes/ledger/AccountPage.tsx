@@ -1,149 +1,261 @@
 import {useState} from "react";
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ArrowLeftIcon} from "lucide-react";
-import {Button} from "@/components/ui/button";
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {ReceiptText, Scale} from "lucide-react";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {DataTable} from "@/components/data/DataTable";
+import {type DetailItem, DetailList} from "@/components/data/DetailList";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Section} from "@/components/data/Section";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {formatDate} from "@/components/Field";
-import {EmptyRow, LoadMore} from "@/components/LoadMore";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {canCall, useMe} from "@/api/session";
-import {formatMinorUnits} from "@/lib/money";
-import {accountQuery, assetsQuery, balancesQuery, readScale, statementQuery} from "./queries";
+import {
+  type Account,
+  accountQuery,
+  type Asset,
+  assetsQuery,
+  type Balance,
+  balancesQuery,
+  compareMinorUnits,
+  ledgerQuery,
+  readScale,
+  type StatementEntry,
+  statementQuery,
+} from "./queries";
+import {AccountStatus, Amount, LoadingDetail} from "./LedgerParts";
 
+function buildMoneyColumn(
+  field: "posted" | "on_hold" | "available",
+  header: string,
+  assets: Asset[],
+): ColumnDef<Balance> {
+  return {
+    accessorKey: field,
+    header,
+    enableSorting: true,
+    sortingFn: (a, b) => compareMinorUnits(a.original[field], b.original[field]),
+    meta: {align: "right"},
+    cell: ({row}) => (
+      <Amount minor={row.original[field]} scale={readScale(assets, row.original.asset)} asset={row.original.asset} />
+    ),
+  };
+}
+
+// buildBalanceColumns are the columns of an account's balances, one row per asset and balance key.
+function buildBalanceColumns(t: TFunction<"ledger">, assets: Asset[]): ColumnDef<Balance>[] {
+  return [
+    {accessorKey: "asset", header: t("accounts.asset"), enableSorting: true, meta: {mono: true}},
+    {accessorKey: "balance_key", header: t("accounts.balanceKey"), enableSorting: true, meta: {mono: true}},
+    buildMoneyColumn("posted", t("accounts.posted"), assets),
+    buildMoneyColumn("on_hold", t("accounts.onHold"), assets),
+    buildMoneyColumn("available", t("accounts.available"), assets),
+  ];
+}
+
+// buildStatementColumns are the columns of an account's statement in one asset; the date opens the transaction.
+function buildStatementColumns(t: TFunction<"ledger">, scale: number): ColumnDef<StatementEntry>[] {
+  return [
+    {
+      accessorKey: "created_at",
+      header: t("transactions.createdAt"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <Link
+          to="/ledger/transactions/$transactionId"
+          params={{transactionId: row.original.transaction_id}}
+          className="whitespace-nowrap text-primary hover:underline"
+        >
+          {formatDate(row.original.created_at)}
+        </Link>
+      ),
+    },
+    {
+      id: "description",
+      accessorFn: (entry) => entry.description ?? "",
+      header: t("transactions.description"),
+      enableSorting: true,
+      cell: ({row}) =>
+        row.original.description || <span className="text-muted-foreground">{t("transactions.noDescription")}</span>,
+    },
+    {
+      accessorKey: "direction",
+      header: t("transactions.direction"),
+      enableSorting: true,
+      cell: ({row}) => t(`accounts.${row.original.direction}`),
+    },
+    {
+      accessorKey: "amount",
+      header: t("transactions.amount"),
+      enableSorting: true,
+      sortingFn: (a, b) => compareMinorUnits(a.original.amount, b.original.amount),
+      meta: {align: "right"},
+      cell: ({row}) => <Amount minor={row.original.amount} scale={scale} asset={row.original.asset} />,
+    },
+    {
+      accessorKey: "balance_after",
+      header: t("transactions.after"),
+      meta: {align: "right"},
+      cell: ({row}) => <Amount minor={row.original.balance_after} scale={scale} asset={row.original.asset} />,
+    },
+  ];
+}
+
+function buildAccountItems(t: TFunction<"ledger">, account: Account, ledgerName: string): DetailItem[] {
+  const items: DetailItem[] = [
+    {label: t("accounts.id"), value: account.id, copy: account.id},
+    {label: t("accounts.alias"), value: account.alias, copy: account.alias},
+    {
+      label: t("accounts.ledger"),
+      value: (
+        <Link to="/ledger/$ledgerId" params={{ledgerId: account.ledger_id}} className="text-primary hover:underline">
+          {ledgerName || account.ledger_id}
+        </Link>
+      ),
+    },
+    {label: t("accounts.normalSide"), value: t(`accounts.${account.normal_side}`)},
+    {
+      label: t("accounts.overdraft"),
+      value: account.allow_overdraft ? t("accounts.overdraftAllowed") : t("accounts.overdraftRefused"),
+    },
+  ];
+  if (account.external_id) {
+    items.push({label: t("accounts.externalId"), value: account.external_id, copy: account.external_id});
+  }
+  items.push({label: t("accounts.createdAt"), value: formatDate(account.created_at)});
+  return items;
+}
+
+// AccountPage is one account: its summary, its balances per asset and the statement of the asset picked.
 export function AccountPage() {
   const {t} = useTranslation("ledger");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const {accountId} = useParams({from: "/console/ledger/accounts/$accountId"});
-  const {data: account, error, isPending} = useQuery(accountQuery(accountId));
-  const balances = useQuery({...balancesQuery(accountId), enabled: canCall(me, "kura.listBalances")});
-  const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
-  const [picked, setPicked] = useState("");
-  const rows = balances.data?.data ?? [];
-  const asset = picked || rows[0]?.asset || "";
+  const {data: account, error, isPending, refetch} = useQuery(accountQuery(accountId));
+  const ledger = useQuery({
+    ...ledgerQuery(account?.ledger_id ?? ""),
+    enabled: account !== undefined && canCall(me, "kura.getLedger"),
+  });
+  const ledgerName = ledger.data?.name ?? "";
 
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
+  if (isPending) return <LoadingDetail />;
+  if (error) {
+    return (
+      <>
+        <PageHeader back={<BackLink to="/ledger" label={t("ledgers.title")} />} title={t("accounts.title")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      </>
+    );
+  }
 
   return (
     <>
-      <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/ledger/$ledgerId" params={{ledgerId: account.ledger_id}}>
-          <ArrowLeftIcon />
-          {tc("actions.back")}
-        </Link>
-      </Button>
-      <PageHeader title={account.name} subtitle={`${account.alias} · ${t(`accounts.${account.status}`)}`} />
-      <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("accounts.balances")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {balances.error && <ProblemAlert error={balances.error} />}
-            {rows.length === 0 && !balances.isPending ? (
-              <p className="text-sm text-muted-foreground">{t("accounts.noBalances")}</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("accounts.asset")}</TableHead>
-                    <TableHead>{t("accounts.balanceKey")}</TableHead>
-                    <TableHead className="text-right">{t("accounts.posted")}</TableHead>
-                    <TableHead className="text-right">{t("accounts.onHold")}</TableHead>
-                    <TableHead className="text-right">{t("accounts.available")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((balance) => {
-                    const scale = readScale(assets, balance.asset);
-                    return (
-                      <TableRow
-                        key={`${balance.asset}/${balance.balance_key}`}
-                        data-state={balance.asset === asset ? "selected" : undefined}
-                        className="cursor-pointer"
-                        onClick={() => setPicked(balance.asset)}
-                      >
-                        <TableCell className="font-mono">{balance.asset}</TableCell>
-                        <TableCell className="font-mono text-xs">{balance.balance_key}</TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatMinorUnits(balance.posted, scale)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatMinorUnits(balance.on_hold, scale)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatMinorUnits(balance.available, scale)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-        {asset && canCall(me, "kura.getStatement") && (
-          <StatementCard accountId={accountId} asset={asset} scale={readScale(assets, asset)} />
+      <PageHeader
+        back={
+          <BackLink
+            to="/ledger/$ledgerId"
+            params={{ledgerId: account.ledger_id}}
+            label={ledgerName || t("accounts.ledger")}
+          />
+        }
+        title={account.name}
+        badges={<AccountStatus status={account.status} />}
+        subtitle={<span className="font-mono text-[13px]">{account.alias}</span>}
+      />
+      <div className="grid gap-8">
+        <DetailList items={buildAccountItems(t, account, ledgerName)} />
+        {canCall(me, "kura.listBalances") && (
+          <BalancesSection accountId={accountId} canReadStatement={canCall(me, "kura.getStatement")} />
         )}
       </div>
     </>
   );
 }
 
-function StatementCard({accountId, asset, scale}: {accountId: string; asset: string; scale: number}) {
+function BalancesSection({accountId, canReadStatement}: {accountId: string; canReadStatement: boolean}) {
   const {t} = useTranslation("ledger");
-  const {data, error, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
+  const balances = useQuery(balancesQuery(accountId));
+  const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
+  const [picked, setPicked] = useState("");
+  const rows = balances.data?.data ?? [];
+  const codes = [...new Set(rows.map((balance) => balance.asset))];
+  const asset = picked && codes.includes(picked) ? picked : (codes[0] ?? "");
+
+  return (
+    <>
+      <Section title={t("accounts.balances")} description={t("accounts.balancesHint")}>
+        <DataTable
+          label={t("accounts.balances")}
+          columns={buildBalanceColumns(t, assets)}
+          data={rows}
+          isPending={balances.isPending}
+          error={balances.error}
+          onRetry={() => void balances.refetch()}
+          getRowId={(balance) => `${balance.asset}/${balance.balance_key}`}
+          empty={
+            <EmptyState icon={Scale} title={t("accounts.noBalances")} description={t("accounts.noBalancesHint")} />
+          }
+        />
+      </Section>
+      {canReadStatement && asset && (
+        <Section
+          title={t("accounts.statement")}
+          description={t("accounts.statementHint")}
+          actions={
+            <Select value={asset} onValueChange={setPicked}>
+              <SelectTrigger aria-label={t("accounts.statementAsset")} className="w-40 font-mono">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {codes.map((code) => (
+                  <SelectItem key={code} value={code} className="font-mono">
+                    {code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        >
+          <StatementTable key={asset} accountId={accountId} asset={asset} scale={readScale(assets, asset)} />
+        </Section>
+      )}
+    </>
+  );
+}
+
+function StatementTable({accountId, asset, scale}: {accountId: string; asset: string; scale: number}) {
+  const {t} = useTranslation("ledger");
+  const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     statementQuery(accountId, asset),
   );
   const entries = data?.pages.flatMap((page) => page.data) ?? [];
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{`${t("accounts.statement")} · ${asset}`}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {error && <ProblemAlert error={error} />}
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("transactions.createdAt")}</TableHead>
-              <TableHead>{t("transactions.description")}</TableHead>
-              <TableHead>{t("transactions.direction")}</TableHead>
-              <TableHead className="text-right">{t("transactions.amount")}</TableHead>
-              <TableHead className="text-right">{t("transactions.after")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.map((entry) => (
-              <TableRow key={entry.entry_id}>
-                <TableCell>
-                  <Link
-                    to="/ledger/transactions/$transactionId"
-                    params={{transactionId: entry.transaction_id}}
-                    className="hover:underline"
-                  >
-                    {formatDate(entry.created_at)}
-                  </Link>
-                </TableCell>
-                <TableCell>{entry.description}</TableCell>
-                <TableCell>{t(`accounts.${entry.direction}`)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatMinorUnits(entry.amount, scale)}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatMinorUnits(entry.balance_after, scale)}
-                </TableCell>
-              </TableRow>
-            ))}
-            {entries.length === 0 && <EmptyRow columns={5} />}
-          </TableBody>
-        </Table>
-        <LoadMore hasMore={hasNextPage} pending={isFetchingNextPage} onLoad={() => void fetchNextPage()} />
-      </CardContent>
-    </Card>
+    <DataTable
+      label={`${t("accounts.statement")} ${asset}`}
+      columns={buildStatementColumns(t, scale)}
+      data={entries}
+      isPending={isPending}
+      error={error}
+      onRetry={() => void refetch()}
+      getRowId={(entry) => entry.entry_id}
+      search={{placeholder: t("accounts.statementSearch"), searchText: (entry) => entry.description ?? ""}}
+      filters={[
+        {
+          columnId: "direction",
+          label: t("transactions.direction"),
+          options: (["debit", "credit"] as const).map((side) => ({value: side, label: t(`accounts.${side}`)})),
+        },
+      ]}
+      hasNextPage={hasNextPage}
+      isFetchingNextPage={isFetchingNextPage}
+      fetchNextPage={fetchNextPage}
+      empty={
+        <EmptyState icon={ReceiptText} title={t("accounts.noEntries")} description={t("accounts.noEntriesHint")} />
+      }
+    />
   );
 }

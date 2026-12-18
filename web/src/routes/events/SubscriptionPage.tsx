@@ -1,21 +1,24 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {useNavigate, useParams} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ArrowLeftIcon, KeyRoundIcon, PauseIcon, PlayIcon, RotateCcwIcon, Trash2Icon} from "lucide-react";
+import {CircleAlert, History, KeyRoundIcon, PauseIcon, PlayIcon, RotateCcwIcon, Trash2Icon} from "lucide-react";
 import {toast} from "sonner";
-import {Badge} from "@/components/ui/badge";
-import {Button} from "@/components/ui/button";
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
+import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {DataTable} from "@/components/data/DataTable";
+import {type DetailItem, DetailList} from "@/components/data/DetailList";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Section} from "@/components/data/Section";
+import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {EmptyRow, LoadMore} from "@/components/LoadMore";
 import {PendingButton} from "@/components/PendingButton";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {SecretReveal} from "@/components/SecretReveal";
@@ -23,84 +26,97 @@ import {nagare} from "@/api/client";
 import {readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {EventTypePicker} from "./EventTypePicker";
-import {type DeliveryStatus, deliveriesQuery, type Subscription, subscriptionQuery} from "./queries";
-import {SubscriptionStatus} from "./SubscriptionsPage";
+import {type Delivery, type DeliveryStatus, deliveriesQuery, type Subscription, subscriptionQuery} from "./queries";
+import {EventTypeList, isHttpsURL, SubscriptionStatus} from "./SubscriptionsPage";
 
+const deliveryTones: Record<DeliveryStatus, Tone> = {pending: "info", delivered: "success", dead: "danger"};
+const statuses: DeliveryStatus[] = ["pending", "delivered", "dead"];
+
+function buildSubscriptionItems(t: TFunction<"events">, subscription: Subscription): DetailItem[] {
+  return [
+    {label: t("subscriptions.id"), value: subscription.id, copy: subscription.id},
+    {label: t("subscriptions.url"), value: subscription.url, copy: subscription.url},
+    {label: t("subscriptions.eventTypes"), value: <EventTypeList types={subscription.event_types} />},
+    {label: t("subscriptions.createdAt"), value: formatDate(subscription.created_at)},
+    {label: t("subscriptions.updatedAt"), value: formatDate(subscription.updated_at)},
+  ];
+}
+
+function LoadingSubscription() {
+  return (
+    <div className="grid gap-6" aria-busy>
+      <div className="grid gap-2">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-7 w-80" />
+      </div>
+      <Skeleton className="h-36 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
+
+// SubscriptionPage is one webhook: its summary and actions, its deliveries, and the form that changes it.
 export function SubscriptionPage() {
   const {t} = useTranslation("events");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {subscriptionId} = useParams({from: "/console/events/subscriptions/$subscriptionId"});
-  const {data: subscription, error, isPending} = useQuery(subscriptionQuery(subscriptionId));
+  const {data: subscription, error, isPending, refetch} = useQuery(subscriptionQuery(subscriptionId));
   const [secret, setSecret] = useState("");
   const writable = canCall(me, "nagare.updateSubscription");
+  const back = <BackLink to="/events/subscriptions" label={t("subscriptions.title")} />;
 
   const store = async (updated: Subscription) => {
     queryClient.setQueryData(subscriptionQuery(subscriptionId).queryKey, updated);
     await queryClient.invalidateQueries({queryKey: ["nagare", "subscriptions"], exact: true});
   };
   const changeStatus = async (status: "active" | "paused") => {
-    try {
-      await store(
-        await readData(
-          nagare.PATCH("/nagare/v1/subscriptions/{subscription_id}", {
-            params: {path: {subscription_id: subscriptionId}},
-            body: {status},
-          }),
-        ),
-      );
-      toast.success(t("subscriptions.saved"));
-    } catch (failure) {
-      notifyProblem(failure, tc);
-      throw failure;
-    }
+    await store(
+      await readData(
+        nagare.PATCH("/nagare/v1/subscriptions/{subscription_id}", {
+          params: {path: {subscription_id: subscriptionId}},
+          body: {status},
+        }),
+      ),
+    );
+    toast.success(status === "paused" ? t("subscriptions.pauseDone") : t("subscriptions.resumeDone"));
   };
   const rotate = async () => {
-    try {
-      const rotation = await readData(
-        nagare.POST("/nagare/v1/subscriptions/{subscription_id}/secret/rotate", {
-          params: {path: {subscription_id: subscriptionId}},
-          body: {},
-        }),
-      );
-      setSecret(rotation.secret);
-    } catch (failure) {
-      notifyProblem(failure, tc);
-      throw failure;
-    }
+    const rotation = await readData(
+      nagare.POST("/nagare/v1/subscriptions/{subscription_id}/secret/rotate", {
+        params: {path: {subscription_id: subscriptionId}},
+        body: {},
+      }),
+    );
+    setSecret(rotation.secret);
   };
   const remove = async () => {
-    try {
-      await sendCommand(
-        nagare.DELETE("/nagare/v1/subscriptions/{subscription_id}", {
-          params: {path: {subscription_id: subscriptionId}},
-        }),
-      );
-    } catch (failure) {
-      notifyProblem(failure, tc);
-      throw failure;
-    }
+    await sendCommand(
+      nagare.DELETE("/nagare/v1/subscriptions/{subscription_id}", {params: {path: {subscription_id: subscriptionId}}}),
+    );
     toast.success(t("subscriptions.deleted"));
     queryClient.removeQueries({queryKey: subscriptionQuery(subscriptionId).queryKey});
     await queryClient.invalidateQueries({queryKey: ["nagare", "subscriptions"], exact: true});
     await navigate({to: "/events/subscriptions"});
   };
 
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
+  if (isPending) return <LoadingSubscription />;
+  if (error) {
+    return (
+      <>
+        <PageHeader back={back} title={t("subscriptions.title")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      </>
+    );
+  }
 
   return (
     <>
-      <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/events/subscriptions">
-          <ArrowLeftIcon />
-          {tc("actions.back")}
-        </Link>
-      </Button>
       <PageHeader
-        title={subscription.url}
+        back={back}
+        title={<span className="font-mono text-lg">{subscription.url}</span>}
+        badges={<SubscriptionStatus subscription={subscription} />}
         subtitle={subscription.description}
         actions={
           <>
@@ -108,7 +124,8 @@ export function SubscriptionPage() {
               <ConfirmAction
                 icon={<PauseIcon />}
                 label={t("subscriptions.pause")}
-                description={subscription.url}
+                title={t("subscriptions.pauseTitle")}
+                description={t("subscriptions.pauseConfirm", {url: subscription.url})}
                 onConfirm={() => changeStatus("paused")}
               />
             )}
@@ -116,7 +133,8 @@ export function SubscriptionPage() {
               <ConfirmAction
                 icon={<PlayIcon />}
                 label={t("subscriptions.resume")}
-                description={subscription.url}
+                title={t("subscriptions.resumeTitle")}
+                description={t("subscriptions.resumeConfirm", {url: subscription.url})}
                 onConfirm={() => changeStatus("active")}
               />
             )}
@@ -124,6 +142,7 @@ export function SubscriptionPage() {
               <ConfirmAction
                 icon={<KeyRoundIcon />}
                 label={t("subscriptions.rotate")}
+                title={t("subscriptions.rotateTitle")}
                 description={t("subscriptions.rotateConfirm")}
                 onConfirm={rotate}
               />
@@ -132,7 +151,8 @@ export function SubscriptionPage() {
               <ConfirmAction
                 destructive
                 icon={<Trash2Icon />}
-                label={tc("actions.delete")}
+                label={t("subscriptions.delete")}
+                title={t("subscriptions.deleteTitle")}
                 description={t("subscriptions.deleteConfirm", {url: subscription.url})}
                 onConfirm={remove}
               />
@@ -140,26 +160,23 @@ export function SubscriptionPage() {
           </>
         }
       />
-      <div className="mb-6 flex items-center gap-3 text-sm">
-        <SubscriptionStatus subscription={subscription} />
-        {subscription.disabled_reason && (
-          <span className="text-muted-foreground">
-            {t("subscriptions.disabledReason", {reason: t(`subscriptions.${subscription.disabled_reason}`)})}
-          </span>
+      <div className="grid gap-8">
+        {subscription.status === "disabled" && subscription.disabled_reason && (
+          <Alert variant="destructive">
+            <CircleAlert className="size-4" />
+            <AlertTitle>{t("subscriptions.disabledTitle")}</AlertTitle>
+            <AlertDescription>
+              {t("subscriptions.disabledReason", {reason: t(`subscriptions.${subscription.disabled_reason}`)})}
+            </AlertDescription>
+          </Alert>
         )}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
-        <EditSubscriptionCard
-          key={subscription.version}
-          subscription={subscription}
-          editable={writable}
-          onSaved={store}
-        />
-        {canCall(me, "nagare.listDeliveries") && <DeliveriesCard subscriptionId={subscriptionId} />}
+        <DetailList items={buildSubscriptionItems(t, subscription)} />
+        {canCall(me, "nagare.listDeliveries") && <DeliveriesSection subscriptionId={subscriptionId} />}
+        {writable && <EditSubscriptionSection key={subscription.version} subscription={subscription} onSaved={store} />}
       </div>
       <SecretReveal
         title={t("subscriptions.secretTitle")}
-        hint={t("subscriptions.secretOnce")}
+        hint={t("subscriptions.secretRotated")}
         secret={secret}
         onClose={() => setSecret("")}
       />
@@ -167,20 +184,18 @@ export function SubscriptionPage() {
   );
 }
 
-function EditSubscriptionCard({
+function EditSubscriptionSection({
   subscription,
-  editable,
   onSaved,
 }: {
   subscription: Subscription;
-  editable: boolean;
   onSaved: (subscription: Subscription) => Promise<void>;
 }) {
   const {t} = useTranslation("events");
-  const {t: tc} = useTranslation();
   const [url, setURL] = useState(subscription.url);
   const [description, setDescription] = useState(subscription.description ?? "");
   const [types, setTypes] = useState(subscription.event_types);
+  const [checked, setChecked] = useState(false);
   const save = useMutation({
     mutationFn: () =>
       readData(
@@ -193,63 +208,163 @@ function EditSubscriptionCard({
       await onSaved(updated);
       toast.success(t("subscriptions.saved"));
     },
-    onError: (error) => notifyProblem(error, tc),
   });
+  const urlError = checked && !isHttpsURL(url.trim()) ? t("subscriptions.urlError") : undefined;
+  const typesError = checked && types.length === 0 ? t("subscriptions.pickTypes") : undefined;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{tc("actions.edit")}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <Field id="edit-url" label={t("subscriptions.url")}>
+    <Section framed title={t("subscriptions.edit")} description={t("subscriptions.editHint")}>
+      <form
+        noValidate
+        className="grid max-w-2xl gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setChecked(true);
+          if (isHttpsURL(url.trim()) && types.length > 0) save.mutate();
+        }}
+      >
+        <ProblemAlert error={save.error} />
+        <Field id="edit-url" label={t("subscriptions.url")} hint={t("subscriptions.urlHelp")} error={urlError}>
           <Input
             id="edit-url"
             type="url"
+            autoComplete="off"
+            className="font-mono"
+            aria-invalid={urlError !== undefined}
             value={url}
-            disabled={!editable}
             onChange={(event) => setURL(event.target.value)}
           />
         </Field>
-        <Field id="edit-description" label={t("subscriptions.description")}>
+        <Field
+          id="edit-description"
+          label={t("subscriptions.description")}
+          optional={t("form.optional")}
+          hint={t("subscriptions.descriptionHelp")}
+        >
           <Input
             id="edit-description"
+            autoComplete="off"
             value={description}
-            disabled={!editable}
             onChange={(event) => setDescription(event.target.value)}
           />
         </Field>
-        <Field id="edit-types" label={t("subscriptions.eventTypes")}>
-          <EventTypePicker value={types} onChange={setTypes} disabled={!editable} />
+        <Field
+          id="edit-types"
+          label={t("subscriptions.eventTypes")}
+          hint={t("subscriptions.eventTypesHelp")}
+          error={typesError}
+        >
+          <EventTypePicker
+            id="edit-types"
+            label={t("subscriptions.eventTypes")}
+            value={types}
+            onChange={setTypes}
+            invalid={typesError !== undefined}
+          />
         </Field>
-        {editable && (
-          <div>
-            <PendingButton pending={save.isPending} disabled={types.length === 0} onClick={() => save.mutate()}>
-              {tc("actions.save")}
-            </PendingButton>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+        <div className="flex justify-end border-t pt-4">
+          <PendingButton type="submit" pending={save.isPending}>
+            {t("subscriptions.saveChanges")}
+          </PendingButton>
+        </div>
+      </form>
+    </Section>
   );
 }
 
-const statuses: DeliveryStatus[] = ["pending", "delivered", "dead"];
+// buildDeliveryColumns are the columns of a webhook's deliveries; a delivery not yet delivered can be retried.
+function buildDeliveryColumns(
+  t: TFunction<"events">,
+  retry: ((delivery: Delivery) => void) | undefined,
+  retrying: string | undefined,
+): ColumnDef<Delivery>[] {
+  return [
+    {
+      accessorKey: "event_type",
+      header: t("deliveries.event"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <span className="grid">
+          <code className="font-mono text-[13px]">{row.original.event_type}</code>
+          <span className="font-mono text-xs text-muted-foreground">{row.original.event_id}</span>
+        </span>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: t("deliveries.status"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <StatusBadge tone={deliveryTones[row.original.status]}>{t(`deliveries.${row.original.status}`)}</StatusBadge>
+      ),
+    },
+    {accessorKey: "attempts", header: t("deliveries.attempts"), enableSorting: true, meta: {align: "right"}},
+    {
+      id: "last_response",
+      header: t("deliveries.lastResponse"),
+      meta: {className: "max-w-56"},
+      cell: ({row}) => {
+        const {last_response_status: status, last_error: failure} = row.original;
+        if (status !== undefined) {
+          return (
+            <code className="font-mono text-[13px]" title={failure}>
+              {status}
+            </code>
+          );
+        }
+        return (
+          failure && (
+            <span className="block truncate text-xs text-destructive" title={failure}>
+              {failure}
+            </span>
+          )
+        );
+      },
+    },
+    {
+      accessorKey: "created_at",
+      header: t("deliveries.createdAt"),
+      enableSorting: true,
+      meta: {align: "right"},
+      cell: ({row}) => <span className="text-muted-foreground">{formatDate(row.original.created_at)}</span>,
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">{t("deliveries.retry")}</span>,
+      meta: {align: "right"},
+      cell: ({row}) =>
+        retry &&
+        row.original.status !== "delivered" && (
+          <PendingButton
+            variant="ghost"
+            size="sm"
+            aria-label={t("deliveries.retryLabel", {type: row.original.event_type})}
+            pending={retrying === row.original.id}
+            onClick={() => retry(row.original)}
+          >
+            <RotateCcwIcon />
+            {t("deliveries.retry")}
+          </PendingButton>
+        ),
+    },
+  ];
+}
 
-function DeliveriesCard({subscriptionId}: {subscriptionId: string}) {
+function DeliveriesSection({subscriptionId}: {subscriptionId: string}) {
   const {t} = useTranslation("events");
   const {t: tc} = useTranslation();
   const me = useMe();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<DeliveryStatus | "">("");
-  const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
+  const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     deliveriesQuery(subscriptionId, status),
   );
   const deliveries = data?.pages.flatMap((page) => page.data) ?? [];
   const retry = useMutation({
-    mutationFn: (deliveryId: string) =>
+    mutationFn: (delivery: Delivery) =>
       readData(
         nagare.POST("/nagare/v1/subscriptions/{subscription_id}/deliveries/{delivery_id}/retry", {
-          params: {path: {subscription_id: subscriptionId, delivery_id: deliveryId}},
+          params: {path: {subscription_id: subscriptionId, delivery_id: delivery.id}},
         }),
       ),
     onSuccess: async () => {
@@ -258,15 +373,31 @@ function DeliveriesCard({subscriptionId}: {subscriptionId: string}) {
     },
     onError: (failure) => notifyProblem(failure, tc),
   });
-  const canRetry = canCall(me, "nagare.retryDelivery");
+  const columns = buildDeliveryColumns(
+    t,
+    canCall(me, "nagare.retryDelivery") ? (delivery) => retry.mutate(delivery) : undefined,
+    retry.isPending ? retry.variables?.id : undefined,
+  );
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-base">{t("deliveries.title")}</CardTitle>
-        <div className="flex items-center gap-2">
+    <Section
+      title={t("deliveries.title")}
+      description={t("deliveries.hint")}
+      actions={canCall(me, "nagare.replayDeadDeliveries") && <ReplayDialog subscriptionId={subscriptionId} />}
+    >
+      <DataTable
+        key={status}
+        label={t("deliveries.title")}
+        columns={columns}
+        data={deliveries}
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        getRowId={(delivery) => delivery.id}
+        toolbar={
           <Select value={status || "all"} onValueChange={(value) => setStatus(statuses.find((s) => s === value) ?? "")}>
-            <SelectTrigger aria-label={t("deliveries.status")} className="w-36">
+            <SelectTrigger aria-label={t("deliveries.status")} className="w-auto min-w-40">
+              <span className="text-muted-foreground">{t("deliveries.status")}:</span>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -278,62 +409,23 @@ function DeliveriesCard({subscriptionId}: {subscriptionId: string}) {
               ))}
             </SelectContent>
           </Select>
-          {canCall(me, "nagare.replayDeadDeliveries") && <ReplayDialog subscriptionId={subscriptionId} />}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {error && <ProblemAlert error={error} />}
-        {isPending ? (
-          <Skeleton className="h-32 w-full" />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("deliveries.event")}</TableHead>
-                <TableHead>{t("deliveries.status")}</TableHead>
-                <TableHead>{t("deliveries.attempts")}</TableHead>
-                <TableHead>{t("deliveries.lastResponse")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {deliveries.map((delivery) => (
-                <TableRow key={delivery.id}>
-                  <TableCell>
-                    <code className="text-xs">{delivery.event_type}</code>
-                    <span className="block text-xs text-muted-foreground">{formatDate(delivery.created_at)}</span>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={delivery.status === "dead" ? "destructive" : "secondary"}>
-                      {t(`deliveries.${delivery.status}`)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{delivery.attempts}</TableCell>
-                  <TableCell className="text-xs" title={delivery.last_error}>
-                    {delivery.last_response_status ?? delivery.last_error ?? ""}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {canRetry && delivery.status !== "delivered" && (
-                      <PendingButton
-                        variant="ghost"
-                        size="sm"
-                        pending={retry.isPending && retry.variables === delivery.id}
-                        onClick={() => retry.mutate(delivery.id)}
-                      >
-                        <RotateCcwIcon />
-                        {t("deliveries.retry")}
-                      </PendingButton>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {deliveries.length === 0 && <EmptyRow columns={5} />}
-            </TableBody>
-          </Table>
-        )}
-        <LoadMore hasMore={hasNextPage} pending={isFetchingNextPage} onLoad={() => void fetchNextPage()} />
-      </CardContent>
-    </Card>
+        }
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        empty={
+          status ? (
+            <EmptyState
+              icon={History}
+              title={t("deliveries.emptyStatus")}
+              description={t("deliveries.emptyStatusHint")}
+            />
+          ) : (
+            <EmptyState icon={History} title={t("deliveries.empty")} description={t("deliveries.emptyHint")} />
+          )
+        }
+      />
+    </Section>
   );
 }
 
@@ -344,11 +436,11 @@ function toInputValue(date: Date): string {
 
 function ReplayDialog({subscriptionId}: {subscriptionId: string}) {
   const {t} = useTranslation("events");
-  const {t: tc} = useTranslation();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [since, setSince] = useState(() => toInputValue(new Date(Date.now() - 24 * 3600_000)));
   const [until, setUntil] = useState(() => toInputValue(new Date()));
+  const [checked, setChecked] = useState(false);
   const replay = useMutation({
     mutationFn: () =>
       readData(
@@ -359,42 +451,55 @@ function ReplayDialog({subscriptionId}: {subscriptionId: string}) {
       ),
     onSuccess: async (result) => {
       setOpen(false);
+      setChecked(false);
       toast.success(t("deliveries.replayed", {count: result.replayed}));
       await queryClient.invalidateQueries({queryKey: ["nagare", "deliveries", subscriptionId]});
     },
-    onError: (failure) => notifyProblem(failure, tc),
   });
+  const ordered = since !== "" && until !== "" && new Date(since) < new Date(until);
+  const rangeError = checked && !ordered ? t("deliveries.rangeError") : undefined;
   return (
     <FormDialog
       label={t("deliveries.replay")}
       description={t("deliveries.replayHint")}
-      submitLabel={t("deliveries.replay")}
-      icon={null}
+      icon={<History />}
       triggerVariant="outline"
+      triggerSize="sm"
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          replay.reset();
+          setChecked(false);
+        }
+      }}
       pending={replay.isPending}
+      error={replay.error}
       onSubmit={(event) => {
         event.preventDefault();
-        replay.mutate();
+        setChecked(true);
+        if (ordered) replay.mutate();
       }}
     >
-      <Field id="replay-since" label={t("deliveries.since")}>
-        <Input
-          id="replay-since"
-          type="datetime-local"
-          value={since}
-          onChange={(event) => setSince(event.target.value)}
-        />
-      </Field>
-      <Field id="replay-until" label={t("deliveries.until")}>
-        <Input
-          id="replay-until"
-          type="datetime-local"
-          value={until}
-          onChange={(event) => setUntil(event.target.value)}
-        />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="replay-since" label={t("deliveries.since")}>
+          <Input
+            id="replay-since"
+            type="datetime-local"
+            value={since}
+            onChange={(event) => setSince(event.target.value)}
+          />
+        </Field>
+        <Field id="replay-until" label={t("deliveries.until")} error={rangeError}>
+          <Input
+            id="replay-until"
+            type="datetime-local"
+            aria-invalid={rangeError !== undefined}
+            value={until}
+            onChange={(event) => setUntil(event.target.value)}
+          />
+        </Field>
+      </div>
     </FormDialog>
   );
 }

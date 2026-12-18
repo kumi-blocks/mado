@@ -9,6 +9,9 @@ export type Account = components["schemas"]["Account"];
 export type Asset = components["schemas"]["Asset"];
 export type Transaction = components["schemas"]["Transaction"];
 export type Leg = components["schemas"]["Leg"];
+export type Entry = components["schemas"]["Entry"];
+export type Balance = components["schemas"]["Balance"];
+export type StatementEntry = components["schemas"]["StatementEntry"];
 
 const pageSize = 50;
 
@@ -117,4 +120,10 @@ export function transactionQuery(transactionId: string) {
 
 export function readScale(assets: Asset[], code: string): number {
   return assets.find((asset) => asset.code === code)?.scale ?? 0;
+}
+
+// compareMinorUnits orders two amounts in minor units as numbers, for a table sorted by amount.
+export function compareMinorUnits(a: string, b: string): number {
+  const difference = BigInt(a || "0") - BigInt(b || "0");
+  return difference === 0n ? 0 : difference > 0n ? 1 : -1;
 }
