@@ -54,7 +54,7 @@ export function SecuritySection() {
       <SettingsHeading title={t("security.title")} description={t("security.subtitle")} />
       {tabs.length > 0 && (
         <Tabs defaultValue={tabs[0].key}>
-          <TabsList variant="line" className="mb-2 w-full justify-start border-b">
+          <TabsList variant="line" className="mb-2 w-full justify-start overflow-x-auto overflow-y-hidden border-b">
             {tabs.map((tab) => (
               <TabsTrigger key={tab.key} value={tab.key} className="flex-none">
                 {t(`security.tabs.${tab.key}`)}
@@ -109,6 +109,7 @@ function SecondFactorPanel() {
             <StepUpNotice operation="kagi.updateMfaPolicy" />
             {required ? (
               <ConfirmAction
+                key="off"
                 destructive
                 label={t("mfa.turnOff")}
                 title={t("mfa.turnOffTitle")}
@@ -117,6 +118,7 @@ function SecondFactorPanel() {
               />
             ) : (
               <ConfirmAction
+                key="on"
                 label={t("mfa.turnOn")}
                 title={t("mfa.turnOnTitle")}
                 description={t("mfa.turnOnNote")}

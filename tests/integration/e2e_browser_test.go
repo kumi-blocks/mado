@@ -138,12 +138,19 @@ func (b *e2eBrowser) fetchText(t *testing.T, path string) string {
 	return text
 }
 
-// readMenu answers the labels of the console's menu.
+// readMenu answers the labels of the console's main menu, which leaves the settings out.
 func (b *e2eBrowser) readMenu(t *testing.T) []string {
 	t.Helper()
 	var labels []string
-	b.run(t, chromedp.Evaluate(`[...document.querySelectorAll("nav a")].map((a) => a.innerText.trim())`, &labels))
+	b.run(t, chromedp.Evaluate(`[...document.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.innerText.trim())`, &labels))
 	return labels
+}
+
+// signOut signs out from the person's menu at the foot of the sidebar and waits for the sign-in.
+func (b *e2eBrowser) signOut(t *testing.T) {
+	t.Helper()
+	b.click(t, `//*[@data-testid="user-menu"]`)
+	b.click(t, `//*[@role="menuitem" and normalize-space()="Sign out"]`)
 }
 
 func (b *e2eBrowser) readText(t *testing.T) string {

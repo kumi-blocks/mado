@@ -61,7 +61,7 @@ export function LedgerPage() {
           ]}
         />
         <Tabs defaultValue="accounts">
-          <TabsList variant="line" className="w-full justify-start border-b">
+          <TabsList variant="line" className="w-full justify-start overflow-x-auto overflow-y-hidden border-b">
             <TabsTrigger value="accounts" className="flex-none">
               {t("accounts.title")}
             </TabsTrigger>

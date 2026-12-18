@@ -109,20 +109,20 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.fill(t, "#display_name", bruno.name)
 		b.fill(t, "#email", bruno.readEmail())
 		b.fill(t, "#password", brunoPassword)
-		b.clickDialogButton(t, "Create")
+		b.clickDialogButton(t, "Add person")
 		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="bruno"]`, chromedp.BySearch))
 		b.shot(t, "06-team")
 
 		b.clickLink(t, "Apps")
 		b.clickButton(t, "Create app")
 		b.fill(t, "#name", "billing")
-		b.clickDialogButton(t, "Create")
+		b.clickDialogButton(t, "Create app")
 		b.waitText(t, "Copy it now: it is shown only once.")
 		if appSecret := b.readValue(t, `input[aria-label="Client secret"]`); appSecret == "" {
 			t.Fatal("the app's secret was not shown")
 		}
 		b.shot(t, "07-app-secret")
-		b.clickDialogButton(t, "Back")
+		b.clickDialogButton(t, "Close")
 		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="billing"]`, chromedp.BySearch))
 	})
 
@@ -152,12 +152,12 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		checkPostedTransaction(t, products)
 	})
 
-	t.Run("the admin creates a Nagare subscription", func(t *testing.T) {
-		b.clickLink(t, "Subscriptions")
-		b.clickButton(t, "Create subscription")
+	t.Run("the admin adds a Nagare webhook", func(t *testing.T) {
+		b.clickLink(t, "Webhooks")
+		b.clickButton(t, "Add webhook")
 		b.fill(t, "#subscription-url", "https://hooks.example.com/kumi")
 		b.click(t, `//button[@role="checkbox" and @aria-label="kura.transaction.posted"]`)
-		b.clickDialogButton(t, "Create")
+		b.clickDialogButton(t, "Add webhook")
 		b.waitText(t, "Signing secret")
 		if secret := b.readValue(t, `input[aria-label="Signing secret"]`); secret != "whsec_e2e" {
 			t.Errorf("secret shown = %q", secret)
@@ -193,7 +193,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	})
 
 	t.Run("the admin signs out and the session is gone", func(t *testing.T) {
-		b.clickButton(t, "Sign out")
+		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
 		if location := b.readLocation(t); location != madoURL+"/sign-in" {
 			t.Errorf("after sign-out the browser is at %s", location)
@@ -301,7 +301,7 @@ func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPe
 	b.waitPathPrefix(t, madoURL+"/ledger")
 	b.waitText(t, "Main")
 	menu := b.readMenu(t)
-	if !slices.Contains(menu, "Ledgers") || slices.Contains(menu, "Team") || slices.Contains(menu, "Subscriptions") ||
+	if !slices.Contains(menu, "Ledgers") || slices.Contains(menu, "Team") || slices.Contains(menu, "Webhooks") ||
 		slices.Contains(menu, "Profiles") {
 		t.Errorf("the menu of the ledger-readers profile = %v; /bff/me = %s", menu, b.readMe(t))
 	}
@@ -312,23 +312,26 @@ func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPe
 		t.Errorf("the person does not hold the baseline the contract is read with: %s", raw)
 	}
 	b.shot(t, "13-profile-menu")
-	b.clickButton(t, "Sign out")
+	b.signOut(t)
 	b.waitText(t, "Sign in to the Kumi console")
 	b.open(t, madoURL+"/ledger")
 	b.waitPathPrefix(t, madoURL+"/sign-in?return_to=")
 }
 
-// checkSecondFactorOff turns the organization's second factor off on the Security page, signs in again with the
-// password alone and posts a transaction with no step-up (ADR 32).
+// checkSecondFactorOff turns the organization's second factor off in the Security section of the settings, signs in
+// again with the password alone and posts a transaction with no step-up (ADR 32).
 func checkSecondFactorOff(t *testing.T, b *e2eBrowser, madoURL, email, password string, products *e2eProducts) {
 	t.Helper()
-	b.clickLink(t, "Security")
+	b.clickButton(t, "Settings")
+	b.clickDialogButton(t, "Security")
+	b.waitPathPrefix(t, "?settings=security")
 	b.waitText(t, "Required for everyone")
-	b.clickButton(t, "Turn off the second factor")
 	b.clickDialogButton(t, "Turn off the second factor")
+	b.click(t, `//*[@role="alertdialog"]//button[normalize-space()="Turn off the second factor"]`)
 	b.waitText(t, "Off for the organization")
 	b.shot(t, "14-second-factor-off")
-	b.clickButton(t, "Sign out")
+	b.clickDialogButton(t, "Close")
+	b.signOut(t)
 	b.waitText(t, "Sign in to the Kumi console")
 
 	b.fill(t, "#email", email)

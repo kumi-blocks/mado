@@ -39,6 +39,14 @@ export function SettingsDialog() {
       <DialogContent
         className="flex h-[100dvh] max-h-none w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(46rem,calc(100dvh-4rem))] sm:max-w-5xl sm:flex-row sm:rounded-xl"
         aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          const active =
+            event.currentTarget instanceof HTMLElement && event.currentTarget.querySelector("[aria-current=page]");
+          if (active instanceof HTMLElement && active.offsetParent) {
+            event.preventDefault();
+            active.focus();
+          }
+        }}
       >
         <aside className="flex shrink-0 flex-col gap-3 border-b bg-sidebar p-3 sm:w-56 sm:border-r sm:border-b-0">
           <DialogTitle className="px-2 pt-1 text-base font-semibold">{t("settings.title")}</DialogTitle>
