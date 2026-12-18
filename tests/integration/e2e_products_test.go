@@ -121,7 +121,7 @@ func (p *e2eProducts) routeKura(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("POST /kura/v1/transactions", func(w http.ResponseWriter, r *http.Request) {
 		claims := readClaims(r.Context())
-		if !claims.HasMFA() || !slices.Contains(claims.Scopes, "kura:transactions:write") || r.Header.Get("Idempotency-Key") == "" {
+		if (!claims.HasMFA() && !claims.IsMFAOptional()) || !slices.Contains(claims.Scopes, "kura:transactions:write") || r.Header.Get("Idempotency-Key") == "" {
 			writeJSON(w, http.StatusForbidden, map[string]any{"code": "KURA-0403", "title": "refused", "scopes": claims.Scopes})
 			return
 		}

@@ -123,6 +123,23 @@ func (b *e2eBrowser) signIn(t *testing.T, email, password string, codes *totpCod
 	b.clickButton(t, "Verify")
 }
 
+// readMe answers the scopes and operations /bff/me lists, to explain a menu.
+func (b *e2eBrowser) readMe(t *testing.T) string {
+	t.Helper()
+	var me string
+	b.run(t, chromedp.Evaluate(`fetch("/bff/me").then((r) => r.text())`, &me,
+		func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	return me
+}
+
+// readMenu answers the labels of the console's menu.
+func (b *e2eBrowser) readMenu(t *testing.T) []string {
+	t.Helper()
+	var labels []string
+	b.run(t, chromedp.Evaluate(`[...document.querySelectorAll("nav a")].map((a) => a.innerText.trim())`, &labels))
+	return labels
+}
+
 func (b *e2eBrowser) readText(t *testing.T) string {
 	t.Helper()
 	var text string

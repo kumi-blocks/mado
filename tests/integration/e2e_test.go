@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
@@ -38,7 +40,10 @@ var e2eAdminScopes = []string{"kanri:tenant:read", "kura:ledgers:read", "kura:ac
 // built from its repository, signs the customer admin in on the console's own screen through its sign-in API, with
 // the temporary password changed at the first sign-in and a TOTP enrolled on the spot; the admin manages the team and
 // the apps in the real Kagi through the console, posts a Kura transaction and creates a Nagare subscription, and signs
-// out, which revokes the session. Kura, Nagare and the Kanri contract are stand-ins that check the real Kagi's tokens.
+// out, which revokes the session. The admin then builds a tenant profile in the console's editor and gives it to a
+// person, who sees only its pages (ADR 26, part A), and turns the organization's second factor off, after which the
+// sign-in asks no code and money asks no step-up (ADR 32). Kura, Nagare and the Kanri contract are stand-ins that
+// check the real Kagi's tokens.
 func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	ctx := context.Background()
 	source := findKagiSource(t)
@@ -62,6 +67,8 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	b := startBrowser(ctx, t)
 	password := "Acme-" + ids.NewV7().String()[:18]
 	codes := &totpCodes{}
+	bruno := kagiPerson{username: "bruno", name: "Bruno"}
+	brunoPassword := "Bruno-" + ids.NewV7().String()[:18]
 
 	t.Run("the admin changes the temporary password and enrolls the second factor on the console's screen", func(t *testing.T) {
 		b.open(t, madoURL+"/")
@@ -97,10 +104,10 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.clickLink(t, "Team")
 		b.waitText(t, admin.username)
 		b.clickButton(t, "Add person")
-		b.fill(t, "#username", "bruno")
-		b.fill(t, "#display_name", "Bruno")
-		b.fill(t, "#email", "bruno@acme.test")
-		b.fill(t, "#password", "Bruno-"+ids.NewV7().String()[:18])
+		b.fill(t, "#username", bruno.username)
+		b.fill(t, "#display_name", bruno.name)
+		b.fill(t, "#email", bruno.readEmail())
+		b.fill(t, "#password", brunoPassword)
 		b.clickDialogButton(t, "Create")
 		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="bruno"]`, chromedp.BySearch))
 		b.shot(t, "06-team")
@@ -162,6 +169,27 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		}
 	})
 
+	t.Run("the admin builds a tenant profile in the editor and gives it to a person", func(t *testing.T) {
+		b.clickLink(t, "Profiles")
+		b.waitText(t, "tenant-admin")
+		b.clickLink(t, "New profile")
+		b.fill(t, "#profile-name", "ledger-readers")
+		b.click(t, `//button[@role="checkbox" and @aria-label="kura:ledgers:read"]`)
+		b.waitText(t, "Ledgers")
+		b.shot(t, "11-profile-editor")
+		b.clickButton(t, "Create")
+		b.waitPathPrefix(t, madoURL+"/org/profiles/ledger-readers")
+
+		b.clickLink(t, "Team")
+		b.clickLink(t, bruno.username)
+		b.click(t, `//*[@id="profiles"]`)
+		b.click(t, `//*[@role="option" and contains(normalize-space(), "ledger-readers")]`)
+		b.run(t, chromedp.KeyEvent(kb.Escape))
+		b.clickButton(t, "Save")
+		b.waitText(t, "kura:ledgers:read")
+		b.shot(t, "12-person-with-profile")
+	})
+
 	t.Run("the admin signs out and the session is gone", func(t *testing.T) {
 		b.clickButton(t, "Sign out")
 		b.waitText(t, "Sign in to the Kumi console")
@@ -173,10 +201,18 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.shot(t, "11-signed-out")
 	})
 
+	t.Run("the person with the tenant profile sees only its pages", func(t *testing.T) {
+		checkProfileMenu(t, b, madoURL, bruno, brunoPassword)
+	})
+
 	t.Run("the admin signs in again with the password and the code", func(t *testing.T) {
 		b.signIn(t, admin.readEmail(), password, codes)
 		b.waitPathPrefix(t, madoURL+"/ledger")
 		b.waitText(t, "Main")
+	})
+
+	t.Run("with the second factor off the sign-in asks no code and money asks no step-up", func(t *testing.T) {
+		checkSecondFactorOff(t, b, madoURL, admin.readEmail(), password, products)
 	})
 }
 
@@ -236,5 +272,78 @@ func checkPostedTransaction(t *testing.T, products *e2eProducts) {
 	}
 	if key, _ := posted[0]["idempotency_key"].(string); key == "" {
 		t.Error("the transaction went without an Idempotency-Key")
+	}
+}
+
+// checkProfileMenu signs in, for the first time, the person who has only the ledger-readers profile: a password
+// change when Kagi asks one, the second factor enrolled, and then a menu with the ledgers alone.
+func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPerson, password string) {
+	t.Helper()
+	codes := &totpCodes{}
+	b.fill(t, "#email", person.readEmail())
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", password)
+	b.clickButton(t, "Sign in")
+	b.run(t, chromedp.WaitVisible(`//*[@id="new-password"] | //button[normalize-space()="Show the QR code"]`, chromedp.BySearch))
+	if strings.Contains(b.readText(t), "Change password") {
+		password = "Changed-" + ids.NewV7().String()[:18]
+		b.fill(t, "#new-password", password)
+		b.fill(t, "#confirm-password", password)
+		b.clickButton(t, "Change password")
+	}
+	b.clickButton(t, "Show the QR code")
+	codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
+	b.clickButton(t, "Continue to the console")
+	b.waitPathPrefix(t, madoURL+"/ledger")
+	b.waitText(t, "Main")
+	menu := b.readMenu(t)
+	if !slices.Contains(menu, "Ledgers") || slices.Contains(menu, "Team") || slices.Contains(menu, "Subscriptions") ||
+		slices.Contains(menu, "Profiles") {
+		t.Errorf("the menu of the ledger-readers profile = %v; /bff/me = %s", menu, b.readMe(t))
+	}
+	b.shot(t, "13-profile-menu")
+	b.clickButton(t, "Sign out")
+	b.waitText(t, "Sign in to the Kumi console")
+	b.open(t, madoURL+"/ledger")
+	b.waitPathPrefix(t, madoURL+"/sign-in?return_to=")
+}
+
+// checkSecondFactorOff turns the organization's second factor off on the Security page, signs in again with the
+// password alone and posts a transaction with no step-up (ADR 32).
+func checkSecondFactorOff(t *testing.T, b *e2eBrowser, madoURL, email, password string, products *e2eProducts) {
+	t.Helper()
+	b.clickLink(t, "Security")
+	b.waitText(t, "Required for everyone")
+	b.clickButton(t, "Turn off the second factor")
+	b.clickDialogButton(t, "Turn off the second factor")
+	b.waitText(t, "Off for the organization")
+	b.shot(t, "14-second-factor-off")
+	b.clickButton(t, "Sign out")
+	b.waitText(t, "Sign in to the Kumi console")
+
+	b.fill(t, "#email", email)
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", password)
+	b.clickButton(t, "Sign in")
+	b.waitText(t, "The organization signs in without a second factor")
+	b.clickLink(t, "Ledgers")
+	b.clickLink(t, "Main")
+	b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)
+	b.clickButton(t, "New transaction")
+	b.fill(t, "#tx-description", "Without a code")
+	b.pick(t, "leg-0-account", "Cash (@cash)")
+	b.pick(t, "leg-0-asset", "BRL")
+	b.fill(t, "#leg-0-amount", "2.00")
+	b.pick(t, "leg-1-account", "Customer (customer:1)")
+	b.pick(t, "leg-1-asset", "BRL")
+	b.fill(t, "#leg-1-amount", "2.00")
+	b.clickDialogButton(t, "New transaction")
+	b.waitPathPrefix(t, madoURL+"/ledger/transactions/")
+	b.waitText(t, "Without a code")
+	b.shot(t, "15-transaction-without-code")
+	if posted := products.readTransactions(); len(posted) != 2 {
+		t.Errorf("transactions = %v", posted)
 	}
 }

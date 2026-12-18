@@ -50,23 +50,26 @@ func TestTheSecondFactorStaysOnByDefault(t *testing.T) {
 	}
 }
 
-// The console applies the console key of the tenant's IP allowlist to every call of a session (ADR 32, point 5).
+// Kagi applies the tenant's IP allowlist at every renewal of a token, against the address the console names in
+// X-Forwarded-For; the console answers MADO-0017 when Kagi refuses (ADR 32, point 5). The time zone and the brand
+// come from Kagi with the person's own token.
 func TestAnAddressOutsideTheTenantsAllowlistIsRefused(t *testing.T) {
 	h := newHarness(t)
 	refused, allowed := ids.NewV7(), ids.NewV7()
 	setContract(refused, "nagare")
 	setContract(allowed, "nagare")
-	h.kagi.setSettings(refused, map[string]any{"ip_allowlist": map[string]any{"console": []any{map[string]string{"cidr": "198.51.100.0/24"}}}})
-	h.kagi.setSettings(allowed, map[string]any{"ip_allowlist": map[string]any{"console": []any{map[string]string{"cidr": "127.0.0.0/8"}}},
-		"time_zone": "UTC", "brand": map[string]string{"display_name": "Acme", "logo_url": "https://acme.test/logo.svg"}})
+	h.kagi.setAllowlist(refused, "198.51.100.0/24")
+	h.kagi.setAllowlist(allowed, "127.0.0.0/8", "::1/128")
+	setTenantLook(allowed, "/v1/system-settings", map[string]any{"time_zone": "UTC"})
+	setTenantLook(allowed, "/v1/branding", map[string]any{"display_name": "Acme", "logo_url": "https://acme.test/logo.svg"})
 
 	outside := h.newBrowser()
 	outside.signIn(h.addPerson(refused, "user-5"), "")
-	if _, status := outside.readMe(); status != http.StatusForbidden {
-		t.Fatalf("me from outside the list = %d", status)
-	}
 	if status, body, _ := outside.call(call{method: http.MethodGet, path: "/api/nagare/nagare/v1/subscriptions"}); status != http.StatusForbidden || body["code"] != "MADO-0017" {
 		t.Fatalf("product call from outside the list = %d %v", status, body)
+	}
+	if _, status := outside.readMe(); status != http.StatusForbidden {
+		t.Fatalf("me from outside the list = %d", status)
 	}
 
 	inside := h.newBrowser()
@@ -75,7 +78,7 @@ func TestAnAddressOutsideTheTenantsAllowlistIsRefused(t *testing.T) {
 	if status != http.StatusOK || me.TimeZone != "UTC" || me.Brand.DisplayName != "Acme" {
 		t.Fatalf("me inside the list = %d %+v", status, me)
 	}
-	if !slices.Contains(h.kagi.readTokenIPs(), "127.0.0.1") {
-		t.Fatalf("the token renewals do not carry the browser's address: %v", h.kagi.readTokenIPs())
+	if !slices.ContainsFunc(h.kagi.readTokenIPs(), func(ip string) bool { return ip == "127.0.0.1" || ip == "::1" }) {
+		t.Fatalf("the token renewals do not name the browser's address: %v", h.kagi.readTokenIPs())
 	}
 }

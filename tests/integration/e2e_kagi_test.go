@@ -116,6 +116,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"KAGI_CONSOLE_REDIRECT_URIS="+consoleRedirect,
 		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
 		"KAGI_MESSAGING_PRIVATE_HOSTS=true",
+		"trustedProxies=127.0.0.1,::1",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
 		"KAGI_BOOTSTRAP_ADMIN_EMAIL=root@example.com",
 		"KAGI_BOOTSTRAP_ADMIN_PASSWORD="+kagiRootPassword,

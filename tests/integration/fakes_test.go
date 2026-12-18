@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -59,10 +60,11 @@ type fakeKagi struct {
 	refreshes200 map[string]int
 	reused       int
 	clientIPs    []string
-	// mfaOff are the tenants that turned the second factor off; settings are what the console reads of each tenant.
-	mfaOff   map[ids.UUID]bool
-	settings map[ids.UUID]map[string]any
-	tokenIPs []string
+	// mfaOff are the tenants that turned the second factor off; allowlists, the console key of each tenant's IP
+	// allowlist, checked at every renewal against the X-Forwarded-For the console sends.
+	mfaOff     map[ids.UUID]bool
+	allowlists map[ids.UUID][]netip.Prefix
+	tokenIPs   []string
 }
 
 func startFakeKagi(t *testing.T) *fakeKagi {
@@ -73,14 +75,13 @@ func startFakeKagi(t *testing.T) *fakeKagi {
 	}
 	k := &fakeKagi{t: t, idKey: key, people: map[string]*fakePerson{}, flows: map[string]*fakeFlow{}, codes: map[string]grant{},
 		refreshes: map[string]grant{}, refreshes200: map[string]int{}, mfaOff: map[ids.UUID]bool{},
-		settings: map[ids.UUID]map[string]any{}}
+		allowlists: map[ids.UUID][]netip.Prefix{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", k.serveDiscovery)
 	mux.HandleFunc("GET /.well-known/jwks.json", k.serveJWKS)
 	k.mountSignIn(mux)
 	mux.HandleFunc("POST /api/login/oauth/access_token", k.issueToken)
 	mux.HandleFunc("POST /api/login/oauth/revoke", k.revoke)
-	mux.HandleFunc("GET /v1/console/tenants/{tenant_id}/settings", k.serveTenantSettings)
 	mux.Handle("/v1/", newFakeProduct(t, func() string { return k.server.URL }))
 	k.server = httptest.NewServer(mux)
 	t.Cleanup(k.server.Close)
@@ -139,6 +140,10 @@ func (k *fakeKagi) issueToken(w http.ResponseWriter, r *http.Request) {
 			writeOAuthError(w, "invalid_grant")
 			return
 		}
+		if !k.admitsAddress(g.tenantID, r.Header.Get("X-Forwarded-For")) {
+			writeOAuthError(w, "unauthorized_client")
+			return
+		}
 		delete(k.refreshes, old)
 		refresh := ids.NewV7().String()
 		k.refreshes[refresh] = g
@@ -151,31 +156,22 @@ func (k *fakeKagi) issueToken(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// serveTenantSettings answers the settings the console applies to the people of a tenant, to the console client only.
-func (k *fakeKagi) serveTenantSettings(w http.ResponseWriter, r *http.Request) {
-	var claims jwt.Claims
-	if err := k.verifyAssertion(r.Header.Get("Kumi-Client-Assertion"), &claims); err != nil || claims.Subject != "console" {
-		writeProblem(w, http.StatusUnauthorized, "KUMI-0002")
-		return
-	}
-	tenant, err := ids.Parse(r.PathValue("tenant_id"))
-	if err != nil {
-		writeProblem(w, http.StatusNotFound, "KUMI-0005")
-		return
-	}
+func (k *fakeKagi) setAllowlist(tenant ids.UUID, cidrs ...string) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	settings, ok := k.settings[tenant]
-	if !ok {
-		settings = map[string]any{}
+	for _, cidr := range cidrs {
+		k.allowlists[tenant] = append(k.allowlists[tenant], netip.MustParsePrefix(cidr))
 	}
-	writeJSON(w, http.StatusOK, settings)
 }
 
-func (k *fakeKagi) setSettings(tenant ids.UUID, settings map[string]any) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.settings[tenant] = settings
+// admitsAddress is Kagi's check of the tenant's IP allowlist on a renewal; the caller holds k.mu.
+func (k *fakeKagi) admitsAddress(tenant ids.UUID, address string) bool {
+	list := k.allowlists[tenant]
+	if len(list) == 0 {
+		return true
+	}
+	addr, err := netip.ParseAddr(address)
+	return err == nil && slices.ContainsFunc(list, func(p netip.Prefix) bool { return p.Contains(addr.Unmap()) })
 }
 
 func (k *fakeKagi) turnMFAOff(tenant ids.UUID) {
@@ -248,7 +244,7 @@ func (k *fakeKagi) checkClientAssertion(r *http.Request) (string, error) {
 		return "", err
 	}
 	k.mu.Lock()
-	k.tokenIPs = append(k.tokenIPs, claims.ClientIP)
+	k.tokenIPs = append(k.tokenIPs, r.Header.Get("X-Forwarded-For"))
 	k.mu.Unlock()
 	err := claims.Validate(jwt.Expected{Issuer: clientID, Subject: clientID, AnyAudience: jwt.Audience{k.server.URL, k.server.URL + "/api/login/oauth/access_token"}, Time: time.Now()})
 	return clientID, err
@@ -332,6 +328,10 @@ func newFakeProduct(t *testing.T, origin func() string) http.Handler {
 				"products": contractedProducts(claims.TenantID)})
 			return
 		}
+		if r.Method == http.MethodGet && (r.URL.Path == "/v1/system-settings" || r.URL.Path == "/v1/branding") {
+			writeJSON(w, http.StatusOK, readTenantLook(claims.TenantID, r.URL.Path))
+			return
+		}
 		if r.Method == http.MethodGet && r.URL.Path == "/v1/scopes" {
 			writeJSON(w, http.StatusOK, map[string]any{"profiles": []any{}, "modules": []any{map[string]any{"module": "kagi",
 				"block": "kagi", "scopes": []any{map[string]any{"name": "kagi:users:read", "description": "Read people"}}}}})
@@ -352,6 +352,30 @@ var (
 	contractsMu sync.Mutex
 	contracts   = map[ids.UUID][]string{}
 )
+
+var tenantLooks = map[ids.UUID]map[string]map[string]any{}
+
+// setTenantLook is what Kagi answers the tenant's tokens at GET /v1/system-settings and GET /v1/branding.
+func setTenantLook(tenantID ids.UUID, path string, body map[string]any) {
+	contractsMu.Lock()
+	defer contractsMu.Unlock()
+	if tenantLooks[tenantID] == nil {
+		tenantLooks[tenantID] = map[string]map[string]any{}
+	}
+	tenantLooks[tenantID][path] = body
+}
+
+func readTenantLook(tenantID ids.UUID, path string) map[string]any {
+	contractsMu.Lock()
+	defer contractsMu.Unlock()
+	if body, ok := tenantLooks[tenantID][path]; ok {
+		return body
+	}
+	if path == "/v1/system-settings" {
+		return map[string]any{"time_zone": "America/Sao_Paulo"}
+	}
+	return map[string]any{}
+}
 
 func setContract(tenantID ids.UUID, products ...string) {
 	contractsMu.Lock()
