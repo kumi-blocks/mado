@@ -75,9 +75,10 @@ func Run(ctx context.Context, version string) error {
 
 // Console is every piece of the API, built from its ports so the tests can build it over fakes.
 type Console struct {
-	Handlers httpapi.Handlers
-	Guard    *httpapi.Guard
-	Proxy    *proxy.Handler
+	Handlers    httpapi.Handlers
+	Guard       *httpapi.Guard
+	SignInGuard *httpapi.SignInGuard
+	Proxy       *proxy.Handler
 }
 
 type ConsoleDeps struct {
@@ -88,6 +89,7 @@ type ConsoleDeps struct {
 	PlatformTenantID ids.UUID
 	PublicOrigin     string
 	KagiAPIURL       string
+	TrustedProxies   httpkit.TrustedProxies
 	Clock            clock.Clock
 	Logger           *slog.Logger
 }
@@ -103,7 +105,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 	if err != nil {
 		return nil, err
 	}
-	login := command.LoginDeps{UnitOfWork: d.Store, Logins: d.Store, Sessions: d.Store, Identity: d.Identity, Clock: d.Clock,
+	login := command.LoginDeps{UnitOfWork: d.Store, Flows: d.Store, Sessions: d.Store, Identity: d.Identity, Clock: d.Clock,
 		Logger: d.Logger, PlatformTenantID: d.PlatformTenantID}
 	caller := command.NewCallProduct(command.CallProductDeps{UnitOfWork: d.Store, Sessions: d.Store, Identity: d.Identity,
 		Upstream: d.Upstream, Clock: d.Clock, Logger: d.Logger})
@@ -111,21 +113,28 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 	if err != nil {
 		return nil, err
 	}
-	guard := httpapi.NewGuard(d.Store, d.Clock, strings.TrimSuffix(d.PublicOrigin, "/"), d.Logger)
+	origin := strings.TrimSuffix(d.PublicOrigin, "/")
 	return &Console{
-		Guard: guard,
-		Proxy: proxy.NewHandler(catalog, caller, d.Logger),
+		Guard:       httpapi.NewGuard(d.Store, d.Clock, origin, d.Logger),
+		SignInGuard: httpapi.NewSignInGuard(d.Store, d.Clock, origin, d.TrustedProxies, d.Logger),
+		Proxy:       proxy.NewHandler(catalog, caller, d.Logger),
 		Handlers: httpapi.Handlers{
-			StartLogin:  command.NewStartLogin(login),
-			FinishLogin: command.NewFinishLogin(login),
-			Logout:      command.NewLogout(login),
+			SignIn: httpapi.SignInHandlers{
+				Start:          command.NewStartSignIn(login),
+				Discover:       command.NewDiscoverSignIn(login),
+				Password:       command.NewSubmitPassword(login),
+				PasswordChange: command.NewChangePassword(login),
+				MFASetup:       command.NewSetUpMFA(login),
+				MFAConfirm:     command.NewConfirmMFA(login),
+				MFAVerify:      command.NewVerifyMFA(login),
+			},
+			Logout: command.NewLogout(login),
 			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Tokens: caller, Catalog: catalog, Installed: installed,
 				Logger: d.Logger}),
-			Guard:      guard,
 			ClientKeys: d.Identity.ListClientKeys,
 			People: command.NewCreateClientPerson(command.CreateClientPersonDeps{Tokens: caller,
 				People: kagi.NewPeople(d.Identity, d.KagiAPIURL), PlatformTenantID: d.PlatformTenantID}),
-			PublicOrigin: strings.TrimSuffix(d.PublicOrigin, "/"),
+			PublicOrigin: origin,
 			Logger:       d.Logger,
 		},
 	}, nil
@@ -143,7 +152,8 @@ func listContracted(installed []string) []string {
 	return out
 }
 
-// NewRouter puts the guard in front of /bff and /api, and serves the SPA everywhere else.
+// NewRouter puts the session guard in front of /bff and /api, the sign-in guard in front of the sign-in, and serves
+// the SPA everywhere else.
 func (c *Console) NewRouter() (http.Handler, error) {
 	spa, err := webui.NewHandler()
 	if err != nil {
@@ -151,19 +161,26 @@ func (c *Console) NewRouter() (http.Handler, error) {
 	}
 	mux := http.NewServeMux()
 	c.Handlers.MountBrowserRoutes(mux)
-	httpkit.NewAPI(guardedMux{ServeMux: mux, guard: c.Guard}, httpapi.ListCatalog(), c.Handlers.Register)
+	httpkit.NewAPI(guardedMux{ServeMux: mux, guard: c.Guard, signIn: c.SignInGuard}, httpapi.ListCatalog(), c.Handlers.Register)
 	mux.Handle(proxy.Prefix, c.Guard.Wrap(c.Proxy))
 	mux.Handle("/", spa)
 	return httpkit.AddSecurityHeaders(mux), nil
 }
 
-// guardedMux puts the session guard in front of every route huma registers.
+// guardedMux puts the session guard in front of every route huma registers, and the sign-in guard in front of the
+// sign-in, which runs before any session exists.
 type guardedMux struct {
 	*http.ServeMux
-	guard *httpapi.Guard
+	guard  *httpapi.Guard
+	signIn *httpapi.SignInGuard
 }
 
 func (m guardedMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	_, path, _ := strings.Cut(pattern, " ")
+	if path == httpapi.SignInPrefix || strings.HasPrefix(path, httpapi.SignInPrefix+"/") {
+		m.Handle(pattern, m.signIn.Wrap(http.HandlerFunc(handler)))
+		return
+	}
 	m.Handle(pattern, m.guard.Wrap(http.HandlerFunc(handler)))
 }
 
@@ -185,8 +202,13 @@ func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store
 	if err != nil {
 		return err
 	}
+	proxies, err := httpkit.ParseTrustedProxies(cfg.TrustedProxies)
+	if err != nil {
+		return err
+	}
 	console, err := NewConsole(ConsoleDeps{Store: store, Identity: identity, Upstream: up, Contract: cfg.Contract,
-		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, KagiAPIURL: cfg.KagiURL, Clock: clock.System(), Logger: a.Logger()})
+		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, KagiAPIURL: cfg.KagiURL, TrustedProxies: proxies,
+		Clock: clock.System(), Logger: a.Logger()})
 	if err != nil {
 		return err
 	}

@@ -27,19 +27,13 @@ type SessionStore interface {
 	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 }
 
-type PendingLoginStore interface {
-	InsertPendingLogin(ctx context.Context, p PendingLogin) error
-	// TakePendingLogin reads and deletes, so a state is used once.
-	TakePendingLogin(ctx context.Context, stateHash []byte) (PendingLogin, bool, error)
-	DeleteExpiredLogins(ctx context.Context, before time.Time) (int64, error)
-}
-
-type AuthorizeRequest struct {
-	TenantID      ids.UUID
-	State         string
-	Nonce         string
-	CodeChallenge string
-	ForceLogin    bool
+type SignInFlowStore interface {
+	InsertSignInFlow(ctx context.Context, f SignInFlow) error
+	GetSignInFlow(ctx context.Context, idHash []byte) (SignInFlow, bool, error)
+	// UpdateSignInFlow keeps the email, the stage and Kagi's flow token of the next step.
+	UpdateSignInFlow(ctx context.Context, f SignInFlow) error
+	DeleteSignInFlow(ctx context.Context, idHash []byte) error
+	DeleteExpiredSignInFlows(ctx context.Context, before time.Time) (int64, error)
 }
 
 type CodeExchange struct {
@@ -72,20 +66,19 @@ type Identity struct {
 	AMR      []string
 }
 
-type LogoutRequest struct {
-	TenantID ids.UUID
-	IDToken  string
-	State    string
-}
-
-// IdentityProvider is Kagi's OIDC, with the console app of each tenant (ADR 24, sections 2 and 6).
+// IdentityProvider is Kagi: its sign-in API, called as the platform's console client, and its OIDC token endpoint,
+// called as the console app of the tenant (ADR 24, sections 2 and 6; ADR 30, points 1 and 3).
 type IdentityProvider interface {
-	BuildAuthorizeURL(ctx context.Context, r AuthorizeRequest) (string, error)
+	DiscoverSignIn(ctx context.Context, client SignInClient, email string) (SignInMethods, error)
+	SignInWithPassword(ctx context.Context, r PasswordSignIn) (SignInStep, error)
+	ChangeSignInPassword(ctx context.Context, r FlowStep) (SignInStep, error)
+	StartMFASetup(ctx context.Context, r FlowStep) (MFASetup, error)
+	ConfirmMFASetup(ctx context.Context, r FlowStep) (SignInStep, error)
+	VerifySignInMFA(ctx context.Context, r FlowStep) (SignInStep, error)
 	ExchangeCode(ctx context.Context, c CodeExchange) (TokenSet, error)
 	RefreshToken(ctx context.Context, r RefreshRequest) (TokenSet, error)
 	RevokeToken(ctx context.Context, tenantID ids.UUID, refreshToken string) error
 	VerifyIdentity(ctx context.Context, tokens TokenSet, tenantID ids.UUID, nonce string) (Identity, error)
-	BuildLogoutURL(ctx context.Context, r LogoutRequest) (string, error)
 }
 
 // ProductRequest is one call of the SPA to a product operation, already checked against the contract.

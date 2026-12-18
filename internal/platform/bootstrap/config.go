@@ -12,6 +12,7 @@ import (
 	"github.com/kumi-blocks/mado/internal/console/adapters/contract"
 	"github.com/kumi-blocks/mado/internal/console/adapters/kagi"
 	"github.com/kumi-blocks/mado/internal/console/domain"
+	"github.com/kumi-blocks/mado/internal/platform/httpkit"
 )
 
 type Config struct {
@@ -28,6 +29,9 @@ type Config struct {
 	NagareURL        string        `env:"MADO_UPSTREAM_NAGARE_URL"`
 	KirokuURL        string        `env:"MADO_UPSTREAM_KIROKU_URL"`
 	SweepEvery       time.Duration `env:"MADO_SWEEP_EVERY" envDefault:"5m"`
+	// TrustedProxies are the CIDRs of the gateways in front of the console, past which X-Forwarded-For names the
+	// browser; empty, the browser is the address of the connection (ADR 30, point 4).
+	TrustedProxies []string `env:"MADO_TRUSTED_PROXIES" envSeparator:","`
 }
 
 // readUpstreams is the origin of each installed product. A product without one is not installed (ADR 24, section 3).
@@ -67,6 +71,9 @@ func (c Config) checkAPI() error {
 	}
 	if c.SweepEvery <= 0 {
 		problems = append(problems, fmt.Errorf("MADO_SWEEP_EVERY is %v, want a positive duration", c.SweepEvery))
+	}
+	if _, err = httpkit.ParseTrustedProxies(c.TrustedProxies); err != nil {
+		problems = append(problems, err)
 	}
 	problems = append(problems, c.Contract.Validate())
 	return errors.Join(problems...)

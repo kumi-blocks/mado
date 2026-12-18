@@ -3,13 +3,15 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
@@ -34,6 +36,26 @@ type harness struct {
 	mado     *httptest.Server
 	store    *sessionspg.Store
 	platform ids.UUID
+	logs     *lockedBuffer
+}
+
+// lockedBuffer keeps every log line of the console, at every level, for the tests that look for what must never
+// be logged.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 func newHarness(t *testing.T) *harness {
@@ -56,7 +78,8 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(pool.Close)
 	k, _ := keystest.NewKeys(t, "mado-sessions")
-	h := &harness{t: t, kagi: startFakeKagi(t), platform: ids.NewV7(), store: sessionspg.NewStore(pgtx.New(pool), k.Cipher())}
+	h := &harness{t: t, kagi: startFakeKagi(t), platform: ids.NewV7(), store: sessionspg.NewStore(pgtx.New(pool), k.Cipher()),
+		logs: &lockedBuffer{}}
 	var router http.Handler
 	h.mado = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { router.ServeHTTP(w, r) }))
 	t.Cleanup(h.mado.Close)
@@ -75,7 +98,8 @@ func newHarness(t *testing.T) *harness {
 	}
 	console, err := bootstrap.NewConsole(bootstrap.ConsoleDeps{Store: h.store, Identity: identity, Upstream: up,
 		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: h.platform, PublicOrigin: h.mado.URL, KagiAPIURL: h.kagi.server.URL,
-		Clock: clock.System(), Logger: newTestLogger(t)})
+		Clock: clock.System(), Logger: slog.New(slog.NewMultiHandler(newTestLogger(t).Handler(),
+			slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,9 +111,10 @@ func newHarness(t *testing.T) *harness {
 
 // browser keeps cookies by hand, since httptest serves http and the console's cookies are Secure.
 type browser struct {
-	h       *harness
-	cookies map[string]string
-	csrf    string
+	h         *harness
+	cookies   map[string]string
+	csrf      string
+	loginCSRF string
 }
 
 func (h *harness) newBrowser() *browser { return &browser{h: h, cookies: map[string]string{}} }
@@ -121,49 +146,75 @@ func (b *browser) get(target string) *http.Response {
 	if err != nil {
 		b.h.t.Fatal(err)
 	}
-	if strings.HasPrefix(target, b.h.kagi.URL()) {
-		return b.sendWithout(req)
-	}
 	return b.send(req)
 }
 
-// sendWithout goes to Kagi, which never sees the console's cookies.
-func (b *browser) sendWithout(req *http.Request) *http.Response {
+// addPerson makes someone of the tenant Kagi knows, with the TOTP already enrolled, and answers the email.
+func (h *harness) addPerson(tenant ids.UUID, subject string, amr ...string) string {
+	email := subject + "@" + tenant.String() + ".test"
+	h.kagi.addPerson(email, &fakePerson{tenantID: tenant, subject: subject, password: "secret-" + subject, enrolled: true, amr: amr})
+	return email
+}
+
+// startSignIn opens a sign-in in the browser, as the console's sign-in screen does first.
+func (b *browser) startSignIn(returnTo string) int {
 	b.h.t.Helper()
-	resp, err := noRedirects.Do(req)
-	if err != nil {
-		b.h.t.Fatal(err)
+	target := b.h.mado.URL + "/bff/sign-in"
+	if returnTo != "" {
+		target += "?" + url.Values{"return_to": {returnTo}}.Encode()
 	}
-	return resp
-}
-
-// login walks /bff/login → Kagi → /bff/callback and answers where the console sent the browser last.
-func (b *browser) login(query string) string {
-	b.h.t.Helper()
-	authorize := b.visit(b.h.mado.URL + "/bff/login?" + query)
-	callback := b.visit(authorize)
-	return b.visit(callback)
-}
-
-// visit gets target and answers where it redirects.
-func (b *browser) visit(target string) string {
-	b.h.t.Helper()
 	resp := b.get(target)
 	defer func() { _ = resp.Body.Close() }()
-	return b.follow(resp)
+	var body struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	if resp.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			b.h.t.Fatal(err)
+		}
+		b.loginCSRF = body.CSRFToken
+	}
+	return resp.StatusCode
 }
 
-func (b *browser) follow(resp *http.Response) string {
+// step posts one step of the sign-in with the origin and the CSRF token of the flow.
+func (b *browser) step(path, body string) (int, map[string]any) {
 	b.h.t.Helper()
-	if resp.StatusCode != http.StatusFound {
-		body, _ := io.ReadAll(resp.Body)
-		b.h.t.Fatalf("%s answered %d: %s", resp.Request.URL, resp.StatusCode, body)
+	status, answer, _ := b.call(call{method: http.MethodPost, path: "/bff/sign-in/" + path, body: body,
+		header: map[string]string{httpapi.CSRFHeader: b.loginCSRF}})
+	return status, answer
+}
+
+// signIn walks the console's sign-in for a person with the TOTP enrolled and answers where it says to go.
+func (b *browser) signIn(email, returnTo string) string {
+	b.h.t.Helper()
+	if status := b.startSignIn(returnTo); status != http.StatusOK {
+		b.h.t.Fatalf("start sign-in = %d", status)
 	}
-	location := resp.Header.Get("Location")
-	if strings.HasPrefix(location, "/") {
-		return b.h.mado.URL + location
+	password := "secret-" + email[:strings.Index(email, "@")]
+	for _, s := range []struct{ path, body, next string }{
+		{"discover", toJSONString(map[string]string{"email": email}), ""},
+		{"password", toJSONString(map[string]string{"password": password}), "mfa"},
+		{"mfa/verify", toJSONString(map[string]string{"passcode": fakePasscode}), "done"},
+	} {
+		status, body := b.step(s.path, s.body)
+		if status != http.StatusOK || (s.next != "" && body["next"] != s.next) {
+			b.h.t.Fatalf("%s = %d %v", s.path, status, body)
+		}
+		if s.next == "done" {
+			returnTo, _ := body["return_to"].(string)
+			return returnTo
+		}
 	}
-	return location
+	return ""
+}
+
+func toJSONString(v any) string {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
 }
 
 func (b *browser) readMe() (httpapi.MeBody, int) {
@@ -199,6 +250,7 @@ func (b *browser) call(c call) (int, map[string]any, http.Header) {
 		req.Header.Set("Origin", b.h.mado.URL)
 		req.Header.Set(httpapi.CSRFHeader, b.csrf)
 	}
+	req.Header.Set("User-Agent", "integration-browser")
 	for k, v := range c.header {
 		req.Header.Set(k, v)
 	}
@@ -207,13 +259,4 @@ func (b *browser) call(c call) (int, map[string]any, http.Header) {
 	var body map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&body)
 	return resp.StatusCode, body, resp.Header
-}
-
-func readQuery(t *testing.T, raw string) url.Values {
-	t.Helper()
-	u, err := url.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return u.Query()
 }

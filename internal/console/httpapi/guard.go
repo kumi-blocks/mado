@@ -99,3 +99,70 @@ func ReadSession(ctx context.Context) (domain.Session, bool) {
 	s, ok := ctx.Value(sessionKey{}).(domain.Session)
 	return s, ok
 }
+
+type (
+	signInFlowKey   struct{}
+	signInClientKey struct{}
+)
+
+// SignInGuard admits the steps of a sign-in before any session exists: only from the console's own origin, with the
+// login cookie of a live flow and the CSRF token GET /bff/sign-in answered (ADR 30, point 4).
+type SignInGuard struct {
+	flows   domain.SignInFlowStore
+	clock   clock.Clock
+	origin  string
+	proxies httpkit.TrustedProxies
+	logger  *slog.Logger
+}
+
+func NewSignInGuard(flows domain.SignInFlowStore, c clock.Clock, origin string, proxies httpkit.TrustedProxies, logger *slog.Logger) *SignInGuard {
+	return &SignInGuard{flows: flows, clock: c, origin: origin, proxies: proxies, logger: logger}
+}
+
+func (g *SignInGuard) Wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		client := domain.SignInClient{IP: g.proxies.ReadClientIP(r), UserAgent: r.UserAgent()}
+		ctx := context.WithValue(r.Context(), signInClientKey{}, client)
+		if !isSafe(r.Method) {
+			flow, err := g.admit(r)
+			if err != nil {
+				httpkit.WriteError(w, r, g.logger, err)
+				return
+			}
+			ctx = context.WithValue(ctx, signInFlowKey{}, flow)
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (g *SignInGuard) admit(r *http.Request) (domain.SignInFlow, error) {
+	if r.Header.Get("Origin") != g.origin {
+		return domain.SignInFlow{}, errs.New(domain.ErrCSRFRejected, "the request does not come from the console")
+	}
+	cookie, err := r.Cookie(httpkit.SignInCookie)
+	if err != nil || cookie.Value == "" {
+		return domain.SignInFlow{}, errs.New(domain.ErrSignInExpired, "")
+	}
+	flow, ok, err := g.flows.GetSignInFlow(r.Context(), domain.HashSecret(cookie.Value))
+	if err != nil {
+		return domain.SignInFlow{}, err
+	}
+	if !ok || flow.IsExpired(g.clock.Now()) {
+		return domain.SignInFlow{}, errs.New(domain.ErrSignInExpired, "")
+	}
+	token := r.Header.Get(CSRFHeader)
+	if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(flow.CSRFToken)) != 1 {
+		return domain.SignInFlow{}, errs.New(domain.ErrCSRFRejected, "the CSRF token is missing or wrong")
+	}
+	return flow, nil
+}
+
+func ReadSignInFlow(ctx context.Context) (domain.SignInFlow, bool) {
+	f, ok := ctx.Value(signInFlowKey{}).(domain.SignInFlow)
+	return f, ok
+}
+
+func ReadSignInClient(ctx context.Context) domain.SignInClient {
+	c, _ := ctx.Value(signInClientKey{}).(domain.SignInClient)
+	return c
+}

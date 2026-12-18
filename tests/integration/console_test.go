@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
+
+	"github.com/kumi-blocks/mado/internal/console/httpapi"
 )
 
 const (
@@ -36,14 +39,14 @@ func TestAnAdminSignsInUsesTheConsoleAndSignsOut(t *testing.T) {
 	tenant := ids.NewV7()
 	setContract(tenant, "kura", "nagare")
 	b := h.newBrowser()
-	if landed := b.login("tenant=" + tenant.String()); landed != h.mado.URL+"/t/"+tenant.String() {
+	if landed := b.signIn(h.addPerson(tenant, "user-1"), ""); landed != "/" {
 		t.Fatalf("landed on %s", landed)
 	}
 	if _, ok := b.cookies["__Host-mado"]; !ok {
 		t.Fatal("no session cookie")
 	}
-	if b.cookies["mado_last_tenant"] != tenant.String() {
-		t.Errorf("last tenant cookie = %q", b.cookies["mado_last_tenant"])
+	if _, ok := b.cookies["__Host-mado-login"]; ok {
+		t.Error("the login cookie outlived the sign-in")
 	}
 	checkAdminMenu(t, b, tenant)
 
@@ -64,7 +67,7 @@ func TestAnAdminSignsInUsesTheConsoleAndSignsOut(t *testing.T) {
 		t.Errorf("create subscription = %d", status)
 	}
 
-	checkLogout(t, h, b, tenant)
+	checkLogout(t, h, b)
 }
 
 func checkAdminMenu(t *testing.T, b *browser, tenant ids.UUID) {
@@ -83,16 +86,11 @@ func checkAdminMenu(t *testing.T, b *browser, tenant ids.UUID) {
 	}
 }
 
-func checkLogout(t *testing.T, h *harness, b *browser, tenant ids.UUID) {
+func checkLogout(t *testing.T, h *harness, b *browser) {
 	t.Helper()
 	status, body, _ := b.call(call{method: http.MethodPost, path: "/bff/logout"})
-	logoutURL, _ := body["logout_url"].(string)
-	if status != http.StatusOK || !strings.HasPrefix(logoutURL, h.kagi.URL()+"/api/logout?") {
+	if status != http.StatusNoContent {
 		t.Fatalf("logout = %d %v", status, body)
-	}
-	q := readQuery(t, logoutURL)
-	if q.Get("post_logout_redirect_uri") != h.mado.URL+"/" || q.Get("client_id") != tenant.String()+".console" || q.Get("id_token_hint") == "" {
-		t.Errorf("logout query = %v", q)
 	}
 	if len(h.kagi.revoked) != 1 {
 		t.Errorf("revoked = %v", h.kagi.revoked)
@@ -107,7 +105,7 @@ func TestAWriteWithoutTheCSRFTokenOrFromAnotherOriginIsRefused(t *testing.T) {
 	tenant := ids.NewV7()
 	setContract(tenant, "nagare")
 	b := h.newBrowser()
-	b.login("tenant=" + tenant.String())
+	b.signIn(h.addPerson(tenant, "user-1"), "")
 	b.readMe()
 	if status, body, _ := b.call(call{method: http.MethodPost, path: createSubscription, body: `{}`, noCSRF: true}); status != http.StatusForbidden || body["code"] != "MADO-0003" {
 		t.Errorf("no csrf = %d %v", status, body)
@@ -123,7 +121,7 @@ func TestOnlyDeclaredOperationsAreForwarded(t *testing.T) {
 	tenant := ids.NewV7()
 	setContract(tenant, "kura")
 	b := h.newBrowser()
-	b.login("tenant=" + tenant.String())
+	b.signIn(h.addPerson(tenant, "user-1"), "")
 	b.readMe()
 	for _, path := range []string{"/api/kura/kura/v1/admin/backdoor", "/api/kura/v1/transactions", "/api/unknown/v1/x", "/api/kagi/api/get-users"} {
 		if status, body, _ := b.call(call{method: http.MethodGet, path: path}); status != http.StatusNotFound || body["code"] != "MADO-0004" {
@@ -135,45 +133,22 @@ func TestOnlyDeclaredOperationsAreForwarded(t *testing.T) {
 	}
 }
 
+// A session without mfa no longer happens in normal use (ADR 30): MADO-0001 stays as the safety net, and the
+// console has the email to fill the sign-in again.
 func TestMoneyWithoutTheSecondFactorAsksForTheStepUp(t *testing.T) {
 	h := newHarness(t)
 	tenant := ids.NewV7()
 	setContract(tenant, "kura")
-	h.kagi.setNextLogin("user-2", "pwd")
+	email := h.addPerson(tenant, "user-2", "pwd")
 	b := h.newBrowser()
-	b.login("tenant=" + tenant.String())
+	b.signIn(email, "")
 	before, _ := b.readMe()
-	if before.MFA || slices.Contains(before.Operations, "kura.createTransaction") {
+	if before.MFA || slices.Contains(before.Operations, "kura.createTransaction") || before.User.Email != email {
 		t.Fatalf("a session without mfa is offered money: %+v", before)
 	}
 	status, body, _ := b.call(call{method: http.MethodPost, path: createTransaction, body: `{}`})
 	if status != http.StatusUnauthorized || body["code"] != "MADO-0001" {
 		t.Fatalf("money without mfa = %d %v", status, body)
-	}
-	oldSession := b.cookies["__Host-mado"]
-
-	h.kagi.setNextLogin("user-2", "pwd", "otp", "mfa")
-	landed := b.login("step_up=1&return_to=" + "/t/" + tenant.String() + "/ledger/transactions")
-	if landed != h.mado.URL+"/t/"+tenant.String()+"/ledger/transactions" {
-		t.Errorf("landed on %s", landed)
-	}
-	if prompts := h.kagi.readPrompts(); prompts[len(prompts)-1] != "login" {
-		t.Errorf("step-up prompts = %v", prompts)
-	}
-	if b.cookies["__Host-mado"] == oldSession {
-		t.Fatal("the session id survived the step-up")
-	}
-	after, _ := b.readMe()
-	if !after.MFA || !after.ExpiresAt.Equal(before.ExpiresAt) {
-		t.Errorf("after step-up = %+v, want mfa and the same end %v", after, before.ExpiresAt)
-	}
-	if status, _, _ = b.call(call{method: http.MethodPost, path: createTransaction, body: `{}`}); status != http.StatusCreated {
-		t.Errorf("money after step-up = %d", status)
-	}
-	stale := h.newBrowser()
-	stale.cookies["__Host-mado"] = oldSession
-	if _, status = stale.readMe(); status != http.StatusUnauthorized {
-		t.Errorf("old session = %d", status)
 	}
 }
 
@@ -182,7 +157,7 @@ func TestTwoTabsRenewingAtOnceSpendTheRefreshTokenOnce(t *testing.T) {
 	tenant := ids.NewV7()
 	setContract(tenant, "nagare")
 	b := h.newBrowser()
-	b.login("tenant=" + tenant.String())
+	b.signIn(h.addPerson(tenant, "user-1"), "")
 	b.csrf = "unused"
 	var wg sync.WaitGroup
 	statuses := make([]int, 8)
@@ -214,45 +189,147 @@ func TestTwoTabsRenewingAtOnceSpendTheRefreshTokenOnce(t *testing.T) {
 	}
 }
 
-func TestACallbackFromAnotherBrowserIsRefused(t *testing.T) {
+func TestATemporaryPasswordIsChangedThenTheTOTPEnrolledOnTheConsoleScreen(t *testing.T) {
 	h := newHarness(t)
 	tenant := ids.NewV7()
-	victim := h.newBrowser()
-	authorize := victim.visit(h.mado.URL + "/bff/login?tenant=" + tenant.String())
-	callback := victim.visit(authorize)
-	attacker := h.newBrowser()
-	landed := attacker.visit(callback)
-	if landed != h.mado.URL+"/?login_error=login_failed" {
-		t.Errorf("landed on %s", landed)
+	setContract(tenant, "kura")
+	email := "nova@" + tenant.String() + ".test"
+	h.kagi.addPerson(email, &fakePerson{tenantID: tenant, subject: "nova", password: "temporary-1", temporary: true})
+	b := h.newBrowser()
+	if status := b.startSignIn("/ledger"); status != http.StatusOK {
+		t.Fatalf("start = %d", status)
 	}
-	if _, ok := attacker.cookies["__Host-mado"]; ok {
-		t.Error("the attacker got a session")
+	walkSignIn(t, b, []signInStep{
+		{"discover", `{"email":"` + email + `"}`, http.StatusOK, "", ""},
+		{"password", `{"password":"wrong"}`, http.StatusBadRequest, "", "MADO-0005"},
+		{"password", `{"password":"temporary-1"}`, http.StatusOK, "password_change", ""},
+		{"mfa/setup", ``, http.StatusBadRequest, "", "MADO-0011"},
+		{"password-change", `{"new_password":"short"}`, http.StatusBadRequest, "", "MADO-0016"},
+		{"password-change", `{"new_password":"a-long-new-password"}`, http.StatusOK, "mfa_setup", ""},
+		{"mfa/verify", `{"passcode":"` + fakePasscode + `"}`, http.StatusBadRequest, "", "MADO-0011"},
+		{"mfa/confirm", `{"passcode":"000000"}`, http.StatusBadRequest, "", "MADO-0014"},
+	})
+	status, body := b.step("mfa/setup", "")
+	if status != http.StatusOK || !strings.HasPrefix(fmt.Sprint(body["otpauth_url"]), "otpauth://totp/") || body["secret"] == "" {
+		t.Fatalf("setup = %d %v", status, body)
 	}
-	loginCookie := victim.cookies["__Host-mado-login"]
-	if landed = victim.visit(callback); landed != h.mado.URL+"/t/"+tenant.String() {
-		t.Errorf("the browser that started the login landed on %s", landed)
+	status, body = b.step("mfa/confirm", `{"passcode":"`+fakePasscode+`"}`)
+	if status != http.StatusOK || body["next"] != "done" || body["return_to"] != "/ledger" || fmt.Sprint(body["recovery_codes"]) != "[rec-1 rec-2]" {
+		t.Fatalf("confirm = %d %v", status, body)
 	}
-	replay := h.newBrowser()
-	replay.cookies["__Host-mado-login"] = loginCookie
-	if landed = replay.visit(callback); landed != h.mado.URL+"/?login_error=login_failed" {
-		t.Errorf("a used state signed in again: %s", landed)
+	me, status := b.readMe()
+	if status != http.StatusOK || !me.MFA || me.TenantID != tenant.String() || me.User.Email != email {
+		t.Fatalf("me = %d %+v", status, me)
+	}
+	checkNothingLeaked(t, h, "temporary-1", "a-long-new-password")
+}
+
+type signInStep struct {
+	path, body string
+	status     int
+	next, code string
+}
+
+func walkSignIn(t *testing.T, b *browser, steps []signInStep) {
+	t.Helper()
+	for _, s := range steps {
+		status, body := b.step(s.path, s.body)
+		if status != s.status || (s.next != "" && body["next"] != s.next) || (s.code != "" && body["code"] != s.code) {
+			t.Fatalf("%s %s = %d %v", s.path, s.body, status, body)
+		}
 	}
 }
 
-func TestTheLoginRefusesAReturnOutsideTheConsole(t *testing.T) {
+// checkNothingLeaked: Kagi saw the browser's own address, and no password reached the console's logs.
+func checkNothingLeaked(t *testing.T, h *harness, passwords ...string) {
+	t.Helper()
+	for _, ip := range h.kagi.readClientIPs() {
+		if ip != "127.0.0.1" {
+			t.Errorf("Kagi saw the browser at %s", ip)
+		}
+	}
+	logs := h.logs.String()
+	for _, password := range passwords {
+		if strings.Contains(logs, password) {
+			t.Errorf("a password reached the logs:\n%s", logs)
+		}
+	}
+}
+
+func TestTheSignInCookieIsStrictAndTheFlowTokenNeverReachesTheBrowser(t *testing.T) {
 	h := newHarness(t)
-	b := h.newBrowser()
-	resp := b.get(h.mado.URL + "/bff/login?tenant=" + ids.NewV7().String() + "&return_to=https://evil.test")
+	email := h.addPerson(ids.NewV7(), "user-1")
+	resp, err := http.Get(h.mado.URL + "/bff/sign-in")
+	if err != nil {
+		t.Fatal(err)
+	}
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("status = %d", resp.StatusCode)
+	cookie := resp.Header.Get("Set-Cookie")
+	for _, want := range []string{"__Host-mado-login=", "HttpOnly", "Secure", "SameSite=Strict", "Path=/", "Max-Age=600"} {
+		if !strings.Contains(cookie, want) {
+			t.Errorf("login cookie %q lacks %s", cookie, want)
+		}
+	}
+	if resp.Header.Get("Cache-Control") != "no-store" {
+		t.Errorf("cache-control = %q", resp.Header.Get("Cache-Control"))
+	}
+	b := h.newBrowser()
+	b.startSignIn("")
+	b.step("discover", `{"email":"`+email+`"}`)
+	_, body := b.step("password", `{"password":"secret-user-1"}`)
+	if _, ok := body["flow_token"]; ok || body["next"] != "mfa" {
+		t.Errorf("password answered %v", body)
+	}
+}
+
+func TestASignInStepFromAnotherBrowserOrSiteIsRefused(t *testing.T) {
+	h := newHarness(t)
+	email := h.addPerson(ids.NewV7(), "user-1")
+	victim := h.newBrowser()
+	victim.startSignIn("")
+	victim.step("discover", `{"email":"`+email+`"}`)
+
+	attacker := h.newBrowser()
+	attacker.loginCSRF = victim.loginCSRF
+	if status, body := attacker.step("password", `{"password":"secret-user-1"}`); status != http.StatusBadRequest || body["code"] != "MADO-0011" {
+		t.Errorf("without the login cookie = %d %v", status, body)
+	}
+	attacker.cookies["__Host-mado-login"] = victim.cookies["__Host-mado-login"]
+	attacker.loginCSRF = "guess"
+	if status, body := attacker.step("password", `{"password":"secret-user-1"}`); status != http.StatusForbidden || body["code"] != "MADO-0003" {
+		t.Errorf("with a wrong CSRF token = %d %v", status, body)
+	}
+	status, body, _ := attacker.call(call{method: http.MethodPost, path: "/bff/sign-in/password", body: `{"password":"x"}`,
+		header: map[string]string{"Origin": "https://evil.test", httpapi.CSRFHeader: victim.loginCSRF}})
+	if status != http.StatusForbidden || body["code"] != "MADO-0003" {
+		t.Errorf("from another origin = %d %v", status, body)
+	}
+
+	if status, body = victim.step("password", `{"password":"secret-user-1"}`); status != http.StatusOK || body["next"] != "mfa" {
+		t.Fatalf("the browser that started = %d %v", status, body)
+	}
+	loginCookie := victim.cookies["__Host-mado-login"]
+	if status, body = victim.step("mfa/verify", `{"recovery_code":"`+fakeRecoveryCode+`"}`); status != http.StatusOK || body["next"] != "done" {
+		t.Fatalf("recovery code = %d %v", status, body)
+	}
+	replay := h.newBrowser()
+	replay.cookies["__Host-mado-login"], replay.loginCSRF = loginCookie, victim.loginCSRF
+	if status, body = replay.step("mfa/verify", `{"passcode":"`+fakePasscode+`"}`); status != http.StatusBadRequest || body["code"] != "MADO-0011" {
+		t.Errorf("a finished sign-in signed in again: %d %v", status, body)
+	}
+}
+
+func TestTheSignInRefusesAReturnOutsideTheConsole(t *testing.T) {
+	h := newHarness(t)
+	if status := h.newBrowser().startSignIn("https://evil.test"); status != http.StatusBadRequest {
+		t.Errorf("status = %d", status)
 	}
 }
 
 func TestTheOperatorAreaReachesOnlyKagiAndKanri(t *testing.T) {
 	h := newHarness(t)
 	b := h.newBrowser()
-	b.login("tenant=" + h.platform.String())
+	b.signIn(h.addPerson(h.platform, "operator"), "")
 	me, _ := b.readMe()
 	if me.Area != "platform" || len(me.Products) != 0 {
 		t.Fatalf("me = %+v", me)
@@ -272,9 +349,8 @@ func TestTheOperatorAreaReachesOnlyKagiAndKanri(t *testing.T) {
 
 func TestTheTenantLifecycleAsksTheOperatorForTheSecondFactor(t *testing.T) {
 	h := newHarness(t)
-	h.kagi.setNextLogin("operator", "pwd")
 	b := h.newBrowser()
-	b.login("tenant=" + h.platform.String())
+	b.signIn(h.addPerson(h.platform, "operator", "pwd"), "")
 	me, _ := b.readMe()
 	if me.MFA || !slices.Contains(me.Operations, "kanri.suspendTenant") {
 		t.Fatalf("me = %+v", me)
@@ -284,13 +360,13 @@ func TestTheTenantLifecycleAsksTheOperatorForTheSecondFactor(t *testing.T) {
 	if status != http.StatusUnauthorized || body["code"] != "MADO-0001" {
 		t.Fatalf("suspend without mfa = %d %v", status, body)
 	}
-	h.kagi.setNextLogin("operator", "pwd", "otp", "mfa")
-	b.login("step_up=1&return_to=/t/" + h.platform.String() + "/ops/tenants")
-	if after, _ := b.readMe(); !after.MFA {
-		t.Fatalf("after step-up = %+v", after)
+	again := h.newBrowser()
+	again.signIn(h.addPerson(h.platform, "operator-2"), "/ops/tenants")
+	if after, _ := again.readMe(); !after.MFA {
+		t.Fatalf("after signing in again = %+v", after)
 	}
-	if status, body, _ = b.call(call{method: http.MethodPost, path: suspend, body: `{"reason":"request"}`}); status >= 300 {
-		t.Errorf("suspend after step-up = %d %v", status, body)
+	if status, body, _ = again.call(call{method: http.MethodPost, path: suspend, body: `{"reason":"request"}`}); status >= 300 {
+		t.Errorf("suspend with mfa = %d %v", status, body)
 	}
 }
 
@@ -299,7 +375,7 @@ func TestDisablingThePersonInKagiEndsTheConsoleSession(t *testing.T) {
 	tenant := ids.NewV7()
 	setContract(tenant, "nagare")
 	b := h.newBrowser()
-	b.login("tenant=" + tenant.String())
+	b.signIn(h.addPerson(tenant, "user-1"), "")
 	h.kagi.revokeAll()
 	if status, body, _ := b.call(call{method: http.MethodGet, path: "/api/nagare/nagare/v1/subscriptions"}); status != http.StatusUnauthorized || body["code"] != "MADO-0002" {
 		t.Errorf("after revocation = %d %v", status, body)
@@ -318,7 +394,7 @@ func TestTheMenuChangesWithTheContract(t *testing.T) {
 			tenant := ids.NewV7()
 			setContract(tenant, products...)
 			b := h.newBrowser()
-			b.login("tenant=" + tenant.String())
+			b.signIn(h.addPerson(tenant, "user-1"), "")
 			me, _ := b.readMe()
 			for _, product := range []string{"kura", "nagare"} {
 				offered := slices.ContainsFunc(me.Operations, func(op string) bool { return strings.HasPrefix(op, product+".") })
@@ -335,7 +411,7 @@ func TestTheMenuChangesWithTheContract(t *testing.T) {
 
 func TestSecurityHeadersAndTheSPA(t *testing.T) {
 	h := newHarness(t)
-	resp, err := http.Get(h.mado.URL + "/t/x/ledger")
+	resp, err := http.Get(h.mado.URL + "/ledger")
 	if err != nil {
 		t.Fatal(err)
 	}

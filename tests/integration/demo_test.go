@@ -19,7 +19,8 @@ func TestServeTheConsoleToLookAt(t *testing.T) {
 	h := newHarness(t)
 	tenant := ids.NewV7()
 	setContract(tenant, "kura", "nagare")
-	t.Logf("console: %s/bff/login?tenant=%s", h.mado.URL, tenant)
+	email := h.addPerson(tenant, "demo")
+	t.Logf("console: %s, sign in as %s with secret-demo and the code %s", h.mado.URL, email, fakePasscode)
 	minutes, err := time.ParseDuration(os.Getenv("MADO_DEMO_MINUTES") + "m")
 	if err != nil || minutes <= 0 {
 		minutes = 20 * time.Minute

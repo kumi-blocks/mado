@@ -1,5 +1,6 @@
-// Package kagi is the console's OIDC client of Kagi: the console app of each tenant (<tid>.console) authenticated
-// with private_key_jwt by a key of the Mado ring, code + PKCE, and a DPoP proof at the token endpoint (ADR 24).
+// Package kagi is the console's client of Kagi: its sign-in API as the platform's console client, and its OIDC token
+// endpoint as the console app of each tenant (<tid>.console), both authenticated with private_key_jwt by a key of the
+// Mado ring; the code of a sign-in is exchanged with PKCE and a DPoP proof (ADR 24 and 30).
 package kagi
 
 import (
@@ -35,7 +36,6 @@ const (
 	assertionLifetime   = time.Minute
 	requestTimeout      = 10 * time.Second
 	maxResponseBytes    = 1 << 20
-	loginScope          = "openid profile"
 	errorInvalidGrant   = "invalid_grant"
 	discoveryPath       = "/.well-known/openid-configuration"
 	signingAlgorithmES  = "ES256"
@@ -50,13 +50,12 @@ type Config struct {
 }
 
 type Client struct {
-	issuer        string
-	redirectURI   string
-	postLogoutURI string
-	ring          string
-	signer        keys.Signer
-	http          *http.Client
-	clock         clock.Clock
+	issuer      string
+	redirectURI string
+	ring        string
+	signer      keys.Signer
+	http        *http.Client
+	clock       clock.Clock
 
 	mu        sync.Mutex
 	discovery *discovery
@@ -67,20 +66,19 @@ type Client struct {
 
 type discovery struct {
 	Issuer             string `json:"issuer"`
-	AuthorizeEndpoint  string `json:"authorization_endpoint"`
 	TokenEndpoint      string `json:"token_endpoint"`
 	JWKSURI            string `json:"jwks_uri"`
 	RevocationEndpoint string `json:"revocation_endpoint"`
-	EndSessionEndpoint string `json:"end_session_endpoint"`
 }
 
 var _ domain.IdentityProvider = (*Client)(nil)
 
-// NewClient builds the client; publicOrigin is the console's own origin, where Kagi sends the browser back.
+// NewClient builds the client; publicOrigin is the console's own origin, whose /bff/callback is the fixed
+// redirect_uri of the console app the codes of Kagi's sign-in API are issued for (ADR 30, point 5).
 func NewClient(cfg Config, publicOrigin string, signer keys.Signer, c clock.Clock) *Client {
 	origin := strings.TrimSuffix(publicOrigin, "/")
-	return &Client{issuer: strings.TrimSuffix(cfg.Issuer, "/"), redirectURI: origin + "/bff/callback", postLogoutURI: origin + "/",
-		ring: cfg.ClientRing, signer: signer, http: &http.Client{Timeout: requestTimeout}, clock: c}
+	return &Client{issuer: strings.TrimSuffix(cfg.Issuer, "/"), redirectURI: origin + "/bff/callback", ring: cfg.ClientRing,
+		signer: signer, http: &http.Client{Timeout: requestTimeout}, clock: c}
 }
 
 // EnsureClientKey creates the signing ring of the console on its first start.
@@ -104,42 +102,12 @@ func (c *Client) discover(ctx context.Context) (*discovery, error) {
 	if err = c.sendJSON(req, &d); err != nil {
 		return nil, errors.Join(errs.New(domain.ErrProductUnavailable, "Kagi discovery"), err)
 	}
-	if d.AuthorizeEndpoint == "" || d.TokenEndpoint == "" || d.JWKSURI == "" {
+	if d.TokenEndpoint == "" || d.JWKSURI == "" {
 		return nil, errs.New(domain.ErrProductUnavailable, "Kagi discovery is incomplete")
 	}
 	c.discovery = &d
 	c.keySet = auth.NewRemoteKeySet(d.JWKSURI, auth.WithHTTPClient(c.http))
 	return c.discovery, nil
-}
-
-func (c *Client) BuildAuthorizeURL(ctx context.Context, r domain.AuthorizeRequest) (string, error) {
-	d, err := c.discover(ctx)
-	if err != nil {
-		return "", err
-	}
-	q := url.Values{
-		"response_type":         {"code"},
-		"client_id":             {buildClientID(r.TenantID)},
-		"redirect_uri":          {c.redirectURI},
-		"scope":                 {loginScope},
-		"state":                 {r.State},
-		"nonce":                 {r.Nonce},
-		"code_challenge":        {r.CodeChallenge},
-		"code_challenge_method": {"S256"},
-	}
-	if r.ForceLogin {
-		q.Set("prompt", "login")
-		q.Set("max_age", "0")
-	}
-	return appendQuery(d.AuthorizeEndpoint, q), nil
-}
-
-func appendQuery(endpoint string, q url.Values) string {
-	sep := "?"
-	if strings.Contains(endpoint, "?") {
-		sep = "&"
-	}
-	return endpoint + sep + q.Encode()
 }
 
 func (c *Client) ExchangeCode(ctx context.Context, x domain.CodeExchange) (domain.TokenSet, error) {
@@ -242,32 +210,45 @@ func readUnverifiedClaims(raw string) (map[string]any, bool) {
 	return claims, true
 }
 
-// addClientAssertion signs a private_key_jwt (RFC 7523) with the newest version of the console ring.
+// addClientAssertion signs a private_key_jwt (RFC 7523) of the tenant's console app.
 func (c *Client) addClientAssertion(ctx context.Context, form url.Values, tenantID ids.UUID, d *discovery) error {
-	version, err := c.readSigningVersion(ctx)
-	if err != nil {
-		return err
-	}
 	clientID := buildClientID(tenantID)
-	now := c.clock.Now()
-	header, err := json.Marshal(map[string]string{"alg": signingAlgorithmES, "kid": version.KID, "typ": "JWT"})
-	if err != nil {
-		return err
-	}
-	claims, err := json.Marshal(map[string]any{"iss": clientID, "sub": clientID, "aud": []string{d.Issuer, d.TokenEndpoint},
-		"jti": ids.NewV7().String(), "iat": now.Unix(), "exp": now.Add(assertionLifetime).Unix()})
-	if err != nil {
-		return err
-	}
-	input := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
-	signature, err := c.signer.Sign(ctx, c.ring, version.KID, []byte(input))
+	assertion, err := c.signAssertion(ctx, clientID, []string{d.Issuer, d.TokenEndpoint}, nil)
 	if err != nil {
 		return err
 	}
 	form.Set("client_id", clientID)
 	form.Set("client_assertion_type", assertionType)
-	form.Set("client_assertion", input+"."+base64.RawURLEncoding.EncodeToString(signature))
+	form.Set("client_assertion", assertion)
 	return nil
+}
+
+// signAssertion signs the claims of a client with the newest version of the console ring.
+func (c *Client) signAssertion(ctx context.Context, clientID string, audience []string, extra map[string]any) (string, error) {
+	version, err := c.readSigningVersion(ctx)
+	if err != nil {
+		return "", err
+	}
+	now := c.clock.Now()
+	header, err := json.Marshal(map[string]string{"alg": signingAlgorithmES, "kid": version.KID, "typ": "JWT"})
+	if err != nil {
+		return "", err
+	}
+	claims := map[string]any{"iss": clientID, "sub": clientID, "aud": audience, "jti": ids.NewV7().String(), "iat": now.Unix(),
+		"exp": now.Add(assertionLifetime).Unix()}
+	for name, value := range extra {
+		claims[name] = value
+	}
+	payload, err := json.Marshal(claims)
+	if err != nil {
+		return "", err
+	}
+	input := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(payload)
+	signature, err := c.signer.Sign(ctx, c.ring, version.KID, []byte(input))
+	if err != nil {
+		return "", err
+	}
+	return input + "." + base64.RawURLEncoding.EncodeToString(signature), nil
 }
 
 func (c *Client) readSigningVersion(ctx context.Context) (keys.SigningKeyVersion, error) {
@@ -412,21 +393,6 @@ func (c *Client) RevokeToken(ctx context.Context, tenantID ids.UUID, refreshToke
 		return fmt.Errorf("kagi revocation answered %d", resp.StatusCode)
 	}
 	return nil
-}
-
-func (c *Client) BuildLogoutURL(ctx context.Context, r domain.LogoutRequest) (string, error) {
-	d, err := c.discover(ctx)
-	if err != nil {
-		return "", err
-	}
-	if d.EndSessionEndpoint == "" {
-		return c.postLogoutURI, nil
-	}
-	q := url.Values{"post_logout_redirect_uri": {c.postLogoutURI}, "client_id": {buildClientID(r.TenantID)}, "state": {r.State}}
-	if r.IDToken != "" {
-		q.Set("id_token_hint", r.IDToken)
-	}
-	return appendQuery(d.EndSessionEndpoint, q), nil
 }
 
 func (c *Client) sendJSON(req *http.Request, out any) error {

@@ -1,0 +1,246 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/kumi-blocks/libs/kumi-core/go/errs"
+
+	"github.com/kumi-blocks/mado/internal/console/command"
+	"github.com/kumi-blocks/mado/internal/console/domain"
+	"github.com/kumi-blocks/mado/internal/platform/httpkit"
+)
+
+// SignInPrefix is where the steps of a sign-in live; the SignInGuard stands in front of them instead of the session's.
+const SignInPrefix = "/bff/sign-in"
+
+// SignInHandlers are the steps of the sign-in on the console's screen: email, password, the change of a temporary
+// password, the enrollment of a TOTP and the second factor (ADR 30). The password and the codes go straight to Kagi.
+type SignInHandlers struct {
+	Start          *command.StartSignIn
+	Discover       *command.DiscoverSignIn
+	Password       *command.SubmitPassword
+	PasswordChange *command.ChangePassword
+	MFASetup       *command.SetUpMFA
+	MFAConfirm     *command.ConfirmMFA
+	MFAVerify      *command.VerifyMFA
+}
+
+type StartSignInInput struct {
+	ReturnTo string `query:"return_to" maxLength:"2048" doc:"Path of the console to open after the sign-in"`
+}
+
+type StartSignInOutput struct {
+	SetCookie    []http.Cookie `header:"Set-Cookie"`
+	CacheControl string        `header:"Cache-Control"`
+	Body         struct {
+		CSRFToken string `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every step of this sign-in"`
+	}
+}
+
+type DiscoverInput struct {
+	Body struct {
+		Email string `json:"email" format:"email" maxLength:"254" doc:"Email the person signs in with"`
+	}
+}
+
+type SSOBody struct {
+	ID          string `json:"id" doc:"Provider of the organization"`
+	DisplayName string `json:"display_name" doc:"Name shown on its button"`
+}
+
+type DiscoverOutput struct {
+	Body struct {
+		Password bool     `json:"password" doc:"The email signs in with a password; also true for an email Kagi does not know"`
+		SSO      *SSOBody `json:"sso" doc:"Single sign-on of the organization, when it has one"`
+		Passkey  bool     `json:"passkey" doc:"The email may sign in with a passkey"`
+	}
+}
+
+type PasswordInput struct {
+	Body struct {
+		Password string `json:"password" minLength:"1" maxLength:"1024" doc:"Password; sent to Kagi and kept nowhere"`
+	}
+}
+
+type PasswordChangeInput struct {
+	Body struct {
+		NewPassword string `json:"new_password" minLength:"1" maxLength:"1024" doc:"New password, checked against the organization's policy"`
+	}
+}
+
+type PasscodeInput struct {
+	Body struct {
+		Passcode string `json:"passcode" minLength:"1" maxLength:"16" doc:"Code of the authenticator app"`
+	}
+}
+
+type VerifyInput struct {
+	Body struct {
+		Passcode     string `json:"passcode,omitempty" maxLength:"16" doc:"Code of the authenticator app"`
+		RecoveryCode string `json:"recovery_code,omitempty" maxLength:"64" doc:"A recovery code, instead of the code"`
+	}
+}
+
+type MFASetupOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Secret     string `json:"secret" doc:"TOTP secret, to type when the QR code cannot be read"`
+		OTPAuthURL string `json:"otpauth_url" doc:"otpauth:// URL the browser draws as a QR code"`
+	}
+}
+
+type SignInStepBody struct {
+	Next          string   `json:"next" enum:"password_change,mfa_setup,mfa,done" doc:"Step to show next; done once the session exists"`
+	Methods       []string `json:"methods,omitempty" doc:"Second factors the person may enroll or use"`
+	RecoveryCodes []string `json:"recovery_codes,omitempty" doc:"Recovery codes of the TOTP just enrolled, shown only once"`
+	ReturnTo      string   `json:"return_to,omitempty" doc:"Where to go once done"`
+}
+
+type SignInStepOutput struct {
+	SetCookie    []http.Cookie `header:"Set-Cookie"`
+	CacheControl string        `header:"Cache-Control"`
+	Body         SignInStepBody
+}
+
+var signInStepErrors = []errs.Definition{domain.ErrCSRFRejected, domain.ErrSignInExpired, domain.ErrSignInLocked,
+	domain.ErrProductUnavailable}
+
+func declareStep(defs ...errs.Definition) []errs.Definition {
+	return append(append([]errs.Definition{}, signInStepErrors...), defs...)
+}
+
+func (h SignInHandlers) Register(api huma.API) {
+	tags := []string{"Sign-in"}
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "startSignIn", Method: http.MethodGet, Path: SignInPrefix, Tags: tags, Summary: "Start a sign-in",
+		Description: "Opens a sign-in in this browser: the login cookie (SameSite=Strict, 10 min) and the CSRF token of its steps.",
+		Security:    []map[string][]string{},
+	}, domain.ErrInvalidReturnTo), h.start)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "discoverSignIn", Method: http.MethodPost, Path: SignInPrefix + "/discover", Tags: tags,
+		Summary: "How an email signs in", Description: "Never says whether the email exists nor which organization it is of.",
+	}, declareStep(domain.ErrLoginFailed)...), h.discover)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "signInWithPassword", Method: http.MethodPost, Path: SignInPrefix + "/password", Tags: tags,
+		Summary: "Sign in with the password", Description: "A wrong password and an unknown email answer the same.",
+	}, declareStep(domain.ErrLoginFailed, domain.ErrPasswordExpired, domain.ErrTenantUnavailable)...), h.submitPassword)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "changeSignInPassword", Method: http.MethodPost, Path: SignInPrefix + "/password-change", Tags: tags,
+		Summary: "Change the temporary password", Description: "Comes before the enrollment of the second factor.",
+	}, declareStep(domain.ErrPasswordRejected)...), h.changePassword)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "startSignInMfaSetup", Method: http.MethodPost, Path: SignInPrefix + "/mfa/setup", Tags: tags,
+		Summary: "Start the TOTP enrollment", Description: "The secret stays in Kagi; the browser draws the QR code.",
+	}, declareStep()...), h.setUpMFA)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "confirmSignInMfaSetup", Method: http.MethodPost, Path: SignInPrefix + "/mfa/confirm", Tags: tags,
+		Summary: "Confirm the TOTP", Description: "Finishes the sign-in and answers the recovery codes, once.",
+	}, declareStep(domain.ErrMFAFailed, domain.ErrLoginFailed)...), h.confirmMFA)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "verifySignInMfa", Method: http.MethodPost, Path: SignInPrefix + "/mfa/verify", Tags: tags,
+		Summary: "Pass the second factor", Description: "The code of the authenticator or a recovery code; finishes the sign-in.",
+	}, declareStep(domain.ErrMFAFailed, domain.ErrLoginFailed)...), h.verifyMFA)
+}
+
+func (h SignInHandlers) start(ctx context.Context, in *StartSignInInput) (*StartSignInOutput, error) {
+	out, err := h.Start.Execute(ctx, command.StartSignInInput{ReturnTo: in.ReturnTo})
+	if err != nil {
+		return nil, err
+	}
+	answer := &StartSignInOutput{CacheControl: "no-store",
+		SetCookie: []http.Cookie{buildCookie(httpkit.SignInCookie, out.FlowID, int(domain.LoginLifetime.Seconds()))}}
+	answer.Body.CSRFToken = out.CSRFToken
+	return answer, nil
+}
+
+func readFlow(ctx context.Context) (domain.SignInFlow, error) {
+	flow, ok := ReadSignInFlow(ctx)
+	if !ok {
+		return domain.SignInFlow{}, errs.New(domain.ErrSignInExpired, "")
+	}
+	return flow, nil
+}
+
+func (h SignInHandlers) discover(ctx context.Context, in *DiscoverInput) (*DiscoverOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	methods, err := h.Discover.Execute(ctx, command.DiscoverSignInInput{Flow: flow, Client: ReadSignInClient(ctx), Email: in.Body.Email})
+	if err != nil {
+		return nil, err
+	}
+	out := &DiscoverOutput{}
+	out.Body.Password, out.Body.Passkey = methods.Password, methods.Passkey
+	if methods.SSO != nil {
+		out.Body.SSO = &SSOBody{ID: methods.SSO.ID, DisplayName: methods.SSO.DisplayName}
+	}
+	return out, nil
+}
+
+func (h SignInHandlers) submitPassword(ctx context.Context, in *PasswordInput) (*SignInStepOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return answerStep(h.Password.Execute(ctx, command.SubmitPasswordInput{Flow: flow, Client: ReadSignInClient(ctx),
+		Password: in.Body.Password}))
+}
+
+func (h SignInHandlers) changePassword(ctx context.Context, in *PasswordChangeInput) (*SignInStepOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return answerStep(h.PasswordChange.Execute(ctx, command.FlowStepInput{Flow: flow, Client: ReadSignInClient(ctx),
+		NewPassword: in.Body.NewPassword}))
+}
+
+func (h SignInHandlers) setUpMFA(ctx context.Context, _ *struct{}) (*MFASetupOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	setup, err := h.MFASetup.Execute(ctx, command.FlowStepInput{Flow: flow, Client: ReadSignInClient(ctx)})
+	if err != nil {
+		return nil, err
+	}
+	out := &MFASetupOutput{CacheControl: "no-store"}
+	out.Body.Secret, out.Body.OTPAuthURL = setup.Secret, setup.OTPAuthURL
+	return out, nil
+}
+
+func (h SignInHandlers) confirmMFA(ctx context.Context, in *PasscodeInput) (*SignInStepOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return answerStep(h.MFAConfirm.Execute(ctx, command.FlowStepInput{Flow: flow, Client: ReadSignInClient(ctx),
+		Passcode: in.Body.Passcode}))
+}
+
+func (h SignInHandlers) verifyMFA(ctx context.Context, in *VerifyInput) (*SignInStepOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return answerStep(h.MFAVerify.Execute(ctx, command.FlowStepInput{Flow: flow, Client: ReadSignInClient(ctx),
+		Passcode: in.Body.Passcode, RecoveryCode: in.Body.RecoveryCode}))
+}
+
+// answerStep opens the session in the browser once the sign-in is done, and drops the login cookie with it.
+func answerStep(result command.SignInResult, err error) (*SignInStepOutput, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := &SignInStepOutput{CacheControl: "no-store", Body: SignInStepBody{Next: string(result.Next), Methods: result.Methods}}
+	if result.Session != nil {
+		s := result.Session
+		out.SetCookie = []http.Cookie{buildCookie(httpkit.SignInCookie, "", -1),
+			buildCookie(httpkit.SessionCookie, s.ID, int(s.ExpiresAt.Sub(s.CreatedAt).Seconds()))}
+		out.Body.RecoveryCodes, out.Body.ReturnTo = result.RecoveryCodes, result.ReturnTo
+	}
+	return out, nil
+}

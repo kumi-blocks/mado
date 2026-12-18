@@ -23,6 +23,7 @@ const (
 	purposeIDToken      = "mado.session.id_token"
 	purposeAccessToken  = "mado.session.access_token"
 	purposeCodeVerifier = "mado.login.code_verifier"
+	purposeFlowToken    = "mado.login.flow_token"
 )
 
 type Store struct {
@@ -31,9 +32,9 @@ type Store struct {
 }
 
 var (
-	_ domain.SessionStore      = (*Store)(nil)
-	_ domain.PendingLoginStore = (*Store)(nil)
-	_ domain.UnitOfWork        = (*Store)(nil)
+	_ domain.SessionStore    = (*Store)(nil)
+	_ domain.SignInFlowStore = (*Store)(nil)
+	_ domain.UnitOfWork      = (*Store)(nil)
 )
 
 func NewStore(db *pgtx.DB, cipher keys.Cipher) *Store {
@@ -65,11 +66,11 @@ func (s *Store) InsertSession(ctx context.Context, session domain.Session) error
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO sessions (id_hash, tenant_id, area, subject, display_name, amr, csrf_token,
-    dpop_jkt, dpop_key, refresh_token, id_token, created_at, last_seen_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-		session.IDHash, session.TenantID, string(session.Area), session.Subject, session.DisplayName, readAMR(session.AMR), session.CSRFToken,
-		session.ProofKeyThumbprint, key, refresh, idToken, session.CreatedAt, session.LastSeenAt, session.ExpiresAt)
+	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO sessions (id_hash, tenant_id, area, subject, display_name, email, amr,
+    csrf_token, dpop_jkt, dpop_key, refresh_token, id_token, created_at, last_seen_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+		session.IDHash, session.TenantID, string(session.Area), session.Subject, session.DisplayName, session.Email, readAMR(session.AMR),
+		session.CSRFToken, session.ProofKeyThumbprint, key, refresh, idToken, session.CreatedAt, session.LastSeenAt, session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("insert session: %w", err)
 	}
@@ -83,8 +84,8 @@ func readAMR(amr []string) []string {
 	return amr
 }
 
-const sessionColumns = `id_hash, tenant_id, area, subject, display_name, amr, csrf_token, dpop_jkt, dpop_key, refresh_token,
-    id_token, created_at, last_seen_at, expires_at`
+const sessionColumns = `id_hash, tenant_id, area, subject, display_name, email, amr, csrf_token, dpop_jkt, dpop_key,
+    refresh_token, id_token, created_at, last_seen_at, expires_at`
 
 func (s *Store) GetSession(ctx context.Context, idHash []byte) (domain.Session, error) {
 	return s.readSession(ctx, `SELECT `+sessionColumns+` FROM sessions WHERE id_hash = $1`, idHash)
@@ -101,7 +102,7 @@ func (s *Store) readSession(ctx context.Context, query string, idHash []byte) (d
 	var session domain.Session
 	var area, key, refresh, idToken string
 	err := s.db.ReadQuerier(ctx).QueryRow(ctx, query, idHash).Scan(&session.IDHash, &session.TenantID, &area, &session.Subject,
-		&session.DisplayName, &session.AMR, &session.CSRFToken, &session.ProofKeyThumbprint, &key, &refresh, &idToken,
+		&session.DisplayName, &session.Email, &session.AMR, &session.CSRFToken, &session.ProofKeyThumbprint, &key, &refresh, &idToken,
 		&session.CreatedAt, &session.LastSeenAt, &session.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Session{}, errs.New(domain.ErrSessionRequired, "")
@@ -199,44 +200,73 @@ func (s *Store) DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 	return tag.RowsAffected(), nil
 }
 
-func (s *Store) InsertPendingLogin(ctx context.Context, p domain.PendingLogin) error {
-	verifier, err := s.encrypt(ctx, purposeCodeVerifier, p.StateHash, []byte(p.CodeVerifier))
+func (s *Store) InsertSignInFlow(ctx context.Context, f domain.SignInFlow) error {
+	verifier, err := s.encrypt(ctx, purposeCodeVerifier, f.IDHash, []byte(f.CodeVerifier))
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO pending_logins (state_hash, code_verifier, nonce, tenant_id, return_to,
-    step_up_of, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		p.StateHash, verifier, p.Nonce, p.TenantID, p.ReturnTo, p.StepUpOf, p.CreatedAt)
+	flowToken, err := s.encrypt(ctx, purposeFlowToken, f.IDHash, []byte(f.FlowToken))
 	if err != nil {
-		return fmt.Errorf("insert pending login: %w", err)
+		return err
+	}
+	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO sign_in_flows (id_hash, csrf_token, code_verifier, nonce, email, stage,
+    flow_token, return_to, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		f.IDHash, f.CSRFToken, verifier, f.Nonce, f.Email, string(f.Stage), flowToken, f.ReturnTo, f.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("insert sign-in flow: %w", err)
 	}
 	return nil
 }
 
-func (s *Store) TakePendingLogin(ctx context.Context, stateHash []byte) (domain.PendingLogin, bool, error) {
-	p := domain.PendingLogin{StateHash: stateHash}
-	var verifier string
-	err := s.db.ReadQuerier(ctx).QueryRow(ctx, `DELETE FROM pending_logins WHERE state_hash = $1
-RETURNING code_verifier, nonce, tenant_id, return_to, step_up_of, created_at`, stateHash).Scan(&verifier, &p.Nonce, &p.TenantID,
-		&p.ReturnTo, &p.StepUpOf, &p.CreatedAt)
+func (s *Store) GetSignInFlow(ctx context.Context, idHash []byte) (domain.SignInFlow, bool, error) {
+	f := domain.SignInFlow{IDHash: idHash}
+	var verifier, stage, flowToken string
+	err := s.db.ReadQuerier(ctx).QueryRow(ctx, `SELECT csrf_token, code_verifier, nonce, email, stage, flow_token, return_to,
+    created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &f.Email, &stage, &flowToken,
+		&f.ReturnTo, &f.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.PendingLogin{}, false, nil
+		return domain.SignInFlow{}, false, nil
 	}
 	if err != nil {
-		return domain.PendingLogin{}, false, fmt.Errorf("take pending login: %w", err)
+		return domain.SignInFlow{}, false, fmt.Errorf("read sign-in flow: %w", err)
 	}
-	plain, err := s.decrypt(ctx, purposeCodeVerifier, stateHash, verifier)
+	f.Stage = domain.SignInStage(stage)
+	plain, err := s.decrypt(ctx, purposeCodeVerifier, idHash, verifier)
 	if err != nil {
-		return domain.PendingLogin{}, false, err
+		return domain.SignInFlow{}, false, err
 	}
-	p.CodeVerifier = string(plain)
-	return p, true, nil
+	f.CodeVerifier = string(plain)
+	if plain, err = s.decrypt(ctx, purposeFlowToken, idHash, flowToken); err != nil {
+		return domain.SignInFlow{}, false, err
+	}
+	f.FlowToken = string(plain)
+	return f, true, nil
 }
 
-func (s *Store) DeleteExpiredLogins(ctx context.Context, before time.Time) (int64, error) {
-	tag, err := s.db.ReadQuerier(ctx).Exec(ctx, `DELETE FROM pending_logins WHERE created_at <= $1`, before)
+func (s *Store) UpdateSignInFlow(ctx context.Context, f domain.SignInFlow) error {
+	flowToken, err := s.encrypt(ctx, purposeFlowToken, f.IDHash, []byte(f.FlowToken))
 	if err != nil {
-		return 0, fmt.Errorf("delete expired logins: %w", err)
+		return err
+	}
+	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `UPDATE sign_in_flows SET email = $2, stage = $3, flow_token = $4 WHERE id_hash = $1`,
+		f.IDHash, f.Email, string(f.Stage), flowToken)
+	if err != nil {
+		return fmt.Errorf("update sign-in flow: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) DeleteSignInFlow(ctx context.Context, idHash []byte) error {
+	if _, err := s.db.ReadQuerier(ctx).Exec(ctx, `DELETE FROM sign_in_flows WHERE id_hash = $1`, idHash); err != nil {
+		return fmt.Errorf("delete sign-in flow: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) DeleteExpiredSignInFlows(ctx context.Context, before time.Time) (int64, error) {
+	tag, err := s.db.ReadQuerier(ctx).Exec(ctx, `DELETE FROM sign_in_flows WHERE created_at <= $1`, before)
+	if err != nil {
+		return 0, fmt.Errorf("delete expired sign-in flows: %w", err)
 	}
 	return tag.RowsAffected(), nil
 }

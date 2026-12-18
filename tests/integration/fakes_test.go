@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -43,23 +42,23 @@ type grant struct {
 	amr       []string
 }
 
-// fakeKagi is Kagi's OIDC as the console uses it: discovery, authorize, token with private_key_jwt and DPoP,
-// refresh tokens of single use, revocation and the end-session endpoint.
+// fakeKagi is Kagi as the console uses it: discovery, the sign-in API for the console client, the token endpoint
+// with private_key_jwt and DPoP, refresh tokens of single use and revocation.
 type fakeKagi struct {
 	t            *testing.T
 	server       *httptest.Server
 	idKey        *ecdsa.PrivateKey
 	madoJWKS     string
 	mu           sync.Mutex
-	nextAMR      []string
-	nextSub      string
 	platform     ids.UUID
+	people       map[string]*fakePerson
+	flows        map[string]*fakeFlow
 	codes        map[string]grant
 	refreshes    map[string]grant
 	revoked      []string
 	refreshes200 map[string]int
 	reused       int
-	prompts      []string
+	clientIPs    []string
 }
 
 func startFakeKagi(t *testing.T) *fakeKagi {
@@ -68,12 +67,12 @@ func startFakeKagi(t *testing.T) *fakeKagi {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &fakeKagi{t: t, idKey: key, nextAMR: []string{"pwd", "otp", "mfa"}, nextSub: "user-1", codes: map[string]grant{},
+	k := &fakeKagi{t: t, idKey: key, people: map[string]*fakePerson{}, flows: map[string]*fakeFlow{}, codes: map[string]grant{},
 		refreshes: map[string]grant{}, refreshes200: map[string]int{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", k.serveDiscovery)
 	mux.HandleFunc("GET /.well-known/jwks.json", k.serveJWKS)
-	mux.HandleFunc("GET /login/oauth/authorize", k.authorize)
+	k.mountSignIn(mux)
 	mux.HandleFunc("POST /api/login/oauth/access_token", k.issueToken)
 	mux.HandleFunc("POST /api/login/oauth/revoke", k.revoke)
 	mux.Handle("/v1/", newFakeProduct(t, func() string { return k.server.URL }))
@@ -84,38 +83,14 @@ func startFakeKagi(t *testing.T) *fakeKagi {
 
 func (k *fakeKagi) URL() string { return k.server.URL }
 
-func (k *fakeKagi) setNextLogin(subject string, amr ...string) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.nextSub, k.nextAMR = subject, amr
-}
-
 func (k *fakeKagi) serveDiscovery(w http.ResponseWriter, _ *http.Request) {
 	u := k.server.URL
-	writeJSON(w, http.StatusOK, map[string]string{"issuer": u, "authorization_endpoint": u + "/login/oauth/authorize",
-		"token_endpoint": u + "/api/login/oauth/access_token", "jwks_uri": u + "/.well-known/jwks.json",
-		"revocation_endpoint": u + "/api/login/oauth/revoke", "end_session_endpoint": u + "/api/logout"})
+	writeJSON(w, http.StatusOK, map[string]string{"issuer": u, "token_endpoint": u + "/api/login/oauth/access_token",
+		"jwks_uri": u + "/.well-known/jwks.json", "revocation_endpoint": u + "/api/login/oauth/revoke"})
 }
 
 func (k *fakeKagi) serveJWKS(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &k.idKey.PublicKey, KeyID: "id-1", Algorithm: "ES256", Use: "sig"}}})
-}
-
-// authorize skips the login pages: it signs in the next person the test chose and goes back to the console.
-func (k *fakeKagi) authorize(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	tenant, ok := strings.CutSuffix(q.Get("client_id"), ".console")
-	tid, err := ids.Parse(tenant)
-	if !ok || err != nil || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" {
-		http.Error(w, "bad authorize", http.StatusBadRequest)
-		return
-	}
-	k.mu.Lock()
-	code := ids.NewV7().String()
-	k.codes[code] = grant{tenantID: tid, subject: k.nextSub, nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), amr: k.nextAMR}
-	k.prompts = append(k.prompts, q.Get("prompt"))
-	k.mu.Unlock()
-	http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"code": {code}, "state": {q.Get("state")}}.Encode(), http.StatusFound)
 }
 
 func (k *fakeKagi) issueToken(w http.ResponseWriter, r *http.Request) {
@@ -222,30 +197,34 @@ func (k *fakeKagi) checkClientAssertion(r *http.Request) (string, error) {
 	if r.Form.Get("client_assertion_type") != "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" {
 		return "", fmt.Errorf("no client assertion")
 	}
-	assertion, err := jwt.ParseSigned(r.Form.Get("client_assertion"), []jose.SignatureAlgorithm{jose.ES256})
-	if err != nil {
+	clientID := r.Form.Get("client_id")
+	var claims jwt.Claims
+	if err := k.verifyAssertion(r.Form.Get("client_assertion"), &claims); err != nil {
 		return "", err
+	}
+	err := claims.Validate(jwt.Expected{Issuer: clientID, Subject: clientID, AnyAudience: jwt.Audience{k.server.URL, k.server.URL + "/api/login/oauth/access_token"}, Time: time.Now()})
+	return clientID, err
+}
+
+func (k *fakeKagi) verifyAssertion(raw string, claims any) error {
+	assertion, err := jwt.ParseSigned(raw, []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil {
+		return err
 	}
 	resp, err := http.Get(k.madoJWKS)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var set jose.JSONWebKeySet
 	if err = json.NewDecoder(resp.Body).Decode(&set); err != nil {
-		return "", err
+		return err
 	}
 	found := set.Key(assertion.Headers[0].KeyID)
 	if len(found) != 1 {
-		return "", fmt.Errorf("unknown kid %q", assertion.Headers[0].KeyID)
+		return fmt.Errorf("unknown kid %q", assertion.Headers[0].KeyID)
 	}
-	var claims jwt.Claims
-	if err = assertion.Claims(found[0].Key, &claims); err != nil {
-		return "", err
-	}
-	clientID := r.Form.Get("client_id")
-	err = claims.Validate(jwt.Expected{Issuer: clientID, Subject: clientID, AnyAudience: jwt.Audience{k.server.URL, k.server.URL + "/api/login/oauth/access_token"}, Time: time.Now()})
-	return clientID, err
+	return assertion.Claims(found[0].Key, claims)
 }
 
 func (k *fakeKagi) revoke(w http.ResponseWriter, r *http.Request) {
@@ -275,12 +254,6 @@ func (k *fakeKagi) countRefreshes(resource string) (int, int) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.refreshes200[resource], k.reused
-}
-
-func (k *fakeKagi) readPrompts() []string {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	return slices.Clone(k.prompts)
 }
 
 // newFakeProduct checks the token and the DPoP proof as a product does, asks for the second factor on money and

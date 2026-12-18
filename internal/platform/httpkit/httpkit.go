@@ -15,9 +15,11 @@ import (
 )
 
 const (
-	SecurityScheme = "sessionCookie"
-	SessionCookie  = "__Host-mado"
-	contentPolicy  = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'"
+	SecurityScheme       = "sessionCookie"
+	SignInSecurityScheme = "signInCookie"
+	SessionCookie        = "__Host-mado"
+	SignInCookie         = "__Host-mado-login"
+	contentPolicy        = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'"
 )
 
 // Register adds operations to api.
@@ -26,14 +28,16 @@ type Register func(api huma.API)
 // NewConfig is the huma configuration of the console's own API: OpenAPI 3.1 and the session cookie.
 func NewConfig() huma.Config {
 	config := huma.DefaultConfig("Kumi Mado BFF", "1.0.0")
-	config.Info.Description = "The console's own API: who is signed in, what the tenant and the person may use, and logout. " +
+	config.Info.Description = "The console's own API: the sign-in on the console's screen, who is signed in, what the tenant and the person may use, and logout. " +
 		"Product operations are forwarded under /api/<service> as their own contracts declare them."
 	config.Info.License = &huma.License{Name: "Proprietary", Identifier: "LicenseRef-Proprietary"}
 	config.Info.Contact = &huma.Contact{Name: "Kumi", URL: "https://kumi.dev"}
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
-		SecurityScheme: {Type: "apiKey", In: "cookie", Name: SessionCookie},
+		SecurityScheme:       {Type: "apiKey", In: "cookie", Name: SessionCookie},
+		SignInSecurityScheme: {Type: "apiKey", In: "cookie", Name: SignInCookie},
 	}
-	config.Tags = []*huma.Tag{{Name: "Session", Description: "The console session."}}
+	config.Tags = []*huma.Tag{{Name: "Session", Description: "The console session."},
+		{Name: "Sign-in", Description: "The sign-in on the console's own screen, through Kagi's sign-in API (ADR 30)."}}
 	config.DocsPath = ""
 	config.OpenAPIPath = ""
 	config.SchemasPath = ""
@@ -57,6 +61,15 @@ func ExportSpec(catalog []errs.Definition, modules ...Register) ([]byte, error) 
 // NewOperation fills what every /bff operation has: the session cookie.
 func NewOperation(op huma.Operation, defs ...errs.Definition) huma.Operation {
 	op.Security = []map[string][]string{{SecurityScheme: {}}}
+	return apierr.Declare(op, defs...)
+}
+
+// NewSignInOperation is a step of a sign-in in flight: the login cookie instead of the session one, unless the
+// operation says it needs none.
+func NewSignInOperation(op huma.Operation, defs ...errs.Definition) huma.Operation {
+	if op.Security == nil {
+		op.Security = []map[string][]string{{SignInSecurityScheme: {}}}
+	}
 	return apierr.Declare(op, defs...)
 }
 

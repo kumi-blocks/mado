@@ -1,5 +1,5 @@
 // Package domain is the console's model: the server-side session of a person, the token it holds per product, the
-// login in flight and what the tenant may see (ADR 24).
+// sign-in in flight and what the tenant may see (ADR 24 and 30).
 package domain
 
 import (
@@ -25,7 +25,7 @@ const (
 	AbsoluteLifetime = 8 * time.Hour
 	IdleTimeout      = 30 * time.Minute
 	TouchEvery       = time.Minute
-	LoginLifetime    = 5 * time.Minute
+	LoginLifetime    = 10 * time.Minute
 	tokenMargin      = 30 * time.Second
 	secretBytes      = 32
 	methodMFA        = "mfa"
@@ -40,6 +40,7 @@ type Session struct {
 	Area               Area
 	Subject            string
 	DisplayName        string
+	Email              string
 	AMR                []string
 	CSRFToken          string
 	ProofKey           []byte
@@ -77,19 +78,6 @@ func (t ProductToken) HasScope(scope string) bool { return slices.Contains(t.Sco
 
 // BuildResource is the RFC 8707 resource of a product (ADR 16, D2).
 func BuildResource(service string) string { return "urn:kumi:" + service }
-
-// PendingLogin is a login sent to Kagi and not back yet.
-type PendingLogin struct {
-	StateHash    []byte
-	CodeVerifier string
-	Nonce        string
-	TenantID     ids.UUID
-	ReturnTo     string
-	StepUpOf     []byte
-	CreatedAt    time.Time
-}
-
-func (p PendingLogin) IsExpired(now time.Time) bool { return now.Sub(p.CreatedAt) >= LoginLifetime }
 
 // NewSecret is 256 random bits in base64url and its SHA-256, for session ids, states and nonces.
 func NewSecret() (string, []byte, error) {
