@@ -40,19 +40,28 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 			t.Errorf("%s has no operation", s)
 		}
 	}
+	checkSecondFactor(t, withMFA)
+	if !slices.Equal(anyToken, []string{"kagi.getScopeCatalog"}) {
+		t.Errorf("operations open to any token = %v", anyToken)
+	}
+}
+
+// checkSecondFactor is the step-up the console asks for before forwarding: money, the tenant lifecycle and the
+// onboarding of customer people, and nothing else.
+func checkSecondFactor(t *testing.T, withMFA []string) {
+	t.Helper()
 	for _, name := range []string{"kura.createTransaction", "kanri.suspendTenant", "kanri.reactivateTenant",
-		"kanri.requestTenantClose", "kanri.approveTenantClose"} {
+		"kanri.requestTenantClose", "kanri.approveTenantClose", "kagi.listOnboardings", "kagi.createOnboardingPerson",
+		"kagi.reissueTemporaryPassword", "kagi.cancelOnboarding"} {
 		if !slices.Contains(withMFA, name) {
 			t.Errorf("%s does not ask for the second factor", name)
 		}
 	}
 	for _, name := range withMFA {
-		if !strings.HasPrefix(name, "kura.") && !strings.HasPrefix(name, "kanri.") {
-			t.Errorf("%s asks for the second factor outside Kura and the tenant lifecycle", name)
+		if !strings.HasPrefix(name, "kura.") && !strings.HasPrefix(name, "kanri.") && !strings.Contains(name, "Onboard") &&
+			name != "kagi.reissueTemporaryPassword" {
+			t.Errorf("%s asks for the second factor outside Kura, the tenant lifecycle and the onboarding", name)
 		}
-	}
-	if !slices.Equal(anyToken, []string{"kagi.getScopeCatalog"}) {
-		t.Errorf("operations open to any token = %v", anyToken)
 	}
 }
 
@@ -73,6 +82,9 @@ func TestTheOwnTenantOfKanriIsInTheCatalog(t *testing.T) {
 
 func TestPublicOperationsStayOutAndAnyTokenOperationsComeIn(t *testing.T) {
 	raw := []byte(`
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
 paths:
   /v1/public:
     get:
@@ -100,5 +112,26 @@ paths:
 	}
 	if len(ops) != 2 || ops[0].ID != "readCatalog" || ops[0].Permission != "" || ops[1].ID != "readPrivate" {
 		t.Fatalf("ops = %+v", ops)
+	}
+}
+
+// Kagi's sign-in asks for the console's client assertion, not a token: the console never forwards it.
+func TestAnOperationOfAnotherSchemeThanTheTokenIsNotForwarded(t *testing.T) {
+	ops, err := parseOperations("kagi", []byte(`
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+    consoleClient: {type: apiKey, in: header, name: Kumi-Client-Assertion}
+paths:
+  /v1/sign-in/password:
+    post: {operationId: signInWithPassword, security: [{consoleClient: []}]}
+  /v1/users:
+    get: {operationId: listUsers, security: [{bearerAuth: [kagi:users:read]}]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 1 || ops[0].ID != "listUsers" {
+		t.Fatalf("operations = %+v", ops)
 	}
 }

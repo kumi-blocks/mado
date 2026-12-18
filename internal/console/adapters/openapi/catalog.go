@@ -17,8 +17,20 @@ import (
 var methods = []string{"get", "put", "post", "delete", "patch"}
 
 type document struct {
-	Security []map[string][]string                `yaml:"security"`
-	Paths    map[string]map[string]operationEntry `yaml:"paths"`
+	Security   []map[string][]string                `yaml:"security"`
+	Paths      map[string]map[string]operationEntry `yaml:"paths"`
+	Components struct {
+		SecuritySchemes map[string]struct {
+			Type string `yaml:"type"`
+		} `yaml:"securitySchemes"`
+	} `yaml:"components"`
+}
+
+// isTokenScheme says whether a scheme is the token of a person or an app (bearer or DPoP), the only one the console
+// holds; an operation that asks for anything else, such as the client assertion of Kagi's sign-in, is not forwarded.
+func (d document) isTokenScheme(name string) bool {
+	scheme, ok := d.Components.SecuritySchemes[name]
+	return ok && scheme.Type == "http"
 }
 
 type operationEntry struct {
@@ -66,7 +78,7 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 				security = *entry.Security
 			}
 			permission, ok := readPermission(security)
-			if !ok {
+			if !ok || !doc.isTokenOnly(security) {
 				continue
 			}
 			if entry.OperationID == "" {
@@ -79,7 +91,17 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 	return ops, nil
 }
 
-// readPermission is the one scope of the operation, whichever scheme declares it (bearer or DPoP).
+func (d document) isTokenOnly(security []map[string][]string) bool {
+	for _, requirement := range security {
+		for name := range requirement {
+			if !d.isTokenScheme(name) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // readPermission answers the one scope an operation asks for, or "" for one that any token of the tenant may call.
 // Public operations and those that accept any of several scopes stay out of the console.
 func readPermission(security []map[string][]string) (string, bool) {
@@ -106,10 +128,11 @@ func readPermission(security []map[string][]string) (string, bool) {
 	}
 }
 
-// lifecyclePermissions change whether a whole tenant works. Kanri refuses them without the second factor with its own
-// 403 KANRI-0003 instead of the 401 of RFC 9470, so the console asks for the step-up before forwarding them.
-var lifecyclePermissions = []string{"kanri:tenants:lifecycle"}
+// stepUpPermissions change whether a whole tenant works or who first enters it. Kanri (KANRI-0003) and Kagi
+// (KAGI-0012) refuse them without the second factor with a 403 instead of the 401 of RFC 9470, so the console asks
+// for the step-up before forwarding them.
+var stepUpPermissions = []string{"kanri:tenants:lifecycle", "kagi:tenants:onboard"}
 
 func needsMFA(permission string) bool {
-	return auth.IsMoneyPermission(auth.Permission(permission)) || slices.Contains(lifecyclePermissions, permission)
+	return auth.IsMoneyPermission(auth.Permission(permission)) || slices.Contains(stepUpPermissions, permission)
 }

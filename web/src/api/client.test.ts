@@ -32,9 +32,9 @@ describe("the client", () => {
       status: 409,
       body: {code: "KAGI-0102", title: "Conflict", detail: "username taken", trace_id: "trace-1"},
     }));
-    const failure = await readData(kagi.POST("/v1/users", {body: {username: "a", password: "b"}})).catch(
-      (e: unknown) => e,
-    );
+    const failure = await readData(
+      kagi.POST("/v1/users", {body: {username: "a", email: "a@acme.test", password: "b"}}),
+    ).catch((e: unknown) => e);
     assert(failure instanceof ApiError);
     expect(isApiError(failure, "KAGI-0102")).toBe(true);
     expect(failure.traceId).toBe("trace-1");

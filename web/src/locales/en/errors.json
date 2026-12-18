@@ -20,5 +20,8 @@
   "KIROKU-0004": "This installation has no object storage, so it cannot export.",
   "unknown": "Something went wrong ({{status}}).",
   "KAGI-0010": "That profile or scope belongs to the Kumi platform and cannot be given in this organization.",
-  "KAGI-0011": "You can only give access that you have yourself."
+  "KAGI-0011": "You can only give access that you have yourself.",
+  "KAGI-0012": "This action needs the second factor.",
+  "KAGI-0013": "The person already signed in for the first time, or the onboarding was cancelled.",
+  "KAGI-0020": "This email already belongs to someone; use another one."
 }

@@ -70,7 +70,7 @@ const sections: NavSection[] = [
     items: [
       {key: "tenants", label: "nav.tenants", to: "/ops/tenants", operation: "kanri.listTenants"},
       {key: "plans", label: "nav.plans", to: "/ops/plans", operation: "kanri.listPlans"},
-      {key: "people", label: "nav.clientPeople", to: "/ops/people", operation: "kanri.createTenant"},
+      {key: "people", label: "nav.clientPeople", to: "/ops/people", operation: "kagi.listOnboardings"},
     ],
   },
 ];

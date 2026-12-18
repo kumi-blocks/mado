@@ -88,7 +88,6 @@ type ConsoleDeps struct {
 	Contract         contract.Config
 	PlatformTenantID ids.UUID
 	PublicOrigin     string
-	KagiAPIURL       string
 	TrustedProxies   httpkit.TrustedProxies
 	Clock            clock.Clock
 	Logger           *slog.Logger
@@ -132,10 +131,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Tokens: caller, Catalog: catalog, Installed: installed,
 				Logger: d.Logger}),
 			ClientKeys: d.Identity.ListClientKeys,
-			People: command.NewCreateClientPerson(command.CreateClientPersonDeps{Tokens: caller,
-				People: kagi.NewPeople(d.Identity, d.KagiAPIURL), PlatformTenantID: d.PlatformTenantID}),
-			PublicOrigin: origin,
-			Logger:       d.Logger,
+			Logger:     d.Logger,
 		},
 	}, nil
 }
@@ -207,7 +203,7 @@ func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store
 		return err
 	}
 	console, err := NewConsole(ConsoleDeps{Store: store, Identity: identity, Upstream: up, Contract: cfg.Contract,
-		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, KagiAPIURL: cfg.KagiURL, TrustedProxies: proxies,
+		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, TrustedProxies: proxies,
 		Clock: clock.System(), Logger: a.Logger()})
 	if err != nil {
 		return err

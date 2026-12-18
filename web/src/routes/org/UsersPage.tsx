@@ -105,7 +105,7 @@ function buildUserSchema(t: TFunction<"org">) {
       .min(1, t("validation.required"))
       .regex(/^[A-Za-z0-9._-]+$/, t("validation.usernameFormat")),
     display_name: z.string(),
-    email: z.union([z.literal(""), z.email(t("validation.email"))]),
+    email: z.email(t("validation.email")),
     password: z.string().min(12, t("validation.passwordLength")),
     profiles: z.array(z.string()),
   });
@@ -126,7 +126,7 @@ function CreateUserDialog() {
     mutationFn: (body: UserForm) =>
       readData(
         kagi.POST("/v1/users", {
-          body: {...body, email: body.email || undefined, display_name: body.display_name || undefined},
+          body: {...body, display_name: body.display_name || undefined},
         }),
       ),
     onSuccess: async (user) => {

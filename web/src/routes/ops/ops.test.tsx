@@ -124,3 +124,114 @@ describe("the operations area", () => {
     expect(assign).toHaveBeenCalledWith(`/sign-in?return_to=${encodeURIComponent(`/ops/tenants/${customer}`)}`);
   });
 });
+
+function buildOnboarder() {
+  return buildOperator({
+    operations: [
+      ...operations,
+      "kagi.listOnboardings",
+      "kagi.createOnboardingPerson",
+      "kagi.reissueTemporaryPassword",
+      "kagi.cancelOnboarding",
+    ],
+  });
+}
+
+describe("the onboarding of customer people", () => {
+  const onboardings = `/api/kagi/v1/tenants/${customer}/onboarding/people`;
+  const pending = {
+    user_id: "u-1",
+    username: "ana",
+    email: "ana@acme.test",
+    profile: "tenant-admin",
+    status: "pending",
+    issued_by: "op-1",
+    issued_at: "2026-12-01T10:00:00Z",
+    expires_at: "2026-12-04T10:00:00Z",
+  };
+  const activated = {
+    ...pending,
+    user_id: "u-2",
+    username: "bia",
+    email: undefined,
+    profile: undefined,
+    status: "activated",
+    activated_at: "2026-12-02T10:00:00Z",
+  };
+  it("onboards a person and shows the temporary password once", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
+      if (method === "GET" && path.startsWith(onboardings))
+        return {body: {data: [pending, activated], page: {has_more: false}}};
+      if (method === "POST" && path === onboardings) {
+        return {status: 201, body: {...pending, user_id: "u-3", username: "caio", temporary_password: "Temp-Pass-123"}};
+      }
+      return undefined;
+    });
+    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+    expect(await screen.findByText("ana")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the first sign-in")).toBeInTheDocument();
+    expect(screen.getByText("Signed in")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", {name: "New password"})).toHaveLength(1);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Add person"}));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Username"), "caio");
+    await user.click(within(dialog).getByRole("button", {name: "Create person"}));
+    expect(await within(dialog).findByText("Not an email address")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Email"), "caio@acme.test");
+    await user.click(within(dialog).getByRole("button", {name: "Create person"}));
+
+    expect(await screen.findByText("Temporary password of caio")).toBeInTheDocument();
+    expect(screen.getByLabelText("Temporary password")).toHaveValue("Temp-Pass-123");
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      username: "caio",
+      email: "caio@acme.test",
+      profile: "tenant-admin",
+    });
+  });
+
+  it("reissues the temporary password and cancels an onboarding", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
+      if (method === "GET" && path.startsWith(onboardings)) return {body: {data: [pending], page: {has_more: false}}};
+      if (method === "POST" && path === `${onboardings}/u-1/reissue`) {
+        return {body: {...pending, temporary_password: "Other-Pass-456"}};
+      }
+      if (method === "POST" && path === `${onboardings}/u-1/cancel`) return {body: {...pending, status: "cancelled"}};
+      return undefined;
+    });
+    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "New password"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "New password"}));
+    expect(await screen.findByLabelText("Temporary password")).toHaveValue("Other-Pass-456");
+
+    await user.click(screen.getByRole("button", {name: "Cancel onboarding"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Cancel onboarding"}));
+    await waitFor(() => expect(calls.some((c) => c.path === `${onboardings}/u-1/cancel`)).toBe(true));
+  });
+
+  it("asks for the second factor again when the session has none", async () => {
+    const assign = vi.fn<(url: string) => void>();
+    vi.stubGlobal("location", {
+      origin: window.location.origin,
+      pathname: "/ops/people",
+      search: `?tenant=${customer}`,
+      assign,
+    });
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
+      if (method === "GET" && path.startsWith(onboardings)) {
+        return {status: 401, body: {code: "MADO-0001", title: "Second factor required", status: 401}};
+      }
+      if (method === "POST" && path === "/bff/logout") return {status: 204};
+      return undefined;
+    });
+    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith(`/sign-in?return_to=${encodeURIComponent(`/ops/people?tenant=${customer}`)}`),
+    );
+  });
+});

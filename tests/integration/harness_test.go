@@ -97,7 +97,7 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	console, err := bootstrap.NewConsole(bootstrap.ConsoleDeps{Store: h.store, Identity: identity, Upstream: up,
-		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: h.platform, PublicOrigin: h.mado.URL, KagiAPIURL: h.kagi.server.URL,
+		Contract: contract.Config{Source: contract.SourceKanri}, PlatformTenantID: h.platform, PublicOrigin: h.mado.URL,
 		Clock: clock.System(), Logger: slog.New(slog.NewMultiHandler(newTestLogger(t).Handler(),
 			slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))})
 	if err != nil {

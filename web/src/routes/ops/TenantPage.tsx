@@ -21,7 +21,6 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {Textarea} from "@/components/ui/textarea";
 import {PageHeader} from "@/components/layout/Shell";
-import {CopyField} from "@/components/CopyField";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
@@ -69,11 +68,6 @@ export function TenantPage() {
           )
         }
       />
-      <div className="mb-6 max-w-xl">
-        <Field id="tenant-link" label={t("people.link")}>
-          <CopyField value={`${window.location.origin}/t/${data.id}`} label={t("people.link")} />
-        </Field>
-      </div>
       <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
         <TenantStatusBadge status={data.status} />
         {data.status_reason && (

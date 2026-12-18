@@ -43,6 +43,7 @@ describe("the team", () => {
     await user.click(screen.getByRole("button", {name: "Add person"}));
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Username"), "bia");
+    await user.type(within(dialog).getByLabelText("Email"), "bia@acme.test");
     await user.type(within(dialog).getByLabelText("Initial password"), "short");
     await user.click(within(dialog).getByRole("button", {name: "Create"}));
     expect(await within(dialog).findByText("At least 12 characters")).toBeInTheDocument();
@@ -56,7 +57,12 @@ describe("the team", () => {
     await user.click(within(dialog).getByRole("button", {name: "Create"}));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const created = calls.find((c) => c.method === "POST");
-    expect(created?.body).toEqual({username: "bia", password: "a-long-password-1", profiles: ["admin"]});
+    expect(created?.body).toEqual({
+      username: "bia",
+      email: "bia@acme.test",
+      password: "a-long-password-1",
+      profiles: ["admin"],
+    });
     expect(created?.headers.get("X-Mado-CSRF")).toBe("csrf-1");
   });
 

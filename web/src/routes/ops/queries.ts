@@ -1,7 +1,10 @@
 import {infiniteQueryOptions, queryOptions} from "@tanstack/react-query";
-import {kanri} from "@/api/client";
+import {kagi, kanri} from "@/api/client";
 import {readData} from "@/api/problem";
+import type {components as KagiComponents} from "@/api/schema/kagi";
 import type {components} from "@/api/schema/kanri";
+
+type KagiSchemas = KagiComponents["schemas"];
 
 export type Tenant = components["schemas"]["TenantBody"];
 export type TenantStatus = Tenant["status"];
@@ -28,3 +31,44 @@ export const plansQuery = queryOptions({
   queryKey: ["kanri", "plans"],
   queryFn: () => readData(kanri.GET("/kanri/v1/plans")),
 });
+
+export type Onboarding = KagiSchemas["OnboardingBody"];
+export type OnboardingStatus = Onboarding["status"];
+export type NewOnboarding = KagiSchemas["CreateOnboardingPersonInputBody"];
+
+export function onboardingsQuery(tenantId: string) {
+  return infiniteQueryOptions({
+    queryKey: ["kagi", "onboardings", tenantId],
+    queryFn: ({pageParam}) =>
+      readData(
+        kagi.GET("/v1/tenants/{tenant_id}/onboarding/people", {
+          params: {path: {tenant_id: tenantId}, query: {limit: "50", cursor: pageParam || undefined}},
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => (last.page.has_more ? last.page.next_cursor : undefined),
+    enabled: tenantId !== "",
+  });
+}
+
+export function createOnboarding(tenantId: string, body: NewOnboarding) {
+  return readData(
+    kagi.POST("/v1/tenants/{tenant_id}/onboarding/people", {params: {path: {tenant_id: tenantId}}, body}),
+  );
+}
+
+export function reissueTemporaryPassword(tenantId: string, userId: string) {
+  return readData(
+    kagi.POST("/v1/tenants/{tenant_id}/onboarding/people/{user_id}/reissue", {
+      params: {path: {tenant_id: tenantId, user_id: userId}},
+    }),
+  );
+}
+
+export function cancelOnboarding(tenantId: string, userId: string) {
+  return readData(
+    kagi.POST("/v1/tenants/{tenant_id}/onboarding/people/{user_id}/cancel", {
+      params: {path: {tenant_id: tenantId, user_id: userId}},
+    }),
+  );
+}
