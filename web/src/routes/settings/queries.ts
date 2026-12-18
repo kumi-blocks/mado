@@ -75,3 +75,10 @@ export const brandingQuery = queryOptions({
   queryKey: ["kagi", "branding"],
   queryFn: () => readData(kagi.GET("/v1/branding")),
 });
+
+export type IdentityDomain = components["schemas"]["DomainBody"];
+
+export const identityDomainsQuery = queryOptions({
+  queryKey: ["kagi", "identity-domains"],
+  queryFn: () => readData(kagi.GET("/v1/identity-domains")),
+});

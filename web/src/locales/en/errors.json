@@ -30,5 +30,8 @@
   "KAGI-0023": "The second factor cannot be turned off in this organization.",
   "KAGI-0024": "Your organization does not allow signing in from this address. Ask an administrator to add it to the IP allowlist.",
   "KAGI-0025": "This change removes the address the app calls from. Keep it on the API list.",
-  "KAGI-0026": "The issuer does not answer its OpenID discovery document, or it names another issuer."
+  "KAGI-0026": "The issuer does not answer its OpenID discovery document, or it names another issuer.",
+  "KAGI-0040": "Another organization already verified this domain. Ask Kumi support if it is yours.",
+  "KAGI-0041": "This is a public email domain or a public suffix; add the organization's own domain.",
+  "KAGI-0042": "The TXT record is not in the domain's DNS yet. Publish it, wait for the DNS to update and verify again."
 }

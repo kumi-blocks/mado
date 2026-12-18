@@ -36,10 +36,11 @@ import {
   passwordRecoveryQuery,
   mfaPolicyQuery,
 } from "./queries";
+import {DomainsPanel} from "./DomainsPanel";
 import {ProvidersPanel} from "./ProvidersPanel";
 
 // SecuritySection is Settings > Security: the tenant's second factor, its IP allowlist, its password policy and
-// its single sign-on, each tab shown with its read operation and editable with its write one (ADR 32, point 5).
+// its single sign-on with its email domains, each tab shown with its read operation and editable with its write one (ADR 32, point 5).
 export function SecuritySection() {
   const {t} = useTranslation("settings");
   const me = useMe();
@@ -48,6 +49,7 @@ export function SecuritySection() {
     {key: "allowlist", operation: "kagi.getIpAllowlist", content: <AllowlistPanel />},
     {key: "password", operation: "kagi.getPasswordPolicy", content: <PasswordPanel />},
     {key: "sso", operation: "kagi.listIdentityProviders", content: <ProvidersPanel />},
+    {key: "domains", operation: "kagi.listIdentityDomains", content: <DomainsPanel />},
   ].filter((tab) => canCall(me, tab.operation));
   return (
     <>

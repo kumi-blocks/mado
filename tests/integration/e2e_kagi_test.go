@@ -136,6 +136,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"TENANCY_TENANT_ID="+k.platform.String(),
 		fmt.Sprintf("ADMIN_ADDR=127.0.0.1:%d", findFreePort(t)),
 		"KAGI_BRANDING_BUCKET="+kagiBrandingBucket,
+		fmt.Sprintf("KAGI_DNS_SERVER=127.0.0.1:%d", findFreePort(t)),
 		"STORAGE_PROVIDER=s3",
 		"STORAGE_S3_ENDPOINT="+storage.Endpoint,
 		"STORAGE_S3_REGION="+miniotest.Region,

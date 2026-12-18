@@ -176,6 +176,10 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		checkBrandLogo(t, b)
 	})
 
+	t.Run("the admin claims the organization's email domain in Settings > Security and gets its TXT record", func(t *testing.T) {
+		checkEmailDomain(t, b)
+	})
+
 	t.Run("the admin builds a tenant profile in the editor and gives it to a person", func(t *testing.T) {
 		b.clickLink(t, "Profiles")
 		b.waitText(t, "tenant-admin")
@@ -416,6 +420,30 @@ func checkBrandLogo(t *testing.T, b *e2eBrowser) {
 		t.Fatalf("the seal loads %q", seal)
 	}
 	b.shot(t, "10b-brand-logo")
+	b.clickDialogButton(t, "Close")
+}
+
+// checkEmailDomain claims a domain in Settings > Security > Domains: the real Kagi answers the TXT record to
+// publish, and "Verify now" reads a DNS that does not have it (ADR 34, point 6).
+func checkEmailDomain(t *testing.T, b *e2eBrowser) {
+	t.Helper()
+	b.clickButton(t, "Settings")
+	b.clickDialogButton(t, "Security")
+	b.click(t, `//*[@role="tab" and normalize-space()="Domains"]`)
+	b.waitText(t, "No domain yet")
+	b.clickDialogButton(t, "Add domain")
+	b.fill(t, "#domain-name", "Acme.test")
+	b.click(t, `(//*[@role="dialog"])[last()]//button[normalize-space()="Add domain"]`)
+	b.waitText(t, "_kumi-challenge.acme.test")
+	b.waitText(t, "Pending")
+	var value string
+	b.run(t, chromedp.Evaluate(`[...document.querySelectorAll("dd span.font-mono")].map((e) => e.textContent).find((v) => v.startsWith("kumi-verify=")) ?? ""`, &value))
+	if len(value) != len("kumi-verify=")+32 {
+		t.Fatalf("the TXT value shown = %q", value)
+	}
+	b.clickDialogButton(t, "Verify now")
+	b.waitText(t, "The TXT record is not in the domain's DNS yet")
+	b.shot(t, "10c-email-domain")
 	b.clickDialogButton(t, "Close")
 }
 

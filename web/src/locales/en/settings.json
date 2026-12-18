@@ -6,7 +6,8 @@
       "mfa": "Second factor",
       "allowlist": "IP allowlist",
       "password": "Password",
-      "sso": "Single sign-on"
+      "sso": "Single sign-on",
+      "domains": "Domains"
     }
   },
   "mfa": {
@@ -86,7 +87,7 @@
     "client_id": "Client ID",
     "client_secret": "Client secret",
     "directory_id": "Directory (tenant) ID",
-    "directoryHint": "The Microsoft Entra directory ID or domain. Leave empty to take any Microsoft account.",
+    "directoryHint": "The ID of the organization's Microsoft Entra directory (tenant), a UUID. Kagi takes only the accounts of that directory.",
     "redirect_uri": "Redirect URI",
     "redirectHint": "Register this redirect URI at the provider.",
     "secretKept": "Leave empty to keep the current secret",
@@ -99,6 +100,33 @@
     "edit": "Edit {{name}}",
     "deleteTitle": "Delete the identity provider {{name}}?",
     "emptyHint": "Add the organization's identity provider to let people sign in with it."
+  },
+  "domains": {
+    "title": "Email domains",
+    "description": "The organization's email domains. Kagi checks each one through a TXT record in its DNS before single sign-on takes its people.",
+    "domain": "Domain",
+    "domainHint": "Only this exact domain: add each subdomain on its own. Public email domains, as gmail.com, are refused.",
+    "status": "Status",
+    "statuses": {
+      "pending": "Pending",
+      "verified": "Verified",
+      "lost": "Lost"
+    },
+    "record": "TXT record",
+    "txtName": "Name",
+    "txtValue": "Value",
+    "new": "Add domain",
+    "newHint": "Kagi answers the TXT record to publish in the domain's DNS; then verify it.",
+    "claim": "Add domain",
+    "claimed": "Domain {{domain}} added: publish its TXT record, then verify it",
+    "verify": "Verify now",
+    "verified": "Domain {{domain}} verified",
+    "required": "Required",
+    "empty": "No domain yet",
+    "emptyHint": "Add the organization's email domain and prove it with a TXT record.",
+    "deleteTitle": "Remove the domain {{domain}}?",
+    "deleteConfirm": "Its people stop going to the organization's single sign-on, and another organization may verify it.",
+    "deleted": "Domain {{domain}} removed"
   },
   "brand": {
     "title": "Brand",

@@ -110,7 +110,7 @@ const providerTypes = {
       fields: [
         {name: "client_id", required: true, secret: false},
         {name: "client_secret", required: true, secret: true},
-        {name: "directory_id", required: false, secret: false},
+        {name: "directory_id", required: true, secret: false},
       ],
     },
   ],
@@ -197,6 +197,85 @@ describe("the single sign-on", () => {
     expect(
       within(dialog).queryByText("The issuer does not answer a valid OpenID discovery document"),
     ).not.toBeInTheDocument();
+  });
+});
+
+const domainOperations = [
+  "kagi.listIdentityDomains",
+  "kagi.claimIdentityDomain",
+  "kagi.verifyIdentityDomain",
+  "kagi.deleteIdentityDomain",
+];
+
+const acmeDomain = {
+  domain: "acme.com",
+  status: "pending",
+  txt_name: "_kumi-challenge.acme.com",
+  txt_value: "kumi-verify=0123456789abcdef0123456789abcdef",
+  created_at: "2026-12-18T12:00:00Z",
+};
+
+describe("the email domains", () => {
+  it("claims a domain, gives its TXT record to copy and verifies it once the record is there", async () => {
+    let domains: (typeof acmeDomain)[] = [];
+    let published = false;
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/identity-domains" && method === "GET") return {body: {data: domains}};
+      if (path === "/api/kagi/v1/identity-domains" && method === "POST") {
+        domains = [acmeDomain];
+        return {status: 201, body: acmeDomain};
+      }
+      if (path === "/api/kagi/v1/identity-domains/acme.com/verify" && method === "POST") {
+        if (!published) {
+          return {
+            status: 409,
+            body: {code: "KAGI-0042", title: "The domain does not answer the TXT record of its challenge", status: 409},
+          };
+        }
+        domains = [{...acmeDomain, status: "verified"}];
+        return {body: domains[0]};
+      }
+      return answerSecurity(method, path);
+    });
+    renderAt("/?settings=security", buildMe(domainOperations));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", {name: "Domains"}));
+    expect(await screen.findByText("No domain yet")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", {name: "Add domain"}));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", {name: "Add domain"}));
+    expect(await within(dialog).findByText("Required")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Domain"), "Acme.com");
+    await user.click(within(dialog).getByRole("button", {name: "Add domain"}));
+    await waitFor(() => expect(screen.queryByRole("dialog", {name: "Add domain"})).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({domain: "Acme.com"});
+
+    const table = await screen.findByRole("table");
+    expect(await within(table).findByText("Pending")).toBeInTheDocument();
+    expect(within(table).getByText("_kumi-challenge.acme.com")).toBeInTheDocument();
+    await user.click(within(table).getByRole("button", {name: "Copy Value"}));
+    expect(await navigator.clipboard.readText()).toBe(acmeDomain.txt_value);
+
+    await user.click(within(table).getByRole("button", {name: "Verify now"}));
+    expect(await screen.findByText(/The TXT record is not in the domain's DNS yet/)).toBeInTheDocument();
+    published = true;
+    await user.click(within(table).getByRole("button", {name: "Verify now"}));
+    expect(await within(table).findByText("Verified")).toBeInTheDocument();
+    expect(within(table).queryByRole("button", {name: "Verify now"})).not.toBeInTheDocument();
+  });
+
+  it("only lists the domains without the write operation", async () => {
+    stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/identity-domains" && method === "GET") return {body: {data: [acmeDomain]}};
+      return answerSecurity(method, path);
+    });
+    renderAt("/?settings=security", buildMe(["kagi.listIdentityDomains"]));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", {name: "Domains"}));
+    expect(await screen.findByText("acme.com")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Add domain"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Verify now"})).not.toBeInTheDocument();
   });
 });
 
