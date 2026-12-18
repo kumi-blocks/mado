@@ -20,7 +20,7 @@ import {isApiError, readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {kagi} from "@/api/client";
 import {useKeepDraft, useRestoredDraft} from "@/lib/draft";
-import {listMissingScopes, previewPages} from "@/lib/scopes";
+import {listMissingScopes, previewPages, withConsoleScope} from "@/lib/scopes";
 import {ProfileKind} from "./ProfilesPage";
 import {consoleCatalogQuery, PROFILE_IN_USE, profileQuery, type ProfileInput, type TenantProfile} from "./queries";
 import {ScopeGrid} from "./ScopeGrid";
@@ -189,7 +189,9 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, onSubmi
   const restored = useRestoredDraft(draftKey, isProfileDraft);
   const [name, setName] = useState(restored?.name ?? profile?.name ?? "");
   const [description, setDescription] = useState(restored?.description ?? profile?.description ?? "");
-  const [scopes, setScopes] = useState<string[]>(restored?.scopes ?? profile?.scopes ?? []);
+  const [scopes, setScopes] = useState<string[]>(
+    () => restored?.scopes ?? profile?.scopes ?? (readOnly ? [] : withConsoleScope(me, [])),
+  );
   const [checked, setChecked] = useState(false);
   useKeepDraft(draftKey, {name, description, scopes} satisfies ProfileDraft);
   const creating = profile === undefined;
@@ -202,7 +204,7 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, onSubmi
   const submit = () => {
     setChecked(true);
     if ((creating && !namePattern.test(name)) || scopes.length === 0) return;
-    onSubmit({name: creating ? name : (profile?.name ?? ""), description, scopes});
+    onSubmit({name: creating ? name : (profile?.name ?? ""), description, scopes: withConsoleScope(me, scopes)});
   };
 
   return (

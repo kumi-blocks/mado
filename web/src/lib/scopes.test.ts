@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vitest";
 import {buildMe} from "@/test/render";
-import {buildScopeTables, listOfferedModules, previewPages, type ScopeEntry} from "./scopes";
+import {buildScopeTables, listOfferedModules, previewPages, type ScopeEntry, withConsoleScope} from "./scopes";
 
 function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
   return {
@@ -80,5 +80,13 @@ describe("the profile editor's grid", () => {
       "ledgers",
       "team",
     ]);
+  });
+
+  it("keeps the scope the console reads the contract with in every profile the editor may give it to", () => {
+    expect(withConsoleScope({...me, scopes: ["kanri:tenant:read"]}, ["kura:ledgers:read"])).toEqual([
+      "kanri:tenant:read",
+      "kura:ledgers:read",
+    ]);
+    expect(withConsoleScope(me, ["kura:ledgers:read"])).toEqual(["kura:ledgers:read"]);
   });
 });

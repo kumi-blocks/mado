@@ -8,7 +8,7 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {useMe} from "@/api/session";
-import {baseActions, buildScopeTables, type ScopeCell} from "@/lib/scopes";
+import {baseActions, buildScopeTables, consoleScope, type ScopeCell} from "@/lib/scopes";
 import {consoleCatalogQuery, scopeCatalogQuery} from "./queries";
 
 interface ScopeGridProps {
@@ -107,8 +107,11 @@ interface ScopeCheckboxProps {
 function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheckboxProps) {
   const {t} = useTranslation("org");
   const notHeld = cell.blocked === "notHeld";
-  const disabled = readOnly || (notHeld && !checked);
-  const title = notHeld ? `${cell.scope.description} — ${t("profiles.notHeld")}` : cell.scope.description;
+  const required = cell.scope.name === consoleScope && checked;
+  const disabled = readOnly || required || (notHeld && !checked);
+  let title = cell.scope.description;
+  if (required) title = `${title} — ${t("profiles.consoleNeeds")}`;
+  else if (notHeld) title = `${title} — ${t("profiles.notHeld")}`;
   return (
     <Label className="flex items-center gap-1.5 font-normal" title={title}>
       <Checkbox

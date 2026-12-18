@@ -13,6 +13,16 @@ export type ConsoleCatalog = MadoSchemas["schemas"]["CatalogOutputBody"];
 
 const alwaysThere = new Set(["kagi", "kanri"]);
 
+// consoleScope is what the console reads the tenant's contract with: without it a person sees no product, so every
+// profile made in the editor keeps it.
+export const consoleScope = "kanri:tenant:read";
+
+// withConsoleScope adds consoleScope to the scopes of a profile when the editor may give it.
+export function withConsoleScope(me: Me, scopes: string[]): string[] {
+  if (scopes.includes(consoleScope) || !(me.scopes ?? []).includes(consoleScope)) return scopes;
+  return [...scopes, consoleScope].toSorted();
+}
+
 export type Blocked = "notHeld" | null;
 
 export interface ScopeCell {
