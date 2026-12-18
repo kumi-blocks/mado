@@ -19,7 +19,7 @@ export function AccountPage() {
   const {t} = useTranslation("ledger");
   const {t: tc} = useTranslation();
   const me = useMe();
-  const {tenant, accountId} = useParams({from: "/t/$tenant/ledger/accounts/$accountId"});
+  const {accountId} = useParams({from: "/console/ledger/accounts/$accountId"});
   const {data: account, error, isPending} = useQuery(accountQuery(accountId));
   const balances = useQuery({...balancesQuery(accountId), enabled: canCall(me, "kura.listBalances")});
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
@@ -33,7 +33,7 @@ export function AccountPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/ledger/$ledgerId" params={{tenant, ledgerId: account.ledger_id}}>
+        <Link to="/ledger/$ledgerId" params={{ledgerId: account.ledger_id}}>
           <ArrowLeftIcon />
           {tc("actions.back")}
         </Link>
@@ -98,7 +98,6 @@ export function AccountPage() {
 
 function StatementCard({accountId, asset, scale}: {accountId: string; asset: string; scale: number}) {
   const {t} = useTranslation("ledger");
-  const {tenant} = useParams({from: "/t/$tenant"});
   const {data, error, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     statementQuery(accountId, asset),
   );
@@ -125,8 +124,8 @@ function StatementCard({accountId, asset, scale}: {accountId: string; asset: str
               <TableRow key={entry.entry_id}>
                 <TableCell>
                   <Link
-                    to="/t/$tenant/ledger/transactions/$transactionId"
-                    params={{tenant, transactionId: entry.transaction_id}}
+                    to="/ledger/transactions/$transactionId"
+                    params={{transactionId: entry.transaction_id}}
                     className="hover:underline"
                   >
                     {formatDate(entry.created_at)}

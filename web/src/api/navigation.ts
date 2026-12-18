@@ -1,19 +1,46 @@
-// Full page moves: the login and the logout go through the BFF and Kagi, out of the SPA.
+import {bff} from "./client";
+
+// Full page moves to the console's own sign-in, so the session of the page starts anew.
+
+const prefillKey = "mado.sign-in.email";
+
+let signedInEmail = "";
+
+// setSignedInEmail keeps the email of /bff/me, to fill the sign-in when the console asks for it again.
+export function setSignedInEmail(email: string) {
+  signedInEmail = email;
+}
 
 export function readCurrentPath(): string {
   return window.location.pathname + window.location.search;
 }
 
-export function buildLoginURL(tenant: string, returnTo?: string): string {
-  const query = new URLSearchParams({tenant});
-  if (returnTo) {
-    query.set("return_to", returnTo);
+export function buildSignInURL(returnTo?: string): string {
+  if (!returnTo || returnTo === "/") {
+    return "/sign-in";
   }
-  return `/bff/login?${query}`;
+  return `/sign-in?${new URLSearchParams({return_to: returnTo})}`;
 }
 
-export function buildStepUpURL(returnTo: string): string {
-  return `/bff/login?${new URLSearchParams({step_up: "1", return_to: returnTo})}`;
+// readPrefilledEmail answers the email signInAgain left for the sign-in, kept until the sign-in is done.
+export function readPrefilledEmail(): string {
+  return window.sessionStorage.getItem(prefillKey) ?? "";
+}
+
+export function forgetPrefilledEmail() {
+  window.sessionStorage.removeItem(prefillKey);
+}
+
+// signInAgain ends the session and opens the sign-in with the same email, for an action that asks for a second
+// factor the session does not have (MADO-0001, ADR 30).
+export function signInAgain(returnTo: string) {
+  if (signedInEmail) {
+    window.sessionStorage.setItem(prefillKey, signedInEmail);
+  }
+  void bff
+    .POST("/bff/logout")
+    .catch(() => undefined)
+    .finally(() => goTo(buildSignInURL(returnTo)));
 }
 
 export function goTo(url: string) {

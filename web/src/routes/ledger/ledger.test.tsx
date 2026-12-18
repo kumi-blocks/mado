@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
-import {screen} from "@testing-library/react";
+import {screen, waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
+import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 const ledger = {id: "l-1", name: "Main", timezone: "UTC", created_at: "2026-12-01T10:00:00Z", version: 1};
 
@@ -34,7 +34,7 @@ describe("the ledger", () => {
       if (path.startsWith("/api/kura/kura/v1/accounts")) return {body: {data: [], page: {has_more: false}}};
       return undefined;
     });
-    renderAt(`/t/${TENANT}/ledger/l-1`, buildMe(["kura.getLedger", "kura.listTransactions", "kura.createTransaction"]));
+    renderAt(`/ledger/l-1`, buildMe(["kura.getLedger", "kura.listTransactions", "kura.createTransaction"]));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("tab", {name: "Transactions"}));
     expect(await screen.findByText("Top up")).toBeInTheDocument();
@@ -48,10 +48,10 @@ describe("the ledger", () => {
       if (path.startsWith("/api/kura/kura/v1/")) return {body: {data: [], page: {has_more: false}}};
       return undefined;
     });
-    renderAt(`/t/${TENANT}/ledger/l-1`, buildMe(["kura.getLedger", "kura.listTransactions"], {mfa: false}));
+    renderAt(`/ledger/l-1`, buildMe(["kura.getLedger", "kura.listTransactions"], {mfa: false}));
     vi.stubGlobal("location", {
       origin: window.location.origin,
-      pathname: `/t/${TENANT}/ledger/l-1`,
+      pathname: `/ledger/l-1`,
       search: "",
       assign,
     });
@@ -59,6 +59,6 @@ describe("the ledger", () => {
     await user.click(await screen.findByRole("tab", {name: "Transactions"}));
     expect(screen.queryByRole("button", {name: "New transaction"})).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", {name: "Sign in with a second factor to post"}));
-    expect(assign).toHaveBeenCalledWith(`/bff/login?step_up=1&return_to=%2Ft%2F${TENANT}%2Fledger%2Fl-1`);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Fledger%2Fl-1"));
   });
 });

@@ -27,7 +27,7 @@ import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {kanri} from "@/api/client";
-import {buildStepUpURL, goTo, readCurrentPath} from "@/api/navigation";
+import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
@@ -39,7 +39,7 @@ export function TenantPage() {
   const {t} = useTranslation("ops");
   const {t: tc} = useTranslation();
   const me = useMe();
-  const {tenant, tenantId} = useParams({from: "/t/$tenant/ops/tenants/$tenantId"});
+  const {tenantId} = useParams({from: "/console/ops/tenants/$tenantId"});
   const {data, error, isPending} = useQuery(tenantQuery(tenantId));
   const [closeRequest, setCloseRequest] = useState<CloseRequest | null>(null);
 
@@ -50,7 +50,7 @@ export function TenantPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/ops/tenants" params={{tenant}}>
+        <Link to="/ops/tenants">
           <ArrowLeftIcon />
           {tc("actions.back")}
         </Link>
@@ -61,7 +61,7 @@ export function TenantPage() {
         actions={
           data.status !== "closed" && (
             <Button variant="outline" asChild>
-              <Link to="/t/$tenant/ops/people" params={{tenant}} search={{tenant: data.id}}>
+              <Link to="/ops/people" search={{tenant: data.id}}>
                 <UserPlusIcon />
                 {t("people.add")}
               </Link>
@@ -210,7 +210,7 @@ function LifecycleCard({
             <ShieldCheckIcon />
             <AlertDescription className="flex flex-wrap items-center gap-3">
               {t("tenants.lifecycleMfa")}
-              <Button size="sm" variant="outline" onClick={() => goTo(buildStepUpURL(readCurrentPath()))}>
+              <Button size="sm" variant="outline" onClick={() => signInAgain(readCurrentPath())}>
                 {t("transactions.stepUp", {ns: "ledger"})}
               </Button>
             </AlertDescription>

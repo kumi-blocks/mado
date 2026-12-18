@@ -1,13 +1,12 @@
-import {createRootRouteWithContext, createRoute, createRouter, Outlet} from "@tanstack/react-router";
+import {createRootRouteWithContext, createRoute, createRouter, Outlet, redirect} from "@tanstack/react-router";
 import type {QueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {Toaster} from "@/components/ui/sonner";
 import {isApiError, SESSION_REQUIRED} from "@/api/problem";
-import {buildLoginURL, goTo} from "@/api/navigation";
 import {meQuery} from "@/api/session";
-import {LandingPage} from "@/routes/LandingPage";
 import {OverviewPage} from "@/routes/OverviewPage";
-import {TenantLayout} from "@/routes/TenantLayout";
+import {ConsoleLayout} from "@/routes/ConsoleLayout";
+import {SignInPage} from "@/routes/sign-in/SignInPage";
 import {AppPage} from "@/routes/org/AppPage";
 import {AppsPage} from "@/routes/org/AppsPage";
 import {UserPage} from "@/routes/org/UserPage";
@@ -48,24 +47,39 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: NotFound,
 });
 
-const landingRoute = createRoute({getParentRoute: () => rootRoute, path: "/", component: LandingPage});
-
-// The tenant routes need the session first: without one the browser goes to Kagi and comes back to the same page.
-const tenantRoute = createRoute({
+const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/t/$tenant",
-  beforeLoad: async ({context, params, location}) => {
+  path: "/sign-in",
+  component: SignInPage,
+  validateSearch: (search: Record<string, unknown>): {return_to?: string} =>
+    typeof search.return_to === "string" ? {return_to: search.return_to} : {},
+});
+
+// Links of the time the tenant was in the URL go to the same page without it (ADR 30, point 5).
+const legacyTenantRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/t/$",
+  beforeLoad: ({location}) => {
+    throw redirect({href: `/${location.pathname.split("/").slice(3).join("/")}`, replace: true});
+  },
+});
+
+// The console needs the session first: without one the browser goes to the sign-in and comes back to the same page.
+// The tenant is the session's, from /bff/me.
+const consoleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "console",
+  beforeLoad: async ({context, location}) => {
     try {
       await context.queryClient.ensureQueryData(meQuery);
     } catch (error) {
       if (isApiError(error, SESSION_REQUIRED)) {
-        goTo(buildLoginURL(params.tenant, location.href));
-        await new Promise(() => undefined);
+        throw redirect({to: "/sign-in", search: {return_to: location.href}});
       }
       throw error;
     }
   },
-  component: TenantLayout,
+  component: ConsoleLayout,
   errorComponent: ({error}) => (
     <div className="p-8">
       <ProblemAlert error={error} />
@@ -73,66 +87,67 @@ const tenantRoute = createRoute({
   ),
 });
 
-const overviewRoute = createRoute({getParentRoute: () => tenantRoute, path: "/", component: OverviewPage});
-const usersRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/users", component: UsersPage});
-const userRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/users/$userId", component: UserPage});
-const appsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/apps", component: AppsPage});
-const appRoute = createRoute({getParentRoute: () => tenantRoute, path: "/org/apps/$appId", component: AppPage});
+const overviewRoute = createRoute({getParentRoute: () => consoleRoute, path: "/", component: OverviewPage});
+const usersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/users", component: UsersPage});
+const userRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/users/$userId", component: UserPage});
+const appsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/apps", component: AppsPage});
+const appRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/apps/$appId", component: AppPage});
 
-const ledgersRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ledger", component: LedgersPage});
-const assetsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ledger/assets", component: AssetsPage});
+const ledgersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger", component: LedgersPage});
+const assetsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/assets", component: AssetsPage});
 const accountRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/ledger/accounts/$accountId",
   component: AccountPage,
 });
 const transactionRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/ledger/transactions/$transactionId",
   component: TransactionPage,
 });
-const ledgerRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ledger/$ledgerId", component: LedgerPage});
+const ledgerRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/$ledgerId", component: LedgerPage});
 const subscriptionsRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/events/subscriptions",
   component: SubscriptionsPage,
 });
 const subscriptionRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/events/subscriptions/$subscriptionId",
   component: SubscriptionPage,
 });
-const eventsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/events", component: EventsPage});
+const eventsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/events", component: EventsPage});
 
-const tenantsRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ops/tenants", component: TenantsPage});
+const tenantsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/tenants", component: TenantsPage});
 const opsTenantRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/ops/tenants/$tenantId",
   component: TenantPage,
 });
-const plansRoute = createRoute({getParentRoute: () => tenantRoute, path: "/ops/plans", component: PlansPage});
+const plansRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/plans", component: PlansPage});
 const clientPeopleRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/ops/people",
   component: ClientPeoplePage,
   validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
     typeof search.tenant === "string" ? {tenant: search.tenant} : {},
 });
-const trailRoute = createRoute({getParentRoute: () => tenantRoute, path: "/audit", component: TrailPage});
+const trailRoute = createRoute({getParentRoute: () => consoleRoute, path: "/audit", component: TrailPage});
 const entryRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/audit/entries/$entryId",
   component: EntryPage,
 });
 const auditSettingsRoute = createRoute({
-  getParentRoute: () => tenantRoute,
+  getParentRoute: () => consoleRoute,
   path: "/audit/settings",
   component: SettingsPage,
 });
 
 export const routeTree = rootRoute.addChildren([
-  landingRoute,
-  tenantRoute.addChildren([
+  signInRoute,
+  legacyTenantRoute,
+  consoleRoute.addChildren([
     overviewRoute,
     usersRoute,
     userRoute,

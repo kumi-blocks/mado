@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
+import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -34,7 +34,7 @@ describe("the events", () => {
       }
       return undefined;
     });
-    renderAt(`/t/${TENANT}/events/subscriptions`, buildMe(["nagare.listSubscriptions", "nagare.createSubscription"]));
+    renderAt(`/events/subscriptions`, buildMe(["nagare.listSubscriptions", "nagare.createSubscription"]));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name: "Create subscription"}));
     const dialog = await screen.findByRole("dialog");

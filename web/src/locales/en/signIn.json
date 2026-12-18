@@ -1,0 +1,45 @@
+{
+  "title": "Sign in to the Kumi console",
+  "subtitle": "One address for every organization: your email tells the console which one is yours.",
+  "email": "Email",
+  "emailHint": "The email your administrator registered for you",
+  "continue": "Continue",
+  "password": "Password",
+  "signIn": "Sign in",
+  "notYou": "Use another email",
+  "passwordChange": {
+    "title": "Choose your password",
+    "hint": "You signed in with a temporary password. Choose your own before you go on.",
+    "new": "New password",
+    "confirm": "Repeat the new password",
+    "mismatch": "The passwords are not the same",
+    "submit": "Change password"
+  },
+  "mfaSetup": {
+    "title": "Set up your second factor",
+    "hint": "Scan the QR code with an authenticator app, then type the 6-digit code it shows.",
+    "qr": "QR code of the authenticator",
+    "key": "Setup key",
+    "keyHint": "If you cannot scan it, type this key in the app.",
+    "start": "Show the QR code",
+    "code": "Code from the app",
+    "submit": "Verify"
+  },
+  "mfa": {
+    "title": "Second factor",
+    "hint": "Type the 6-digit code of your authenticator app.",
+    "code": "Code from the app",
+    "recoveryHint": "Type one of the recovery codes you saved when you set up the second factor.",
+    "recoveryCode": "Recovery code",
+    "useRecovery": "Use a recovery code",
+    "useCode": "Use the authenticator app",
+    "submit": "Verify"
+  },
+  "recovery": {
+    "title": "Save your recovery codes",
+    "hint": "Each code signs you in once if you lose your authenticator. They are shown only now: keep them somewhere safe.",
+    "codes": "Recovery codes",
+    "submit": "Continue to the console"
+  },
+  "restarted": "The sign-in expired. Start again with your email."
+}

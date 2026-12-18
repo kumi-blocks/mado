@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -26,7 +26,6 @@ import {SearchSelect} from "@/components/Picker";
 export function LedgersPage() {
   const {t} = useTranslation("ledger");
   const me = useMe();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(ledgersQuery);
   const ledgers = data?.pages.flatMap((page) => page.data) ?? [];
 
@@ -53,11 +52,7 @@ export function LedgersPage() {
             {ledgers.map((ledger) => (
               <TableRow key={ledger.id}>
                 <TableCell>
-                  <Link
-                    to="/t/$tenant/ledger/$ledgerId"
-                    params={{tenant, ledgerId: ledger.id}}
-                    className="font-medium hover:underline"
-                  >
+                  <Link to="/ledger/$ledgerId" params={{ledgerId: ledger.id}} className="font-medium hover:underline">
                     {ledger.name}
                   </Link>
                 </TableCell>

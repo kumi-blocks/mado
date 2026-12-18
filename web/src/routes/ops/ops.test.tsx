@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
+import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 const customer = "0199bbbb-0000-7000-8000-000000000002";
 
@@ -49,7 +49,7 @@ describe("the operations area", () => {
       if (method === "GET" && path === `/api/kanri/kanri/v1/tenants/${customer}`) return {body: tenant};
       return undefined;
     });
-    renderAt(`/t/${TENANT}/ops/tenants`, buildOperator());
+    renderAt(`/ops/tenants`, buildOperator());
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name: "Create tenant"}));
     const dialog = await screen.findByRole("dialog");
@@ -85,7 +85,7 @@ describe("the operations area", () => {
       }
       return undefined;
     });
-    renderAt(`/t/${TENANT}/ops/tenants/${customer}`, buildOperator());
+    renderAt(`/ops/tenants/${customer}`, buildOperator());
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name: "Request close"}));
     const dialog = await screen.findByRole("dialog");
@@ -108,10 +108,10 @@ describe("the operations area", () => {
       }
       return undefined;
     });
-    renderAt(`/t/${TENANT}/ops/tenants/${customer}`, buildOperator({mfa: false}));
+    renderAt(`/ops/tenants/${customer}`, buildOperator({mfa: false}));
     vi.stubGlobal("location", {
       origin: window.location.origin,
-      pathname: `/t/${TENANT}/ops/tenants/${customer}`,
+      pathname: `/ops/tenants/${customer}`,
       search: "",
       assign,
     });
@@ -121,8 +121,6 @@ describe("the operations area", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", {name: "Suspend"}));
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-    expect(assign).toHaveBeenCalledWith(
-      `/bff/login?step_up=1&return_to=${encodeURIComponent(`/t/${TENANT}/ops/tenants/${customer}`)}`,
-    );
+    expect(assign).toHaveBeenCalledWith(`/sign-in?return_to=${encodeURIComponent(`/ops/tenants/${customer}`)}`);
   });
 });

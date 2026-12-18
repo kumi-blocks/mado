@@ -19,7 +19,7 @@ import {FormDialog} from "@/components/FormDialog";
 import {EmptyRow, LoadMore} from "@/components/LoadMore";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {kura} from "@/api/client";
-import {buildStepUpURL, goTo, readCurrentPath} from "@/api/navigation";
+import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
@@ -29,7 +29,7 @@ import {showCreated} from "@/lib/projection";
 
 export function LedgerPage() {
   const {t} = useTranslation("ledger");
-  const {ledgerId} = useParams({from: "/t/$tenant/ledger/$ledgerId"});
+  const {ledgerId} = useParams({from: "/console/ledger/$ledgerId"});
   const {data: ledger, error, isPending} = useQuery(ledgerQuery(ledgerId));
   if (isPending) return <Skeleton className="h-64 w-full" />;
   if (error) return <ProblemAlert error={error} />;
@@ -55,7 +55,6 @@ export function LedgerPage() {
 function AccountsTab({ledgerId}: {ledgerId: string}) {
   const {t} = useTranslation("ledger");
   const me = useMe();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     accountsQuery(ledgerId),
   );
@@ -83,8 +82,8 @@ function AccountsTab({ledgerId}: {ledgerId: string}) {
               <TableRow key={account.id}>
                 <TableCell>
                   <Link
-                    to="/t/$tenant/ledger/accounts/$accountId"
-                    params={{tenant, accountId: account.id}}
+                    to="/ledger/accounts/$accountId"
+                    params={{accountId: account.id}}
                     className="font-medium hover:underline"
                   >
                     {account.name}
@@ -199,7 +198,6 @@ function CreateAccountDialog({ledgerId}: {ledgerId: string}) {
 function TransactionsTab({ledgerId}: {ledgerId: string}) {
   const {t} = useTranslation("ledger");
   const me = useMe();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     transactionsQuery(ledgerId),
   );
@@ -209,7 +207,7 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
     action = <TransactionDialog ledgerId={ledgerId} />;
   } else if (!me.mfa) {
     action = (
-      <Button variant="outline" onClick={() => goTo(buildStepUpURL(readCurrentPath()))}>
+      <Button variant="outline" onClick={() => signInAgain(readCurrentPath())}>
         <ShieldCheckIcon />
         {t("transactions.stepUp")}
       </Button>
@@ -236,8 +234,8 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
               <TableRow key={transaction.id}>
                 <TableCell>
                   <Link
-                    to="/t/$tenant/ledger/transactions/$transactionId"
-                    params={{tenant, transactionId: transaction.id}}
+                    to="/ledger/transactions/$transactionId"
+                    params={{transactionId: transaction.id}}
                     className="font-medium hover:underline"
                   >
                     {formatDate(transaction.created_at)}

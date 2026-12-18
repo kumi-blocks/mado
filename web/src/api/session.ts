@@ -1,6 +1,7 @@
 import {queryOptions, useQuery} from "@tanstack/react-query";
 import {bff, setCSRFToken} from "./client";
-import {readData} from "./problem";
+import {setSignedInEmail} from "./navigation";
+import {readData, sendCommand} from "./problem";
 import type {components} from "./schema/mado";
 
 export type Me = components["schemas"]["MeBody"];
@@ -10,6 +11,7 @@ export const meQuery = queryOptions({
   queryFn: async (): Promise<Me> => {
     const me = await readData(bff.GET("/bff/me"));
     setCSRFToken(me.csrf_token);
+    setSignedInEmail(me.user.email);
     return me;
   },
   staleTime: 60_000,
@@ -19,7 +21,7 @@ export const meQuery = queryOptions({
 export function useMe(): Me {
   const {data} = useQuery(meQuery);
   if (!data) {
-    throw new Error("useMe needs the tenant route, which loads /bff/me first");
+    throw new Error("useMe needs the console route, which loads /bff/me first");
   }
   return data;
 }
@@ -37,6 +39,5 @@ export function readTenantLabel(me: Me, platformName: string): string {
 }
 
 export async function logout() {
-  const {logout_url: logoutURL} = await readData(bff.POST("/bff/logout"));
-  return logoutURL;
+  await sendCommand(bff.POST("/bff/logout"));
 }

@@ -1,7 +1,8 @@
 import {afterEach, assert, describe, expect, it, vi} from "vitest";
 import {bff, CSRF_HEADER, kagi, setCSRFToken} from "./client";
 import {ApiError, isApiError, readData, STEP_UP_REQUIRED} from "./problem";
-import {leaveForLogin, readTenantFromPath} from "@/queryClient";
+import {leaveForLogin} from "@/queryClient";
+import {buildSignInURL, forgetPrefilledEmail, readPrefilledEmail, setSignedInEmail} from "./navigation";
 import {stubFetch} from "@/test/render";
 
 afterEach(() => {
@@ -41,27 +42,33 @@ describe("the client", () => {
   });
 });
 
-describe("leaving for the login", () => {
-  it("asks Kagi for the second factor and comes back to the same page", () => {
+describe("leaving for the sign-in", () => {
+  it("ends the session and signs in again with the same email when an action needs the second factor", async () => {
     const assign = vi.fn<(url: string) => void>();
-    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/t/x/org/users", search: "?a=1", assign});
+    const calls = stubFetch(({path}) => (path === "/bff/logout" ? {status: 204} : undefined));
+    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/org/users", search: "?a=1", assign});
+    setSignedInEmail("ana@acme.test");
     expect(leaveForLogin(new ApiError(401, {code: STEP_UP_REQUIRED}))).toBe(true);
-    expect(assign).toHaveBeenCalledWith("/bff/login?step_up=1&return_to=%2Ft%2Fx%2Forg%2Fusers%3Fa%3D1");
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Forg%2Fusers%3Fa%3D1"));
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /bff/logout"]);
+    expect(readPrefilledEmail()).toBe("ana@acme.test");
+    forgetPrefilledEmail();
+    expect(readPrefilledEmail()).toBe("");
   });
 
-  it("signs in again to the tenant of the URL when the session ended", () => {
+  it("signs in again and comes back to the same page when the session ended", () => {
     const assign = vi.fn<(url: string) => void>();
-    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/t/abc/org/apps", search: "", assign});
+    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/org/apps", search: "", assign});
     expect(leaveForLogin(new ApiError(401, {code: "MADO-0002"}))).toBe(true);
-    expect(assign).toHaveBeenCalledWith("/bff/login?tenant=abc&return_to=%2Ft%2Fabc%2Forg%2Fapps");
+    expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Forg%2Fapps");
   });
 
   it("leaves any other error to the page", () => {
     expect(leaveForLogin(new ApiError(409, {code: "KAGI-0102"}))).toBe(false);
   });
 
-  it("reads the tenant of a console path", () => {
-    expect(readTenantFromPath("/t/0199-a/org")).toBe("0199-a");
-    expect(readTenantFromPath("/")).toBe("");
+  it("opens the sign-in without a return to the root", () => {
+    expect(buildSignInURL("/")).toBe("/sign-in");
+    expect(buildSignInURL()).toBe("/sign-in");
   });
 });

@@ -1,19 +1,18 @@
 import {type ReactNode} from "react";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {LogOut, ShieldAlert, ShieldCheck} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Separator} from "@/components/ui/separator";
 import {logout, readTenantLabel, useMe} from "@/api/session";
 import {usePersonName} from "@/lib/people";
-import {goTo} from "@/api/navigation";
+import {buildSignInURL, goTo} from "@/api/navigation";
 import {buildMenu} from "@/lib/nav";
 import {notifyProblem} from "@/components/ProblemAlert";
 
 export function Shell({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const me = useMe();
-  const {tenant} = useParams({strict: false});
   const menu = buildMenu(me);
   const tokenName = me.user.name !== me.user.subject ? me.user.name : "";
   const personName = usePersonName(me, tokenName ? "" : me.user.subject);
@@ -21,7 +20,8 @@ export function Shell({children}: {children: ReactNode}) {
 
   const signOut = async () => {
     try {
-      goTo(await logout());
+      await logout();
+      goTo(buildSignInURL());
     } catch (error) {
       notifyProblem(error, t);
     }
@@ -50,7 +50,6 @@ export function Shell({children}: {children: ReactNode}) {
                   <li key={item.key}>
                     <Link
                       to={item.to}
-                      params={{tenant: tenant ?? me.tenant_id}}
                       activeOptions={{exact: item.key === "overview"}}
                       className="block rounded-md px-2 py-1.5 text-sm hover:bg-accent data-[status=active]:bg-accent data-[status=active]:font-medium"
                     >

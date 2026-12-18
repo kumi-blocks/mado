@@ -23,7 +23,7 @@ export function UserPage() {
   const {t} = useTranslation("org");
   const {t: tc} = useTranslation();
   const me = useMe();
-  const {tenant, userId} = useParams({from: "/t/$tenant/org/users/$userId"});
+  const {userId} = useParams({from: "/console/org/users/$userId"});
   const queryClient = useQueryClient();
   const {data: user, error, isPending} = useQuery(userQuery(userId));
 
@@ -52,7 +52,7 @@ export function UserPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/org/users" params={{tenant}}>
+        <Link to="/org/users">
           <ArrowLeft />
           {tc("actions.back")}
         </Link>

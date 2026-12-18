@@ -22,7 +22,7 @@ export function EntryPage() {
   const {t} = useTranslation("audit");
   const {t: tc} = useTranslation();
   const me = useMe();
-  const {tenant, entryId} = useParams({from: "/t/$tenant/audit/entries/$entryId"});
+  const {entryId} = useParams({from: "/console/audit/entries/$entryId"});
   const {data: entry, error, isPending} = useQuery(entryQuery(entryId));
   const verify = useMutation({
     mutationFn: () =>
@@ -50,7 +50,7 @@ export function EntryPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/audit" params={{tenant}}>
+        <Link to="/audit">
           <ArrowLeftIcon />
           {tc("actions.back")}
         </Link>

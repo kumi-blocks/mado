@@ -1,22 +1,16 @@
 import {QueryCache, QueryClient} from "@tanstack/react-query";
 import {isApiError, SESSION_REQUIRED, STEP_UP_REQUIRED} from "@/api/problem";
-import {buildLoginURL, buildStepUpURL, goTo, readCurrentPath} from "@/api/navigation";
+import {buildSignInURL, goTo, readCurrentPath, signInAgain} from "@/api/navigation";
 
-export function readTenantFromPath(pathname: string): string {
-  const match = /^\/t\/([^/]+)/.exec(pathname);
-  return match ? decodeURIComponent(match[1]) : "";
-}
-
-// leaveForLogin sends the browser to Kagi when the session ended or the action needs a second factor, and answers
-// whether it did. Queries reach it through the cache, actions through notifyProblem.
+// leaveForLogin sends the browser to the console's sign-in when the session ended or the action needs a second
+// factor, and answers whether it did. Queries reach it through the cache, actions through notifyProblem.
 export function leaveForLogin(error: unknown): boolean {
   if (isApiError(error, STEP_UP_REQUIRED)) {
-    goTo(buildStepUpURL(readCurrentPath()));
+    signInAgain(readCurrentPath());
     return true;
   }
   if (isApiError(error, SESSION_REQUIRED)) {
-    const tenant = readTenantFromPath(window.location.pathname);
-    goTo(tenant ? buildLoginURL(tenant, readCurrentPath()) : "/");
+    goTo(buildSignInURL(readCurrentPath()));
     return true;
   }
   return false;

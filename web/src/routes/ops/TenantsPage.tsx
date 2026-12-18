@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {Link, useNavigate, useParams} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
 import {Badge} from "@/components/ui/badge";
@@ -34,7 +34,6 @@ export function TenantStatusBadge({status}: {status: TenantStatus}) {
 export function TenantsPage() {
   const {t} = useTranslation("ops");
   const me = useMe();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(tenantsQuery);
   const tenants = data?.pages.flatMap((page) => page.tenants ?? []) ?? [];
 
@@ -64,11 +63,7 @@ export function TenantsPage() {
             {tenants.map((row) => (
               <TableRow key={row.id}>
                 <TableCell>
-                  <Link
-                    to="/t/$tenant/ops/tenants/$tenantId"
-                    params={{tenant, tenantId: row.id}}
-                    className="font-medium hover:underline"
-                  >
+                  <Link to="/ops/tenants/$tenantId" params={{tenantId: row.id}} className="font-medium hover:underline">
                     {row.name}
                   </Link>
                   <span className="block font-mono text-xs text-muted-foreground">{row.id}</span>
@@ -93,7 +88,6 @@ function CreateTenantDialog() {
   const {t} = useTranslation("ops");
   const {t: tv} = useTranslation("org");
   const {t: tc} = useTranslation();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -114,7 +108,7 @@ function CreateTenantDialog() {
       setOpen(false);
       toast.success(t("tenants.created", {name: created.name}));
       await queryClient.invalidateQueries({queryKey: ["kanri", "tenants"]});
-      await navigate({to: "/t/$tenant/ops/tenants/$tenantId", params: {tenant, tenantId: created.id}});
+      await navigate({to: "/ops/tenants/$tenantId", params: {tenantId: created.id}});
     },
     onError: (error) => notifyProblem(error, tc),
   });

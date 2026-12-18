@@ -32,7 +32,7 @@ export function SubscriptionPage() {
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const {tenant, subscriptionId} = useParams({from: "/t/$tenant/events/subscriptions/$subscriptionId"});
+  const {subscriptionId} = useParams({from: "/console/events/subscriptions/$subscriptionId"});
   const {data: subscription, error, isPending} = useQuery(subscriptionQuery(subscriptionId));
   const [secret, setSecret] = useState("");
   const writable = canCall(me, "nagare.updateSubscription");
@@ -85,7 +85,7 @@ export function SubscriptionPage() {
     toast.success(t("subscriptions.deleted"));
     queryClient.removeQueries({queryKey: subscriptionQuery(subscriptionId).queryKey});
     await queryClient.invalidateQueries({queryKey: ["nagare", "subscriptions"], exact: true});
-    await navigate({to: "/t/$tenant/events/subscriptions", params: {tenant}});
+    await navigate({to: "/events/subscriptions"});
   };
 
   if (isPending) return <Skeleton className="h-64 w-full" />;
@@ -94,7 +94,7 @@ export function SubscriptionPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/events/subscriptions" params={{tenant}}>
+        <Link to="/events/subscriptions">
           <ArrowLeftIcon />
           {tc("actions.back")}
         </Link>

@@ -24,7 +24,7 @@ export function TransactionPage() {
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const {tenant, transactionId} = useParams({from: "/t/$tenant/ledger/transactions/$transactionId"});
+  const {transactionId} = useParams({from: "/console/ledger/transactions/$transactionId"});
   const {data: transaction, error, isPending} = useQuery(transactionQuery(transactionId));
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
   const [key, renewKey] = useIdempotencyKey();
@@ -41,8 +41,8 @@ export function TransactionPage() {
       toast.success(t("transactions.reversed"));
       await queryClient.invalidateQueries({queryKey: ["kura"]});
       await navigate({
-        to: "/t/$tenant/ledger/transactions/$transactionId",
-        params: {tenant, transactionId: reversal.id},
+        to: "/ledger/transactions/$transactionId",
+        params: {transactionId: reversal.id},
       });
     } catch (failure) {
       notifyProblem(failure, tc);
@@ -58,7 +58,7 @@ export function TransactionPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/ledger/$ledgerId" params={{tenant, ledgerId: transaction.ledger_id}}>
+        <Link to="/ledger/$ledgerId" params={{ledgerId: transaction.ledger_id}}>
           <ArrowLeftIcon />
           {tc("actions.back")}
         </Link>
@@ -106,8 +106,8 @@ export function TransactionPage() {
                   <TableRow key={`${entry.account_id}/${index}`}>
                     <TableCell>
                       <Link
-                        to="/t/$tenant/ledger/accounts/$accountId"
-                        params={{tenant, accountId: entry.account_id}}
+                        to="/ledger/accounts/$accountId"
+                        params={{accountId: entry.account_id}}
                         className="font-mono text-xs hover:underline"
                       >
                         {entry.account_id}
@@ -134,13 +134,12 @@ export function TransactionPage() {
 }
 
 function TransactionLink({label, transactionId}: {label: string; transactionId: string}) {
-  const {tenant} = useParams({from: "/t/$tenant"});
   return (
     <span>
       <span className="text-muted-foreground">{label}: </span>
       <Link
-        to="/t/$tenant/ledger/transactions/$transactionId"
-        params={{tenant, transactionId}}
+        to="/ledger/transactions/$transactionId"
+        params={{transactionId}}
         className="font-mono text-xs hover:underline"
       >
         {transactionId}

@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
 import {Badge} from "@/components/ui/badge";
@@ -28,7 +28,6 @@ export function SubscriptionStatus({subscription}: {subscription: Subscription})
 export function SubscriptionsPage() {
   const {t} = useTranslation("events");
   const me = useMe();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(subscriptionsQuery);
   const subscriptions = data?.pages.flatMap((page) => page.data) ?? [];
 
@@ -57,8 +56,8 @@ export function SubscriptionsPage() {
               <TableRow key={subscription.id}>
                 <TableCell>
                   <Link
-                    to="/t/$tenant/events/subscriptions/$subscriptionId"
-                    params={{tenant, subscriptionId: subscription.id}}
+                    to="/events/subscriptions/$subscriptionId"
+                    params={{subscriptionId: subscription.id}}
                     className="font-medium hover:underline"
                   >
                     {subscription.url}

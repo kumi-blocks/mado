@@ -23,7 +23,7 @@ export function AppPage() {
   const {t: tc} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
-  const {tenant, appId} = useParams({from: "/t/$tenant/org/apps/$appId"});
+  const {appId} = useParams({from: "/console/org/apps/$appId"});
   const queryClient = useQueryClient();
   const {data: app, error, isPending} = useQuery(appQuery(appId));
 
@@ -37,7 +37,7 @@ export function AppPage() {
     toast.success(t("apps.deleted", {name: app?.name}));
     queryClient.removeQueries({queryKey: appQuery(appId).queryKey});
     await queryClient.invalidateQueries({queryKey: ["kagi", "apps"], exact: true});
-    await navigate({to: "/t/$tenant/org/apps", params: {tenant}});
+    await navigate({to: "/org/apps"});
   };
 
   if (isPending) return <Skeleton className="h-64 w-full" />;
@@ -46,7 +46,7 @@ export function AppPage() {
   return (
     <>
       <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/t/$tenant/org/apps" params={{tenant}}>
+        <Link to="/org/apps">
           <ArrowLeft />
           {tc("actions.back")}
         </Link>

@@ -14,7 +14,7 @@ export function buildMe(operations: string[], overrides: Partial<Me> = {}): Me {
   return {
     tenant_id: TENANT,
     area: "tenant",
-    user: {subject: "user-1", name: "Test Admin"},
+    user: {subject: "user-1", name: "Test Admin", email: "admin@acme.test"},
     mfa: true,
     csrf_token: "csrf-1",
     expires_at: "2026-12-17T20:00:00Z",
@@ -57,10 +57,13 @@ export function stubFetch(handler: Handler): Call[] {
   return calls;
 }
 
-export function renderAt(path: string, me: Me) {
+// renderAt opens the console at path, signed in as me; without me, as a browser with no session.
+export function renderAt(path: string, me?: Me) {
   const queryClient = createQueryClient();
-  queryClient.setQueryData(meQuery.queryKey, me);
-  setCSRFToken(me.csrf_token);
+  if (me) {
+    queryClient.setQueryData(meQuery.queryKey, me);
+    setCSRFToken(me.csrf_token);
+  }
   const router = createRouter({
     routeTree,
     context: {queryClient},

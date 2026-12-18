@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
+import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 const catalog = {
   modules: [{module: "kagi", block: "kagi", scopes: [{name: "kagi:users:read", description: "Read people"}]}],
@@ -36,7 +36,7 @@ describe("the team", () => {
         return {status: 201, body: {...ana, user_id: "u-2", username: "bia"}};
       return undefined;
     });
-    renderAt(`/t/${TENANT}/org/users`, buildMe(["kagi.listUsers", "kagi.createUser"]));
+    renderAt(`/org/users`, buildMe(["kagi.listUsers", "kagi.createUser"]));
     expect(await screen.findByRole("link", {name: "ana"})).toBeInTheDocument();
 
     const user = userEvent.setup();
@@ -64,14 +64,14 @@ describe("the team", () => {
     stubFetch(({path}) =>
       path.startsWith("/api/kagi/v1/users") ? {body: {data: [ana], page: {has_more: false}}} : undefined,
     );
-    renderAt(`/t/${TENANT}/org/users`, buildMe(["kagi.listUsers"]));
+    renderAt(`/org/users`, buildMe(["kagi.listUsers"]));
     expect(await screen.findByRole("link", {name: "ana"})).toBeInTheDocument();
     expect(screen.queryByRole("button", {name: "Add person"})).not.toBeInTheDocument();
   });
 
   it("shows the problem of the product with its trace", async () => {
     stubFetch(() => ({status: 503, body: {code: "MADO-0007", title: "Unavailable", trace_id: "trace-7"}}));
-    renderAt(`/t/${TENANT}/org/users`, buildMe(["kagi.listUsers"]));
+    renderAt(`/org/users`, buildMe(["kagi.listUsers"]));
     expect(await screen.findByText("The product did not answer. Try again in a moment.")).toBeInTheDocument();
     expect(screen.getByText("trace-7")).toBeInTheDocument();
   });
@@ -85,7 +85,7 @@ describe("the apps", () => {
       if (method === "POST" && path === "/api/kagi/v1/apps") return {status: 201, body: {client_secret: "s3cret"}};
       return undefined;
     });
-    renderAt(`/t/${TENANT}/org/apps`, buildMe(["kagi.listApps", "kagi.createApp"]));
+    renderAt(`/org/apps`, buildMe(["kagi.listApps", "kagi.createApp"]));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name: "Create app"}));
     const dialog = await screen.findByRole("dialog");
@@ -96,18 +96,20 @@ describe("the apps", () => {
   });
 });
 
-describe("the tenant of the URL", () => {
-  it("is not opened by a session of another tenant", async () => {
-    stubFetch(() => undefined);
-    renderAt("/t/0199bbbb-0000-7000-8000-000000000002/org/users", buildMe(["kagi.listUsers"]));
-    expect(await screen.findByText("You are signed in to another organization")).toBeInTheDocument();
+describe("the menu", () => {
+  it("opens an old link with the tenant in the URL on the same page without it", async () => {
+    stubFetch(({path}) =>
+      path.startsWith("/api/kagi/v1/users") ? {body: {data: [], page: {has_more: false}}} : undefined,
+    );
+    const {router} = renderAt("/t/0199bbbb-0000-7000-8000-000000000002/org/users", buildMe(["kagi.listUsers"]));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/org/users"));
   });
 
   it("shows only the menu the session may use", async () => {
     stubFetch(({path}) =>
       path.startsWith("/api/kagi/v1/apps") ? {body: {data: [], page: {has_more: false}}} : undefined,
     );
-    renderAt(`/t/${TENANT}/org/apps`, buildMe(["kagi.listApps"]));
+    renderAt(`/org/apps`, buildMe(["kagi.listApps"]));
     const nav = await screen.findByRole("navigation");
     expect(within(nav).getByRole("link", {name: "Apps"})).toBeInTheDocument();
     expect(within(nav).queryByRole("link", {name: "Team"})).not.toBeInTheDocument();

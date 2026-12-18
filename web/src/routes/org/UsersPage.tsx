@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -35,7 +35,6 @@ export function UsersPage() {
   const {t} = useTranslation("org");
   const {t: tc} = useTranslation();
   const me = useMe();
-  const {tenant} = useParams({strict: false});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(usersQuery);
   const users = data?.pages.flatMap((page) => page.data ?? []) ?? [];
 
@@ -65,11 +64,7 @@ export function UsersPage() {
             {users.map((user) => (
               <TableRow key={user.user_id}>
                 <TableCell>
-                  <Link
-                    to="/t/$tenant/org/users/$userId"
-                    params={{tenant: tenant ?? me.tenant_id, userId: user.user_id}}
-                    className="font-medium hover:underline"
-                  >
+                  <Link to="/org/users/$userId" params={{userId: user.user_id}} className="font-medium hover:underline">
                     {user.username}
                   </Link>
                 </TableCell>

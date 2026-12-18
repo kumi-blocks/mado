@@ -20,7 +20,7 @@ export function OverviewPage() {
           </CardHeader>
           <CardContent className="grid gap-2 text-sm text-muted-foreground">
             <p>{t("overview.linkHint")}</p>
-            <CopyField value={`${window.location.origin}/t/${me.tenant_id}`} label={t("overview.link")} />
+            <CopyField value={window.location.origin} label={t("overview.link")} />
           </CardContent>
         </Card>
       )}

@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {useNavigate, useParams} from "@tanstack/react-router";
+import {useNavigate} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {Trash2Icon} from "lucide-react";
 import {Button} from "@/components/ui/button";
@@ -61,7 +61,6 @@ export function TransactionDialog({ledgerId}: {ledgerId: string}) {
   const {t: tc} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
@@ -89,8 +88,8 @@ export function TransactionDialog({ledgerId}: {ledgerId: string}) {
       ]);
       await queryClient.invalidateQueries({queryKey: ["kura", "balances"]});
       await navigate({
-        to: "/t/$tenant/ledger/transactions/$transactionId",
-        params: {tenant, transactionId: transaction.id},
+        to: "/ledger/transactions/$transactionId",
+        params: {transactionId: transaction.id},
       });
     },
     onError: (error) => notifyProblem(error, tc),

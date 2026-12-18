@@ -1,0 +1,165 @@
+import {afterEach, describe, expect, it, vi} from "vitest";
+import {screen, waitFor} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {CSRF_HEADER} from "@/api/client";
+import {renderAt, stubFetch, type Call} from "@/test/render";
+
+const email = "nova@acme.test";
+
+function stubLocation() {
+  const assign = vi.fn<(url: string) => void>();
+  vi.stubGlobal("location", {origin: window.location.origin, pathname: "/sign-in", search: "", assign});
+  return assign;
+}
+
+function answerSignIn(steps: Record<string, {status?: number; body?: unknown}>) {
+  let started = 0;
+  const calls = stubFetch(({method, path}) => {
+    if (method === "GET" && path.startsWith("/bff/sign-in")) {
+      started++;
+      return {body: {csrf_token: `login-csrf-${started}`}};
+    }
+    return steps[path.replace("/bff/sign-in/", "")];
+  });
+  return {calls, readStarts: () => started};
+}
+
+function readPosts(calls: Call[]) {
+  return calls.filter((c) => c.method === "POST").map((c) => [c.path, c.body, c.headers.get(CSRF_HEADER)]);
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.sessionStorage.clear();
+});
+
+describe("the sign-in of the console", () => {
+  it("changes a temporary password, enrolls the TOTP and shows the recovery codes once", async () => {
+    const assign = stubLocation();
+    const {calls} = answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false}},
+      password: {body: {next: "password_change", methods: ["app"]}},
+      "password-change": {body: {next: "mfa_setup", methods: ["app"]}},
+      "mfa/setup": {
+        body: {secret: "JBSWY3DPEHPK3PXP", otpauth_url: "otpauth://totp/Kumi:nova?secret=JBSWY3DPEHPK3PXP"},
+      },
+      "mfa/confirm": {body: {next: "done", recovery_codes: ["rec-1", "rec-2"], return_to: "/ledger"}},
+    });
+    renderAt("/sign-in?return_to=%2Fledger");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.type(await screen.findByLabelText("Password"), "temporary-1");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+
+    await user.type(await screen.findByLabelText("New password"), "a-long-new-password");
+    await user.type(screen.getByLabelText("Repeat the new password"), "a-long-new-pass");
+    expect(screen.getByText("The passwords are not the same")).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Change password"})).toBeDisabled();
+    await user.type(screen.getByLabelText("Repeat the new password"), "word");
+    await user.click(screen.getByRole("button", {name: "Change password"}));
+
+    await user.click(await screen.findByRole("button", {name: "Show the QR code"}));
+    expect(await screen.findByTitle("QR code of the authenticator")).toBeInTheDocument();
+    expect(screen.getByLabelText("Setup key")).toHaveValue("JBSWY3DPEHPK3PXP");
+    await user.type(screen.getByLabelText("Code from the app"), "123 456");
+    await user.click(screen.getByRole("button", {name: "Verify"}));
+
+    expect(await screen.findByText("Save your recovery codes")).toBeInTheDocument();
+    expect(screen.getByText("rec-1")).toBeInTheDocument();
+    expect(assign).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", {name: "Continue to the console"}));
+    expect(assign).toHaveBeenCalledWith("/ledger");
+
+    expect(calls[0].path).toBe("/bff/sign-in?return_to=%2Fledger");
+    expect(readPosts(calls)).toEqual([
+      ["/bff/sign-in/discover", {email}, "login-csrf-1"],
+      ["/bff/sign-in/password", {password: "temporary-1"}, "login-csrf-1"],
+      ["/bff/sign-in/password-change", {new_password: "a-long-new-password"}, "login-csrf-1"],
+      ["/bff/sign-in/mfa/setup", undefined, "login-csrf-1"],
+      ["/bff/sign-in/mfa/confirm", {passcode: "123456"}, "login-csrf-1"],
+    ]);
+  });
+
+  it("says a wrong password without saying whether the email exists", async () => {
+    stubLocation();
+    answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false}},
+      password: {status: 400, body: {code: "MADO-0005", title: "Sign-in failed", status: 400}},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.type(await screen.findByLabelText("Password"), "wrong");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+    expect(await screen.findByText("Check the email and the password and try again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+
+  it("starts over from the email when the sign-in expired", async () => {
+    stubLocation();
+    const {calls, readStarts} = answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false}},
+      password: {status: 400, body: {code: "MADO-0011", title: "Sign-in expired, start again", status: 400}},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.type(await screen.findByLabelText("Password"), "late");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+    expect(await screen.findByText("The sign-in expired. Start again with your email.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue(email);
+    await waitFor(() => expect(readStarts()).toBe(2));
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await screen.findByLabelText("Password");
+    expect(
+      calls
+        .filter((c) => c.path === "/bff/sign-in/discover")
+        .at(-1)
+        ?.headers.get(CSRF_HEADER),
+    ).toBe("login-csrf-2");
+  });
+
+  it("fills the email the console asked for again and takes a recovery code", async () => {
+    const assign = stubLocation();
+    window.sessionStorage.setItem("mado.sign-in.email", email);
+    const {calls} = answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false}},
+      password: {body: {next: "mfa", methods: ["app"]}},
+      "mfa/verify": {body: {next: "done", return_to: "/"}},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    expect(await screen.findByLabelText("Email")).toHaveValue(email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.type(await screen.findByLabelText("Password"), "secret");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+    await user.click(await screen.findByRole("button", {name: "Use a recovery code"}));
+    await user.type(screen.getByLabelText("Recovery code"), "rec-1");
+    await user.click(screen.getByRole("button", {name: "Verify"}));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
+    expect(calls.at(-1)?.body).toEqual({recovery_code: "rec-1"});
+    expect(window.sessionStorage.getItem("mado.sign-in.email")).toBeNull();
+  });
+
+  it("sends a browser without a session from the console to the sign-in and back", async () => {
+    stubLocation();
+    stubFetch(({path}) => {
+      if (path === "/bff/me")
+        return {status: 401, body: {code: "MADO-0002", title: "Sign in to the console", status: 401}};
+      if (path.startsWith("/bff/sign-in")) return {body: {csrf_token: "login-csrf"}};
+      return undefined;
+    });
+    const {router} = renderAt("/ledger");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
+    expect(router.state.location.search).toEqual({return_to: "/ledger"});
+    expect(await screen.findByText("Sign in to the Kumi console")).toBeInTheDocument();
+  });
+});

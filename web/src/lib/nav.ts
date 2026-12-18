@@ -20,22 +20,22 @@ const sections: NavSection[] = [
   {
     key: "home",
     label: "nav.overview",
-    items: [{key: "overview", label: "nav.overview", to: "/t/$tenant"}],
+    items: [{key: "overview", label: "nav.overview", to: "/"}],
   },
   {
     key: "organization",
     label: "nav.organization",
     items: [
-      {key: "team", label: "nav.team", to: "/t/$tenant/org/users", operation: "kagi.listUsers"},
-      {key: "apps", label: "nav.apps", to: "/t/$tenant/org/apps", operation: "kagi.listApps"},
+      {key: "team", label: "nav.team", to: "/org/users", operation: "kagi.listUsers"},
+      {key: "apps", label: "nav.apps", to: "/org/apps", operation: "kagi.listApps"},
     ],
   },
   {
     key: "ledger",
     label: "nav.ledger",
     items: [
-      {key: "ledgers", label: "nav.ledgers", to: "/t/$tenant/ledger", operation: "kura.listLedgers"},
-      {key: "assets", label: "nav.assets", to: "/t/$tenant/ledger/assets", operation: "kura.listAssets"},
+      {key: "ledgers", label: "nav.ledgers", to: "/ledger", operation: "kura.listLedgers"},
+      {key: "assets", label: "nav.assets", to: "/ledger/assets", operation: "kura.listAssets"},
     ],
   },
   {
@@ -45,21 +45,21 @@ const sections: NavSection[] = [
       {
         key: "subscriptions",
         label: "nav.subscriptions",
-        to: "/t/$tenant/events/subscriptions",
+        to: "/events/subscriptions",
         operation: "nagare.listSubscriptions",
       },
-      {key: "stream", label: "nav.stream", to: "/t/$tenant/events", operation: "nagare.listEvents"},
+      {key: "stream", label: "nav.stream", to: "/events", operation: "nagare.listEvents"},
     ],
   },
   {
     key: "audit",
     label: "nav.audit",
     items: [
-      {key: "trail", label: "nav.trail", to: "/t/$tenant/audit", operation: "kiroku.listEntries"},
+      {key: "trail", label: "nav.trail", to: "/audit", operation: "kiroku.listEntries"},
       {
         key: "auditSettings",
         label: "nav.auditSettings",
-        to: "/t/$tenant/audit/settings",
+        to: "/audit/settings",
         operation: "kiroku.getSettings",
       },
     ],
@@ -68,9 +68,9 @@ const sections: NavSection[] = [
     key: "operations",
     label: "nav.operations",
     items: [
-      {key: "tenants", label: "nav.tenants", to: "/t/$tenant/ops/tenants", operation: "kanri.listTenants"},
-      {key: "plans", label: "nav.plans", to: "/t/$tenant/ops/plans", operation: "kanri.listPlans"},
-      {key: "people", label: "nav.clientPeople", to: "/t/$tenant/ops/people", operation: "kanri.createTenant"},
+      {key: "tenants", label: "nav.tenants", to: "/ops/tenants", operation: "kanri.listTenants"},
+      {key: "plans", label: "nav.plans", to: "/ops/plans", operation: "kanri.listPlans"},
+      {key: "people", label: "nav.clientPeople", to: "/ops/people", operation: "kanri.createTenant"},
     ],
   },
 ];

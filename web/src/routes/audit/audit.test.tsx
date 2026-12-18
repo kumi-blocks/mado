@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 import {screen, waitFor} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
+import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 const entry = {
   id: "e-1",
@@ -29,7 +29,7 @@ describe("the audit trail", () => {
       if (path.startsWith("/api/kiroku/kiroku/v1/entries?")) return {body: {data: [entry], page: {has_more: false}}};
       return undefined;
     });
-    renderAt(`/t/${TENANT}/audit`, buildMe(["kiroku.listEntries"]));
+    renderAt(`/audit`, buildMe(["kiroku.listEntries"]));
     const user = userEvent.setup();
     expect(await screen.findByText("Person added")).toBeInTheDocument();
     expect(screen.getAllByText("Test Admin").length).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe("the audit trail", () => {
       }
       return undefined;
     });
-    renderAt(`/t/${TENANT}/audit/entries/e-1`, buildMe(["kiroku.getEntry", "kiroku.verifyEntry"]));
+    renderAt(`/audit/entries/e-1`, buildMe(["kiroku.getEntry", "kiroku.verifyEntry"]));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", {name: "Verify"}));
     expect(

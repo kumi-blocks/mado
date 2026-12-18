@@ -27,18 +27,7 @@
     "signOut": "Sign out",
     "mfa": "Signed in with a second factor",
     "noMfa": "Signed in without a second factor",
-    "otherTenant": "You are signed in to another organization",
-    "otherTenantDetail": "This link opens organization {{tenant}}. Sign in to it to go on.",
-    "signInHere": "Sign in to this organization",
     "someone": "Signed in"
-  },
-  "landing": {
-    "title": "Sign in to the Kumi console",
-    "tenant": "Organization ID",
-    "tenantHint": "The ID your administrator sent you, such as 0199...",
-    "continue": "Continue",
-    "last": "Continue with your last organization",
-    "loginError": "The sign-in did not finish. Start again."
   },
   "overview": {
     "title": "Overview",
@@ -48,8 +37,8 @@
     "notInstalled": "Not installed",
     "usageBlocked": "Usage blocked",
     "contractUnavailable": "The contract could not be read, so only the organization is shown.",
-    "link": "Sign-in page of this organization",
-    "linkHint": "Send this link to the people of the organization: it opens the sign-in of this organization, with email and password."
+    "link": "Address of the console",
+    "linkHint": "Send this address to the people of the organization: they sign in with their email, and the console finds the organization."
   },
   "actions": {
     "save": "Save",

@@ -1,6 +1,6 @@
 import {type FormEvent, useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {DownloadIcon} from "lucide-react";
 import {Badge} from "@/components/ui/badge";
@@ -50,7 +50,6 @@ export function buildFilter(draft: FilterDraft): EntryFilter {
 export function TrailPage() {
   const {t} = useTranslation("audit");
   const me = useMe();
-  const {tenant} = useParams({from: "/t/$tenant"});
   const [draft, setDraft] = useState(emptyDraft);
   const [filter, setFilter] = useState<EntryFilter>({});
   const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
@@ -155,11 +154,7 @@ export function TrailPage() {
             {entries.map((entry) => (
               <TableRow key={entry.id}>
                 <TableCell>
-                  <Link
-                    to="/t/$tenant/audit/entries/$entryId"
-                    params={{tenant, entryId: entry.id}}
-                    className="hover:underline"
-                  >
+                  <Link to="/audit/entries/$entryId" params={{entryId: entry.id}} className="hover:underline">
                     {formatDate(entry.occurred_at)}
                   </Link>
                 </TableCell>
