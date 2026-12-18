@@ -73,14 +73,16 @@ func (m *memoryStore) DeleteExpired(context.Context, time.Time) (int64, error) {
 
 // fakeIdentity is Kagi's sign-in API: a temporary password, then the TOTP enrollment, then the code.
 type fakeIdentity struct {
-	tenant    ids.UUID
-	calls     []string
-	passwords []domain.PasswordSignIn
-	steps     []domain.FlowStep
-	answer    map[string]domain.SignInStep
-	refuse    map[string]error
-	exchanged []domain.CodeExchange
-	nonces    []string
+	tenant      ids.UUID
+	calls       []string
+	passwords   []domain.PasswordSignIn
+	steps       []domain.FlowStep
+	answer      map[string]domain.SignInStep
+	refuse      map[string]error
+	exchanged   []domain.CodeExchange
+	nonces      []string
+	resetEmails []string
+	resets      []domain.PasswordReset
 }
 
 func newFakeIdentity(tenant ids.UUID) *fakeIdentity {
@@ -131,6 +133,18 @@ func (f *fakeIdentity) ConfirmMFASetup(_ context.Context, r domain.FlowStep) (do
 func (f *fakeIdentity) VerifySignInMFA(_ context.Context, r domain.FlowStep) (domain.SignInStep, error) {
 	f.steps = append(f.steps, r)
 	return f.record("mfa/verify")
+}
+
+func (f *fakeIdentity) RequestPasswordReset(_ context.Context, _ domain.SignInClient, email string) error {
+	f.resetEmails = append(f.resetEmails, email)
+	_, err := f.record("password-reset")
+	return err
+}
+
+func (f *fakeIdentity) ConfirmPasswordReset(_ context.Context, r domain.PasswordReset) error {
+	f.resets = append(f.resets, r)
+	_, err := f.record("password-reset/confirm")
+	return err
 }
 
 func (f *fakeIdentity) ExchangeCode(_ context.Context, c domain.CodeExchange) (domain.TokenSet, error) {

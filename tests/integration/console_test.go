@@ -319,6 +319,53 @@ func TestASignInStepFromAnotherBrowserOrSiteIsRefused(t *testing.T) {
 	}
 }
 
+func TestAForgottenPasswordIsResetWithTheLinkThenSignsIn(t *testing.T) {
+	h := newHarness(t)
+	email := h.addPerson(ids.NewV7(), "user-1")
+	b := h.newBrowser()
+	b.startSignIn("")
+	if status, body := b.step("discover", `{"email":"`+email+`"}`); status != http.StatusOK || body["password_reset"] != true {
+		t.Fatalf("discover = %d %v", status, body)
+	}
+	for _, to := range []string{"nobody@acme.test", email} {
+		if status, body := b.step("password-reset", `{"email":"`+to+`"}`); status != http.StatusAccepted || body != nil {
+			t.Fatalf("reset of %s = %d %v", to, status, body)
+		}
+	}
+	tokens := h.kagi.readResetTokens(email)
+	if len(tokens) != 1 {
+		t.Fatalf("links sent = %v", tokens)
+	}
+
+	link := h.newBrowser()
+	link.startSignIn("")
+	checkResetLink(t, link, tokens[0])
+
+	link.step("discover", `{"email":"`+email+`"}`)
+	if status, body := link.step("password", `{"password":"secret-user-1-new"}`); status != http.StatusOK || body["next"] != "mfa" {
+		t.Fatalf("sign-in with the new password = %d %v", status, body)
+	}
+	checkNothingLeaked(t, h, "secret-user-1-new", tokens[0])
+}
+
+func checkResetLink(t *testing.T, link *browser, token string) {
+	t.Helper()
+	if status, body := link.step("password-reset/confirm", `{"reset_token":"`+token+`","new_password":"short"}`); status != http.StatusBadRequest || body["code"] != "MADO-0016" {
+		t.Fatalf("a short password = %d %v", status, body)
+	}
+	if status, body := link.step("password-reset/confirm", `{"reset_token":"`+token+`","new_password":"secret-user-1-new"}`); status != http.StatusNoContent {
+		t.Fatalf("confirm = %d %v", status, body)
+	}
+	if status, body := link.step("password-reset/confirm", `{"reset_token":"`+token+`","new_password":"secret-user-1-again"}`); status != http.StatusBadRequest || body["code"] != "MADO-0018" {
+		t.Fatalf("the link again = %d %v", status, body)
+	}
+	status, body, _ := link.call(call{method: http.MethodPost, path: "/bff/sign-in/password-reset/confirm",
+		body: `{"reset_token":"x","new_password":"secret-user-1-new"}`, header: map[string]string{"Origin": "https://evil.test", httpapi.CSRFHeader: link.loginCSRF}})
+	if status != http.StatusForbidden || body["code"] != "MADO-0003" {
+		t.Errorf("from another origin = %d %v", status, body)
+	}
+}
+
 func TestTheSignInRefusesAReturnOutsideTheConsole(t *testing.T) {
 	h := newHarness(t)
 	if status := h.newBrowser().startSignIn("https://evil.test"); status != http.StatusBadRequest {

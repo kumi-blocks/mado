@@ -19,4 +19,7 @@ var (
 	ErrPasswordRejected     = errs.Define("MADO-0016", "password_rejected", 400, 3, "Password does not meet the policy")
 )
 
-var ErrAddressNotAllowed = errs.Define("MADO-0017", "address_not_allowed", 403, 7, "The organization does not allow the console from this address")
+var (
+	ErrAddressNotAllowed = errs.Define("MADO-0017", "address_not_allowed", 403, 7, "The organization does not allow the console from this address")
+	ErrResetLinkExpired  = errs.Define("MADO-0018", "reset_link_expired", 400, 9, "The reset link expired or was already used")
+)

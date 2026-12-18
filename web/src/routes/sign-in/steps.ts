@@ -1,10 +1,11 @@
 import {queryOptions} from "@tanstack/react-query";
 import {bff, setCSRFToken} from "@/api/client";
-import {readData} from "@/api/problem";
+import {readData, sendCommand} from "@/api/problem";
 import type {components} from "@/api/schema/mado";
 
 export type SignInStep = components["schemas"]["SignInStepBody"];
 export type MFASetup = components["schemas"]["MFASetupOutputBody"];
+export type SignInMethods = components["schemas"]["DiscoverOutputBody"];
 
 // startSignInQuery opens the sign-in in this browser: the BFF sets the login cookie and answers the CSRF token every
 // step must carry (ADR 30, point 4).
@@ -44,4 +45,15 @@ export function confirmMFASetup(passcode: string) {
 
 export function verifyMFA(answer: {passcode: string} | {recovery_code: string}) {
   return readData(bff.POST("/bff/sign-in/mfa/verify", {body: answer}));
+}
+
+// requestPasswordReset asks for the reset link of the email; the BFF answers the same whether the account exists.
+export function requestPasswordReset(email: string) {
+  return sendCommand(bff.POST("/bff/sign-in/password-reset", {body: {email}}));
+}
+
+export function confirmPasswordReset(resetToken: string, newPassword: string) {
+  return sendCommand(
+    bff.POST("/bff/sign-in/password-reset/confirm", {body: {reset_token: resetToken, new_password: newPassword}}),
+  );
 }

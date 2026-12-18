@@ -52,5 +52,26 @@
     "copied": "Codes copied",
     "submit": "Continue to the console"
   },
+  "forgot": {
+    "link": "Forgot your password?",
+    "title": "Reset your password",
+    "hint": "We email you a link to choose a new password. It works once, for 30 minutes.",
+    "to": "Send the link to",
+    "submit": "Email me the link",
+    "sentTitle": "Check your email",
+    "sent": "If {{email}} has an account, a link to reset its password is on its way. It works once, for 30 minutes.",
+    "back": "Back to the sign-in"
+  },
+  "reset": {
+    "title": "Choose a new password",
+    "hint": "After the change, every session of your account ends and you sign in again with the new password.",
+    "submit": "Set the new password",
+    "doneTitle": "Password changed",
+    "done": "Your new password is set. Sign in with it.",
+    "signIn": "Go to the sign-in",
+    "expired": "This reset link expired or was already used. Ask for a new one from the sign-in.",
+    "again": "Ask for a new link",
+    "restarted": "The page waited too long. Set the password again."
+  },
   "restarted": "The sign-in expired. Start again with your email."
 }

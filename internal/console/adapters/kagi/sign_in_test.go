@@ -173,3 +173,40 @@ func TestACodeForAnythingButAConsoleAppIsRefused(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestThePasswordResetCallsKagiWithTheBrowserInTheAssertion(t *testing.T) {
+	client, calls := startSignInAPI(t, func(path string) (int, any) {
+		if path == pathDiscover {
+			return http.StatusOK, map[string]any{"password": true, "passkey": false, "password_reset": true}
+		}
+		return http.StatusAccepted, nil
+	})
+	ctx, browser := context.Background(), domain.SignInClient{IP: "203.0.113.9", UserAgent: "Firefox"}
+	if methods, err := client.DiscoverSignIn(ctx, browser, "ana@acme.test"); err != nil || !methods.PasswordReset {
+		t.Fatalf("discover = %+v %v", methods, err)
+	}
+	if err := client.RequestPasswordReset(ctx, browser, "ana@acme.test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.ConfirmPasswordReset(ctx, domain.PasswordReset{Client: browser, Token: "tok", NewPassword: "new pw"}); err != nil {
+		t.Fatal(err)
+	}
+	if (*calls)[1].path != pathPasswordReset || (*calls)[2].path != pathResetConfirm {
+		t.Fatalf("calls = %+v", *calls)
+	}
+	checkSignInCalls(t, *calls, []map[string]any{
+		{"email": "ana@acme.test"},
+		{"email": "ana@acme.test"},
+		{"reset_token": "tok", "new_password": "new pw"},
+	})
+}
+
+func TestAUsedResetLinkReadsAsExpired(t *testing.T) {
+	client, _ := startSignInAPI(t, func(string) (int, any) {
+		return http.StatusUnauthorized, map[string]any{"code": "KAGI-0027"}
+	})
+	err := client.ConfirmPasswordReset(context.Background(), domain.PasswordReset{Token: "tok", NewPassword: "pw"})
+	if !errs.HasCode(err, domain.ErrResetLinkExpired) {
+		t.Fatalf("err = %v", err)
+	}
+}

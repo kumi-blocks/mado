@@ -25,6 +25,8 @@ type SignInHandlers struct {
 	MFASetup       *command.SetUpMFA
 	MFAConfirm     *command.ConfirmMFA
 	MFAVerify      *command.VerifyMFA
+	PasswordReset  *command.RequestPasswordReset
+	ResetConfirm   *command.ConfirmPasswordReset
 }
 
 type StartSignInInput struct {
@@ -52,9 +54,23 @@ type SSOBody struct {
 
 type DiscoverOutput struct {
 	Body struct {
-		Password bool     `json:"password" doc:"The email signs in with a password; also true for an email Kagi does not know"`
-		SSO      *SSOBody `json:"sso" doc:"Single sign-on of the organization, when it has one"`
-		Passkey  bool     `json:"passkey" doc:"The email may sign in with a passkey"`
+		Password      bool     `json:"password" doc:"The email signs in with a password; also true for an email Kagi does not know"`
+		SSO           *SSOBody `json:"sso" doc:"Single sign-on of the organization, when it has one"`
+		Passkey       bool     `json:"passkey" doc:"The email may sign in with a passkey"`
+		PasswordReset bool     `json:"password_reset" doc:"The installation sends reset links: show \"Forgot password\"; the same for every email"`
+	}
+}
+
+type PasswordResetInput struct {
+	Body struct {
+		Email string `json:"email" format:"email" maxLength:"254" doc:"Email of the account to reset"`
+	}
+}
+
+type PasswordResetConfirmInput struct {
+	Body struct {
+		ResetToken  string `json:"reset_token" minLength:"1" maxLength:"100" doc:"Token of the reset link, from the fragment of its address"`
+		NewPassword string `json:"new_password" minLength:"1" maxLength:"1024" doc:"New password, checked against the organization's policy"`
 	}
 }
 
@@ -142,6 +158,16 @@ func (h SignInHandlers) Register(api huma.API) {
 		OperationID: "verifySignInMfa", Method: http.MethodPost, Path: SignInPrefix + "/mfa/verify", Tags: tags,
 		Summary: "Pass the second factor", Description: "The code of the authenticator or a recovery code; finishes the sign-in.",
 	}, declareStep(domain.ErrMFAFailed, domain.ErrLoginFailed)...), h.verifyMFA)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "requestPasswordReset", Method: http.MethodPost, Path: SignInPrefix + "/password-reset", Tags: tags,
+		Summary: "Ask for a reset link", DefaultStatus: http.StatusAccepted,
+		Description: "Always 202: Kagi emails the link to the account when there is one, and never says whether there is.",
+	}, declareStep(domain.ErrLoginFailed)...), h.requestReset)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "confirmPasswordReset", Method: http.MethodPost, Path: SignInPrefix + "/password-reset/confirm", Tags: tags,
+		Summary: "Set a new password with a reset link", DefaultStatus: http.StatusNoContent,
+		Description: "The link works once; the person's sessions end and the sign-in starts again with the new password.",
+	}, declareStep(domain.ErrResetLinkExpired, domain.ErrPasswordRejected)...), h.confirmReset)
 }
 
 func (h SignInHandlers) start(ctx context.Context, in *StartSignInInput) (*StartSignInOutput, error) {
@@ -173,7 +199,7 @@ func (h SignInHandlers) discover(ctx context.Context, in *DiscoverInput) (*Disco
 		return nil, err
 	}
 	out := &DiscoverOutput{}
-	out.Body.Password, out.Body.Passkey = methods.Password, methods.Passkey
+	out.Body.Password, out.Body.Passkey, out.Body.PasswordReset = methods.Password, methods.Passkey, methods.PasswordReset
 	if methods.SSO != nil {
 		out.Body.SSO = &SSOBody{ID: methods.SSO.ID, DisplayName: methods.SSO.DisplayName}
 	}
@@ -228,6 +254,15 @@ func (h SignInHandlers) verifyMFA(ctx context.Context, in *VerifyInput) (*SignIn
 	}
 	return answerStep(h.MFAVerify.Execute(ctx, command.FlowStepInput{Flow: flow, Client: ReadSignInClient(ctx),
 		Passcode: in.Body.Passcode, RecoveryCode: in.Body.RecoveryCode}))
+}
+
+func (h SignInHandlers) requestReset(ctx context.Context, in *PasswordResetInput) (*struct{}, error) {
+	return nil, h.PasswordReset.Execute(ctx, command.RequestPasswordResetInput{Client: ReadSignInClient(ctx), Email: in.Body.Email})
+}
+
+func (h SignInHandlers) confirmReset(ctx context.Context, in *PasswordResetConfirmInput) (*struct{}, error) {
+	return nil, h.ResetConfirm.Execute(ctx, command.ConfirmPasswordResetInput{Client: ReadSignInClient(ctx),
+		Token: in.Body.ResetToken, NewPassword: in.Body.NewPassword})
 }
 
 // answerStep opens the session in the browser once the sign-in is done, and drops the login cookie with it.

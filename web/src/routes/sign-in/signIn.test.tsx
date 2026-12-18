@@ -30,6 +30,7 @@ function readPosts(calls: Call[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.sessionStorage.clear();
 });
 
@@ -191,5 +192,99 @@ describe("the sign-in of the console", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
     expect(router.state.location.search).toEqual({return_to: "/ledger"});
     expect(await screen.findByText("Sign in to the Kumi console")).toBeInTheDocument();
+  });
+});
+
+describe("the password reset of the console", () => {
+  it("emails the link only when the installation sends them and says the same for every email", async () => {
+    stubLocation();
+    const {calls} = answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false, password_reset: true}},
+      "password-reset": {status: 202},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.click(await screen.findByRole("button", {name: "Forgot your password?"}));
+    expect(screen.getByRole("heading", {level: 1, name: "Reset your password"})).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Email me the link"}));
+    expect(await screen.findByRole("heading", {level: 1, name: "Check your email"})).toBeInTheDocument();
+    expect(screen.getByText(/If nova@acme.test has an account/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Back to the sign-in"}));
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    expect(readPosts(calls)).toEqual([
+      ["/bff/sign-in/discover", {email}, "login-csrf-1"],
+      ["/bff/sign-in/password-reset", {email}, "login-csrf-1"],
+    ]);
+  });
+
+  it("hides the link when the installation sends no reset email", async () => {
+    stubLocation();
+    answerSignIn({discover: {body: {password: true, sso: null, passkey: false, password_reset: false}}});
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await screen.findByLabelText("Password");
+    expect(screen.queryByRole("button", {name: "Forgot your password?"})).not.toBeInTheDocument();
+  });
+
+  it("sets the new password with the token of the link and drops it from the address", async () => {
+    const assign = vi.fn<(url: string) => void>();
+    vi.stubGlobal("location", {
+      origin: window.location.origin,
+      pathname: "/reset-password",
+      search: "",
+      hash: "#token=reset-token-1",
+      assign,
+    });
+    const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    const {calls} = answerSignIn({"password-reset/confirm": {status: 204}});
+    renderAt("/reset-password");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("heading", {level: 1, name: "Choose a new password"})).toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith(null, "", "/reset-password");
+    await user.type(screen.getByLabelText("New password"), "a-long-new-password");
+    await user.type(screen.getByLabelText("Repeat the new password"), "a-long-new-password");
+    await waitFor(() => expect(screen.getByRole("button", {name: "Set the new password"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Set the new password"}));
+    expect(await screen.findByRole("heading", {level: 1, name: "Password changed"})).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Go to the sign-in"}));
+    expect(assign).toHaveBeenCalledWith("/sign-in");
+    expect(readPosts(calls)).toEqual([
+      [
+        "/bff/sign-in/password-reset/confirm",
+        {reset_token: "reset-token-1", new_password: "a-long-new-password"},
+        "login-csrf-1",
+      ],
+    ]);
+  });
+
+  it("asks for a new link when the link was already used", async () => {
+    vi.stubGlobal("location", {
+      origin: window.location.origin,
+      pathname: "/reset-password",
+      search: "",
+      hash: "#token=used",
+    });
+    vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    answerSignIn({
+      "password-reset/confirm": {
+        status: 400,
+        body: {code: "MADO-0018", title: "The reset link expired or was already used", status: 400},
+      },
+    });
+    renderAt("/reset-password");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("New password"), "a-long-new-password");
+    await user.type(screen.getByLabelText("Repeat the new password"), "a-long-new-password");
+    await waitFor(() => expect(screen.getByRole("button", {name: "Set the new password"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Set the new password"}));
+    expect(await screen.findByText(/This reset link expired or was already used/)).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Ask for a new link"})).toBeInTheDocument();
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 });

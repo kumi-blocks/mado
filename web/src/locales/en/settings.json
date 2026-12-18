@@ -67,7 +67,7 @@
     "forbid_repeated_characters": "No repeated characters",
     "saved": "Password policy saved",
     "recovery": "Password recovery",
-    "recoveryHint": "Lets people reset a forgotten password by email.",
+    "recoveryHint": "Shows \"Forgot your password?\" on the sign-in: people get a reset link by email, from the installation's email provider.",
     "recoveryOn": "On",
     "recoveryOff": "Off",
     "recoverySaved": "Password recovery saved",
