@@ -299,6 +299,33 @@ components:
         - contracted
         - usage_blocked
       type: object
+    ResumeSignInOutputBody:
+      additionalProperties: false
+      properties:
+        csrf_token:
+          description: Send it in X-Mado-CSRF with every step of this sign-in
+          type: string
+        email:
+          description: Email the person typed
+          type: string
+        return_to:
+          description: Where to go once done
+          type: string
+        stage:
+          description: Step the sign-in is at
+          enum:
+            - email
+            - password
+            - password_change
+            - mfa_setup
+            - mfa
+            - sso
+          type: string
+      required:
+        - stage
+        - csrf_token
+        - return_to
+      type: object
     SSOBody:
       additionalProperties: false
       properties:
@@ -311,6 +338,15 @@ components:
       required:
         - id
         - display_name
+      type: object
+    SSOStartOutputBody:
+      additionalProperties: false
+      properties:
+        authorize_url:
+          description: "The provider's authorization request: send the browser there"
+          type: string
+      required:
+        - authorize_url
       type: object
     SignInStepBody:
       additionalProperties: false
@@ -1396,6 +1432,202 @@ paths:
         - MADO-0011
         - MADO-0013
         - MADO-0017
+  /bff/sign-in/flow:
+    get:
+      description: After the identity provider sent the browser back, the step of the sign-in of the login cookie and the CSRF token of its steps.
+      operationId: resumeSignIn
+      parameters:
+        - description: The login cookie of the sign-in
+          in: cookie
+          name: __Host-mado-login
+          schema:
+            description: The login cookie of the sign-in
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResumeSignInOutputBody"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0001:
+                  summary: Validation failed
+                  value:
+                    code: KUMI-0001
+                    status: 400
+                    title: Validation failed
+                    type: https://kumi.dev/errors/KUMI-0001
+                MADO-0011:
+                  summary: Sign-in expired, start again
+                  value:
+                    code: MADO-0011
+                    status: 400
+                    title: Sign-in expired, start again
+                    type: https://kumi.dev/errors/MADO-0011
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0001
+                          - MADO-0011
+                        type: string
+                    type: object
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0002:
+                  summary: Unauthenticated
+                  value:
+                    code: KUMI-0002
+                    status: 401
+                    title: Unauthenticated
+                    type: https://kumi.dev/errors/KUMI-0002
+                KUMI-0013:
+                  summary: Tenant not resolved
+                  value:
+                    code: KUMI-0013
+                    status: 401
+                    title: Tenant not resolved
+                    type: https://kumi.dev/errors/KUMI-0013
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0002
+                          - KUMI-0013
+                        type: string
+                    type: object
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0003:
+                  summary: Module not contracted
+                  value:
+                    code: KUMI-0003
+                    status: 403
+                    title: Module not contracted
+                    type: https://kumi.dev/errors/KUMI-0003
+                KUMI-0004:
+                  summary: Insufficient scope
+                  value:
+                    code: KUMI-0004
+                    status: 403
+                    title: Insufficient scope
+                    type: https://kumi.dev/errors/KUMI-0004
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0003
+                          - KUMI-0004
+                        type: string
+                    type: object
+          description: Forbidden
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0012:
+                  summary: Quota exceeded
+                  value:
+                    code: KUMI-0012
+                    status: 429
+                    title: Quota exceeded
+                    type: https://kumi.dev/errors/KUMI-0012
+                MADO-0013:
+                  summary: Too many sign-in attempts
+                  value:
+                    code: MADO-0013
+                    status: 429
+                    title: Too many sign-in attempts
+                    type: https://kumi.dev/errors/MADO-0013
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0012
+                          - MADO-0013
+                        type: string
+                    type: object
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0014:
+                  summary: Internal error
+                  value:
+                    code: KUMI-0014
+                    status: 500
+                    title: Internal error
+                    type: https://kumi.dev/errors/KUMI-0014
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0014
+                        type: string
+                    type: object
+          description: Internal Server Error
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0015:
+                  summary: Service unavailable
+                  value:
+                    code: KUMI-0015
+                    status: 503
+                    title: Service unavailable
+                    type: https://kumi.dev/errors/KUMI-0015
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0015
+                        type: string
+                    type: object
+          description: Service Unavailable
+      security:
+        - signInCookie: []
+      summary: Where the sign-in stands
+      tags:
+        - Sign-in
+      x-kumi-error-codes:
+        - KUMI-0001
+        - KUMI-0002
+        - KUMI-0003
+        - KUMI-0004
+        - KUMI-0012
+        - KUMI-0013
+        - KUMI-0014
+        - KUMI-0015
+        - MADO-0011
+        - MADO-0013
   /bff/sign-in/mfa/confirm:
     post:
       description: Finishes the sign-in and answers the recovery codes, once.
@@ -3130,6 +3362,260 @@ paths:
         - MADO-0016
         - MADO-0017
         - MADO-0018
+  /bff/sign-in/sso/start:
+    post:
+      description: "Answers the provider's address for the browser to go to, and sets the SSO cookie (SameSite=Lax, 10 min) the provider's return brings back to /bff/sso/callback. The SPA navigates there itself: a fetch cannot follow a redirect to another site."
+      operationId: startSsoSignIn
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SSOStartOutputBody"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0001:
+                  summary: Validation failed
+                  value:
+                    code: KUMI-0001
+                    status: 400
+                    title: Validation failed
+                    type: https://kumi.dev/errors/KUMI-0001
+                MADO-0011:
+                  summary: Sign-in expired, start again
+                  value:
+                    code: MADO-0011
+                    status: 400
+                    title: Sign-in expired, start again
+                    type: https://kumi.dev/errors/MADO-0011
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0001
+                          - MADO-0011
+                        type: string
+                    type: object
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0002:
+                  summary: Unauthenticated
+                  value:
+                    code: KUMI-0002
+                    status: 401
+                    title: Unauthenticated
+                    type: https://kumi.dev/errors/KUMI-0002
+                KUMI-0013:
+                  summary: Tenant not resolved
+                  value:
+                    code: KUMI-0013
+                    status: 401
+                    title: Tenant not resolved
+                    type: https://kumi.dev/errors/KUMI-0013
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0002
+                          - KUMI-0013
+                        type: string
+                    type: object
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0003:
+                  summary: Module not contracted
+                  value:
+                    code: KUMI-0003
+                    status: 403
+                    title: Module not contracted
+                    type: https://kumi.dev/errors/KUMI-0003
+                KUMI-0004:
+                  summary: Insufficient scope
+                  value:
+                    code: KUMI-0004
+                    status: 403
+                    title: Insufficient scope
+                    type: https://kumi.dev/errors/KUMI-0004
+                MADO-0003:
+                  summary: Request not sent by the console
+                  value:
+                    code: MADO-0003
+                    status: 403
+                    title: Request not sent by the console
+                    type: https://kumi.dev/errors/MADO-0003
+                MADO-0017:
+                  summary: The organization does not allow the console from this address
+                  value:
+                    code: MADO-0017
+                    status: 403
+                    title: The organization does not allow the console from this address
+                    type: https://kumi.dev/errors/MADO-0017
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0003
+                          - KUMI-0004
+                          - MADO-0003
+                          - MADO-0017
+                        type: string
+                    type: object
+          description: Forbidden
+        "409":
+          content:
+            application/problem+json:
+              examples:
+                MADO-0019:
+                  summary: The email's domain has no single sign-on
+                  value:
+                    code: MADO-0019
+                    status: 409
+                    title: The email's domain has no single sign-on
+                    type: https://kumi.dev/errors/MADO-0019
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - MADO-0019
+                        type: string
+                    type: object
+          description: Conflict
+        "429":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0012:
+                  summary: Quota exceeded
+                  value:
+                    code: KUMI-0012
+                    status: 429
+                    title: Quota exceeded
+                    type: https://kumi.dev/errors/KUMI-0012
+                MADO-0013:
+                  summary: Too many sign-in attempts
+                  value:
+                    code: MADO-0013
+                    status: 429
+                    title: Too many sign-in attempts
+                    type: https://kumi.dev/errors/MADO-0013
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0012
+                          - MADO-0013
+                        type: string
+                    type: object
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0014:
+                  summary: Internal error
+                  value:
+                    code: KUMI-0014
+                    status: 500
+                    title: Internal error
+                    type: https://kumi.dev/errors/KUMI-0014
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0014
+                        type: string
+                    type: object
+          description: Internal Server Error
+        "502":
+          content:
+            application/problem+json:
+              examples:
+                MADO-0007:
+                  summary: Product unavailable
+                  value:
+                    code: MADO-0007
+                    status: 502
+                    title: Product unavailable
+                    type: https://kumi.dev/errors/MADO-0007
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - MADO-0007
+                        type: string
+                    type: object
+          description: Bad Gateway
+        "503":
+          content:
+            application/problem+json:
+              examples:
+                KUMI-0015:
+                  summary: Service unavailable
+                  value:
+                    code: KUMI-0015
+                    status: 503
+                    title: Service unavailable
+                    type: https://kumi.dev/errors/KUMI-0015
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Problem"
+                  - properties:
+                      code:
+                        enum:
+                          - KUMI-0015
+                        type: string
+                    type: object
+          description: Service Unavailable
+      security:
+        - signInCookie: []
+      summary: Sign in through the organization's identity provider
+      tags:
+        - Sign-in
+      x-kumi-error-codes:
+        - KUMI-0001
+        - KUMI-0002
+        - KUMI-0003
+        - KUMI-0004
+        - KUMI-0012
+        - KUMI-0013
+        - KUMI-0014
+        - KUMI-0015
+        - MADO-0003
+        - MADO-0007
+        - MADO-0011
+        - MADO-0013
+        - MADO-0017
+        - MADO-0019
 tags:
   - description: The console session.
     name: Session
@@ -3232,3 +3718,7 @@ x-kumi-errors:
     name: reset_link_expired
     status: 400
     title: The reset link expired or was already used
+  - code: MADO-0019
+    name: sso_unavailable
+    status: 409
+    title: The email's domain has no single sign-on

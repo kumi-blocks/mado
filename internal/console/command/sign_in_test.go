@@ -83,6 +83,8 @@ type fakeIdentity struct {
 	nonces      []string
 	resetEmails []string
 	resets      []domain.PasswordReset
+	ssoStarts   []domain.SSOStart
+	ssoFinishes []domain.SSOFinish
 }
 
 func newFakeIdentity(tenant ids.UUID) *fakeIdentity {
@@ -91,6 +93,7 @@ func newFakeIdentity(tenant ids.UUID) *fakeIdentity {
 		"password-change": {Next: domain.StageMFASetup, Methods: []string{"app"}},
 		"mfa/confirm":     {Code: "code-1", TenantID: tenant, RecoveryCodes: []string{"r-1", "r-2"}},
 		"mfa/verify":      {Code: "code-2", TenantID: tenant},
+		"sso/finish":      {Next: domain.StageMFASetup, FlowToken: "flow-sso-2", Methods: []string{"app"}},
 	}}
 }
 
@@ -133,6 +136,19 @@ func (f *fakeIdentity) ConfirmMFASetup(_ context.Context, r domain.FlowStep) (do
 func (f *fakeIdentity) VerifySignInMFA(_ context.Context, r domain.FlowStep) (domain.SignInStep, error) {
 	f.steps = append(f.steps, r)
 	return f.record("mfa/verify")
+}
+
+func (f *fakeIdentity) StartSSOSignIn(_ context.Context, r domain.SSOStart) (domain.SSORedirect, error) {
+	f.ssoStarts = append(f.ssoStarts, r)
+	if _, err := f.record("sso/start"); err != nil {
+		return domain.SSORedirect{}, err
+	}
+	return domain.SSORedirect{AuthorizeURL: "https://idp.acme.test/authorize?state=state-1", FlowToken: "flow-sso", State: "state-1"}, nil
+}
+
+func (f *fakeIdentity) FinishSSOSignIn(_ context.Context, r domain.SSOFinish) (domain.SignInStep, error) {
+	f.ssoFinishes = append(f.ssoFinishes, r)
+	return f.record("sso/finish")
 }
 
 func (f *fakeIdentity) RequestPasswordReset(_ context.Context, _ domain.SignInClient, email string) error {

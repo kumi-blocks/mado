@@ -19,6 +19,7 @@ const (
 	SignInSecurityScheme = "signInCookie"
 	SessionCookie        = "__Host-mado"
 	SignInCookie         = "__Host-mado-login"
+	SSOCookie            = "__Host-mado-sso"
 	contentPolicy        = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; form-action 'self'"
 )
 

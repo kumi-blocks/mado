@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"crypto/subtle"
 	"time"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
@@ -15,13 +16,16 @@ const (
 	StagePasswordChange SignInStage = "password_change"
 	StageMFASetup       SignInStage = "mfa_setup"
 	StageMFA            SignInStage = "mfa"
+	StageSSO            SignInStage = "sso"
 	StageDone           SignInStage = "done"
 )
 
-// SignInFlow is a sign-in in flight. Only the hash of its id is stored; the id lives in the browser's login cookie.
-// Kagi's flow token stays here and never reaches the browser. The DPoP key of the session is born with the flow, so
-// Kagi binds the code to its thumbprint and only this flow redeems it (ADR 34, point 1; ADR 31).
+// SignInFlow is a sign-in in flight. Only the hash of its id is stored; the id lives in the browser's login cookie
+// and, while a request of the browser is read, in ID. Kagi's flow token stays here and never reaches the browser. The
+// DPoP key of the session is born with the flow, so Kagi binds the code to its thumbprint and only this flow redeems
+// it (ADR 34, point 1; ADR 31). On the way to the identity provider the flow keeps the hash of Kagi's state.
 type SignInFlow struct {
+	ID                 string
 	IDHash             []byte
 	CSRFToken          string
 	CodeVerifier       string
@@ -31,11 +35,19 @@ type SignInFlow struct {
 	Email              string
 	Stage              SignInStage
 	FlowToken          string
+	SSOStateHash       []byte
 	ReturnTo           string
 	CreatedAt          time.Time
 }
 
 func (f SignInFlow) IsExpired(now time.Time) bool { return now.Sub(f.CreatedAt) >= LoginLifetime }
+
+// HasSSOState compares the state the provider sent back with the one Kagi answered, in constant time, so the callback
+// of another browser's sign-in never reaches Kagi (ADR 34, point 1, step 4).
+func (f SignInFlow) HasSSOState(state string) bool {
+	return f.Stage == StageSSO && len(f.SSOStateHash) > 0 && state != "" &&
+		subtle.ConstantTimeCompare(HashSecret(state), f.SSOStateHash) == 1
+}
 
 // SignInClient is the browser behind a sign-in, which Kagi limits and audits by (ADR 30, point 4).
 type SignInClient struct {
@@ -64,6 +76,33 @@ type PasswordSignIn struct {
 	CodeChallenge string
 	Nonce         string
 	DPoPJkt       string
+}
+
+// SSOStart opens a sign-in through the tenant's identity provider: Kagi finds the provider again by the email's
+// verified domain, never by the caller (ADR 34, point 1, step 2).
+type SSOStart struct {
+	Client        SignInClient
+	Email         string
+	CodeChallenge string
+	Nonce         string
+	DPoPJkt       string
+}
+
+// SSORedirect is where the browser goes: the provider's authorization request, with Kagi's state, which the
+// callback compares, and the flow token the finish needs.
+type SSORedirect struct {
+	AuthorizeURL string
+	FlowToken    string
+	State        string
+}
+
+// SSOFinish is what the provider sent back to the callback: its code, or its error, for Kagi's audit.
+type SSOFinish struct {
+	Client    SignInClient
+	FlowToken string
+	State     string
+	Code      string
+	Error     string
 }
 
 // FlowStep is one step of a sign-in Kagi already started, named by its flow token.

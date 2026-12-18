@@ -165,6 +165,7 @@ func (g *SignInGuard) admit(r *http.Request) (domain.SignInFlow, error) {
 	if token == "" || subtle.ConstantTimeCompare([]byte(token), []byte(flow.CSRFToken)) != 1 {
 		return domain.SignInFlow{}, errs.New(domain.ErrCSRFRejected, "the CSRF token is missing or wrong")
 	}
+	flow.ID = cookie.Value
 	return flow, nil
 }
 

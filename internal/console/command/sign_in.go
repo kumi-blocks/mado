@@ -106,7 +106,7 @@ func (uc *DiscoverSignIn) Execute(ctx context.Context, in DiscoverSignInInput) (
 		return domain.SignInMethods{}, err
 	}
 	flow := in.Flow
-	flow.Email, flow.Stage, flow.FlowToken = email, domain.StagePassword, ""
+	flow.Email, flow.Stage, flow.FlowToken, flow.SSOStateHash = email, domain.StagePassword, "", nil
 	if err = uc.deps.Flows.UpdateSignInFlow(ctx, flow); err != nil {
 		return domain.SignInMethods{}, err
 	}
@@ -138,9 +138,10 @@ func NewSubmitPassword(deps LoginDeps) *SubmitPassword {
 }
 
 // Execute sends the email and the password to Kagi with the flow's PKCE challenge, nonce and DPoP thumbprint. The
-// password goes straight to Kagi and is kept nowhere (ADR 30, point 4).
+// password goes straight to Kagi and is kept nowhere (ADR 30, point 4). A person back from the provider's page may
+// still use the password, such as the emergency access (ADR 34, point 4).
 func (uc *SubmitPassword) Execute(ctx context.Context, in SubmitPasswordInput) (SignInResult, error) {
-	if in.Flow.Email == "" || in.Flow.Stage != domain.StagePassword {
+	if in.Flow.Email == "" || (in.Flow.Stage != domain.StagePassword && in.Flow.Stage != domain.StageSSO) {
 		return SignInResult{}, errs.New(domain.ErrSignInExpired, "type the email first")
 	}
 	if in.Password == "" {

@@ -15,8 +15,9 @@ import (
 // SignInPrefix is where the steps of a sign-in live; the SignInGuard stands in front of them instead of the session's.
 const SignInPrefix = "/bff/sign-in"
 
-// SignInHandlers are the steps of the sign-in on the console's screen: email, password, the change of a temporary
-// password, the enrollment of a TOTP and the second factor (ADR 30). The password and the codes go straight to Kagi.
+// SignInHandlers are the steps of the sign-in on the console's screen: email, password or the tenant's identity
+// provider, the change of a temporary password, the enrollment of a TOTP and the second factor (ADR 30, ADR 34). The
+// password and the codes go straight to Kagi.
 type SignInHandlers struct {
 	Start          *command.StartSignIn
 	Discover       *command.DiscoverSignIn
@@ -27,6 +28,9 @@ type SignInHandlers struct {
 	MFAVerify      *command.VerifyMFA
 	PasswordReset  *command.RequestPasswordReset
 	ResetConfirm   *command.ConfirmPasswordReset
+	SSOStart       *command.StartSSOSignIn
+	SSOFinish      *command.FinishSSOSignIn
+	Resume         *command.ResumeSignIn
 }
 
 type StartSignInInput struct {
@@ -38,6 +42,28 @@ type StartSignInOutput struct {
 	CacheControl string        `header:"Cache-Control"`
 	Body         struct {
 		CSRFToken string `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every step of this sign-in"`
+	}
+}
+
+type ResumeSignInInput struct {
+	FlowID string `cookie:"__Host-mado-login" doc:"The login cookie of the sign-in"`
+}
+
+type ResumeSignInOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Stage     string `json:"stage" enum:"email,password,password_change,mfa_setup,mfa,sso" doc:"Step the sign-in is at"`
+		Email     string `json:"email,omitempty" doc:"Email the person typed"`
+		CSRFToken string `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every step of this sign-in"`
+		ReturnTo  string `json:"return_to" doc:"Where to go once done"`
+	}
+}
+
+type SSOStartOutput struct {
+	SetCookie    []http.Cookie `header:"Set-Cookie"`
+	CacheControl string        `header:"Cache-Control"`
+	Body         struct {
+		AuthorizeURL string `json:"authorize_url" doc:"The provider's authorization request: send the browser there"`
 	}
 }
 
@@ -135,6 +161,16 @@ func (h SignInHandlers) Register(api huma.API) {
 		Security:    []map[string][]string{},
 	}, domain.ErrInvalidReturnTo), h.start)
 	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "resumeSignIn", Method: http.MethodGet, Path: SignInPrefix + "/flow", Tags: tags, Summary: "Where the sign-in stands",
+		Description: "After the identity provider sent the browser back, the step of the sign-in of the login cookie and the CSRF token of its steps.",
+	}, domain.ErrSignInExpired, domain.ErrSignInLocked), h.resume)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "startSsoSignIn", Method: http.MethodPost, Path: SignInPrefix + "/sso/start", Tags: tags,
+		Summary: "Sign in through the organization's identity provider",
+		Description: "Answers the provider's address for the browser to go to, and sets the SSO cookie (SameSite=Lax, 10 min) the " +
+			"provider's return brings back to /bff/sso/callback. The SPA navigates there itself: a fetch cannot follow a redirect to another site.",
+	}, declareStep(domain.ErrSSOUnavailable)...), h.startSSO)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
 		OperationID: "discoverSignIn", Method: http.MethodPost, Path: SignInPrefix + "/discover", Tags: tags,
 		Summary: "How an email signs in", Description: "Never says whether the email exists nor which organization it is of.",
 	}, declareStep(domain.ErrLoginFailed)...), h.discover)
@@ -203,6 +239,32 @@ func (h SignInHandlers) discover(ctx context.Context, in *DiscoverInput) (*Disco
 	if methods.SSO != nil {
 		out.Body.SSO = &SSOBody{ID: methods.SSO.ID, DisplayName: methods.SSO.DisplayName}
 	}
+	return out, nil
+}
+
+func (h SignInHandlers) resume(ctx context.Context, in *ResumeSignInInput) (*ResumeSignInOutput, error) {
+	progress, err := h.Resume.Execute(ctx, in.FlowID)
+	if err != nil {
+		return nil, err
+	}
+	out := &ResumeSignInOutput{CacheControl: "no-store"}
+	out.Body.Stage, out.Body.Email, out.Body.CSRFToken, out.Body.ReturnTo = string(progress.Stage), progress.Email, progress.CSRFToken,
+		progress.ReturnTo
+	return out, nil
+}
+
+func (h SignInHandlers) startSSO(ctx context.Context, _ *struct{}) (*SSOStartOutput, error) {
+	flow, err := readFlow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	authorizeURL, err := h.SSOStart.Execute(ctx, command.StartSSOSignInInput{Flow: flow, Client: ReadSignInClient(ctx)})
+	if err != nil {
+		return nil, err
+	}
+	out := &SSOStartOutput{CacheControl: "no-store",
+		SetCookie: []http.Cookie{buildSSOCookie(flow.ID, int(domain.LoginLifetime.Seconds()))}}
+	out.Body.AuthorizeURL = authorizeURL
 	return out, nil
 }
 

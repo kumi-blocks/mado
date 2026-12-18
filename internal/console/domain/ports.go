@@ -30,7 +30,7 @@ type SessionStore interface {
 type SignInFlowStore interface {
 	InsertSignInFlow(ctx context.Context, f SignInFlow) error
 	GetSignInFlow(ctx context.Context, idHash []byte) (SignInFlow, bool, error)
-	// UpdateSignInFlow keeps the email, the stage and Kagi's flow token of the next step.
+	// UpdateSignInFlow keeps the email, the stage, Kagi's flow token of the next step and the hash of its SSO state.
 	UpdateSignInFlow(ctx context.Context, f SignInFlow) error
 	DeleteSignInFlow(ctx context.Context, idHash []byte) error
 	DeleteExpiredSignInFlows(ctx context.Context, before time.Time) (int64, error)
@@ -75,6 +75,9 @@ type IdentityProvider interface {
 	StartMFASetup(ctx context.Context, r FlowStep) (MFASetup, error)
 	ConfirmMFASetup(ctx context.Context, r FlowStep) (SignInStep, error)
 	VerifySignInMFA(ctx context.Context, r FlowStep) (SignInStep, error)
+	StartSSOSignIn(ctx context.Context, r SSOStart) (SSORedirect, error)
+	// FinishSSOSignIn answers the next step after the provider, as after the password; any refusal is ErrLoginFailed.
+	FinishSSOSignIn(ctx context.Context, r SSOFinish) (SignInStep, error)
 	// RequestPasswordReset asks Kagi to send a reset link; it answers the same for every email.
 	RequestPasswordReset(ctx context.Context, client SignInClient, email string) error
 	ConfirmPasswordReset(ctx context.Context, r PasswordReset) error

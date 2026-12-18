@@ -132,6 +132,9 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 				MFAVerify:      command.NewVerifyMFA(login),
 				PasswordReset:  command.NewRequestPasswordReset(login),
 				ResetConfirm:   command.NewConfirmPasswordReset(login),
+				SSOStart:       command.NewStartSSOSignIn(login),
+				SSOFinish:      command.NewFinishSSOSignIn(login),
+				Resume:         command.NewResumeSignIn(login),
 			},
 			Logout: command.NewLogout(login),
 			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Settings: settings, Tokens: caller, Catalog: catalog, Installed: installed,
@@ -163,7 +166,7 @@ func (c *Console) NewRouter() (http.Handler, error) {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	c.Handlers.MountBrowserRoutes(mux)
+	c.Handlers.MountBrowserRoutes(mux, c.SignInGuard)
 	httpkit.NewAPI(guardedMux{ServeMux: mux, guard: c.Guard, signIn: c.SignInGuard}, httpapi.ListCatalog(), c.Handlers.Register)
 	mux.Handle(proxy.Prefix, c.Guard.Wrap(c.Proxy))
 	mux.Handle("/", spa)

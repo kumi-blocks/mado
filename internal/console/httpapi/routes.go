@@ -34,7 +34,7 @@ func ListCatalog() []errs.Definition {
 		domain.ErrInvalidReturnTo, domain.ErrStepUpRequired, domain.ErrOperationNotDeclared, domain.ErrProductUnavailable,
 		domain.ErrRequestTooLarge, domain.ErrSignInExpired,
 		domain.ErrPasswordExpired, domain.ErrSignInLocked, domain.ErrMFAFailed, domain.ErrTenantUnavailable,
-		domain.ErrPasswordRejected, domain.ErrAddressNotAllowed, domain.ErrResetLinkExpired}
+		domain.ErrPasswordRejected, domain.ErrAddressNotAllowed, domain.ErrResetLinkExpired, domain.ErrSSOUnavailable}
 }
 
 type UserBody struct {
@@ -166,9 +166,11 @@ func (h Handlers) logout(ctx context.Context, _ *struct{}) (*LogoutOutput, error
 	return &LogoutOutput{SetCookie: []http.Cookie{buildCookie(httpkit.SessionCookie, "", -1)}}, nil
 }
 
-// MountBrowserRoutes adds the routes that answer something else than JSON.
-func (h Handlers) MountBrowserRoutes(mux *http.ServeMux) {
+// MountBrowserRoutes adds the routes that answer something else than JSON. The provider's return has the sign-in
+// guard's limit per address, and no CSRF header, since another site sends the browser there.
+func (h Handlers) MountBrowserRoutes(mux *http.ServeMux, signIn *SignInGuard) {
 	mux.HandleFunc("GET /bff/jwks", h.listClientKeys)
+	mux.Handle("GET "+SSOCallbackPath, signIn.Wrap(http.HandlerFunc(h.finishSSO)))
 }
 
 func (h Handlers) listClientKeys(w http.ResponseWriter, r *http.Request) {
@@ -185,7 +187,8 @@ func (h Handlers) listClientKeys(w http.ResponseWriter, r *http.Request) {
 }
 
 // buildCookie is a __Host- cookie: Secure, Path=/, no Domain, HttpOnly and SameSite=Strict, since no other site
-// ever sends the browser back to the console in the middle of a sign-in (ADR 30, point 4).
+// sends the browser back to the console in the middle of a sign-in (ADR 30, point 4), except the identity provider,
+// whose return has a cookie of its own (buildSSOCookie).
 func buildCookie(name, value string, maxAge int) http.Cookie {
 	return http.Cookie{Name: name, Value: value, Path: "/", MaxAge: maxAge, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode}
 }

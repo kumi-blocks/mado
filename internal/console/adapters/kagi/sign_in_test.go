@@ -210,3 +210,47 @@ func TestAUsedResetLinkReadsAsExpired(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestTheSSOSignInCallsKagiWithTheConsolesKeysAndTheProvidersAnswer(t *testing.T) {
+	tenant := ids.NewV7()
+	authorizeURL := "https://idp.acme.test/authorize?state=s"
+	client, calls := startSignInAPI(t, func(path string) (int, any) {
+		if path == pathSSOStart {
+			return http.StatusOK, map[string]any{"authorize_url": authorizeURL, "flow_token": "flow-1", "state": "s"}
+		}
+		return http.StatusOK, map[string]any{"next": "done", "code": "code-1", "client_id": tenant.String() + ".console"}
+	})
+	ctx, browser := context.Background(), domain.SignInClient{IP: "203.0.113.9", UserAgent: "Firefox"}
+	redirect, err := client.StartSSOSignIn(ctx, domain.SSOStart{Client: browser, Email: "ana@acme.test", CodeChallenge: "challenge",
+		Nonce: "nonce", DPoPJkt: "jkt"})
+	if err != nil || redirect != (domain.SSORedirect{AuthorizeURL: authorizeURL, FlowToken: "flow-1", State: "s"}) {
+		t.Fatalf("start = %+v %v", redirect, err)
+	}
+	step, err := client.FinishSSOSignIn(ctx, domain.SSOFinish{Client: browser, FlowToken: "flow-1", State: "s", Code: "idp-code"})
+	if err != nil || step.TenantID != tenant || step.Code != "code-1" {
+		t.Fatalf("finish = %+v %v", step, err)
+	}
+	if (*calls)[0].path != pathSSOStart || (*calls)[1].path != pathSSOFinish {
+		t.Fatalf("calls = %+v", *calls)
+	}
+	checkSignInCalls(t, *calls, []map[string]any{
+		{"email": "ana@acme.test", "code_challenge": "challenge", "nonce": "nonce", "dpop_jkt": "jkt"},
+		{"flow_token": "flow-1", "state": "s", "code": "idp-code"},
+	})
+}
+
+func TestTheSSOStartRefusesAnAddressTheBrowserShouldNotGoTo(t *testing.T) {
+	for _, answer := range []map[string]any{
+		{"authorize_url": "javascript:alert(1)", "flow_token": "f", "state": "s"},
+		{"authorize_url": "https://idp.acme.test/authorize", "flow_token": "", "state": "s"},
+	} {
+		client, _ := startSignInAPI(t, func(string) (int, any) { return http.StatusOK, answer })
+		if _, err := client.StartSSOSignIn(context.Background(), domain.SSOStart{Email: "ana@acme.test"}); !errs.HasCode(err, domain.ErrProductUnavailable) {
+			t.Errorf("%v: err = %v", answer, err)
+		}
+	}
+	client, _ := startSignInAPI(t, func(string) (int, any) { return http.StatusConflict, map[string]any{"code": "KAGI-0043"} })
+	if _, err := client.StartSSOSignIn(context.Background(), domain.SSOStart{Email: "ana@other.test"}); !errs.HasCode(err, domain.ErrSSOUnavailable) {
+		t.Errorf("a domain without SSO: %v", err)
+	}
+}

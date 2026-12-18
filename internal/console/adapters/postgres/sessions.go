@@ -227,8 +227,8 @@ func (s *Store) GetSignInFlow(ctx context.Context, idHash []byte) (domain.SignIn
 	f := domain.SignInFlow{IDHash: idHash}
 	var verifier, key, stage, flowToken string
 	err := s.db.ReadQuerier(ctx).QueryRow(ctx, `SELECT csrf_token, code_verifier, nonce, dpop_key, dpop_jkt, email, stage, flow_token,
-    return_to, created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &key,
-		&f.ProofKeyThumbprint, &f.Email, &stage, &flowToken, &f.ReturnTo, &f.CreatedAt)
+    sso_state_hash, return_to, created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &key,
+		&f.ProofKeyThumbprint, &f.Email, &stage, &flowToken, &f.SSOStateHash, &f.ReturnTo, &f.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.SignInFlow{}, false, nil
 	}
@@ -256,8 +256,8 @@ func (s *Store) UpdateSignInFlow(ctx context.Context, f domain.SignInFlow) error
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `UPDATE sign_in_flows SET email = $2, stage = $3, flow_token = $4 WHERE id_hash = $1`,
-		f.IDHash, f.Email, string(f.Stage), flowToken)
+	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `UPDATE sign_in_flows SET email = $2, stage = $3, flow_token = $4, sso_state_hash = $5
+WHERE id_hash = $1`, f.IDHash, f.Email, string(f.Stage), flowToken, f.SSOStateHash)
 	if err != nil {
 		return fmt.Errorf("update sign-in flow: %w", err)
 	}

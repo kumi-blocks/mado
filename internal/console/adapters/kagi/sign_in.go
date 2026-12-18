@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
@@ -33,6 +34,8 @@ const (
 	pathMFAVerify      = "/v1/sign-in/mfa/verify"
 	pathPasswordReset  = "/v1/sign-in/password-reset"
 	pathResetConfirm   = "/v1/sign-in/password-reset/confirm"
+	pathSSOStart       = "/v1/sign-in/sso/start"
+	pathSSOFinish      = "/v1/sign-in/sso/finish"
 )
 
 // signInErrors is how Kagi's codes read in the console. A refused assertion (KUMI-0002) and the ceiling of calls of
@@ -50,6 +53,8 @@ var signInErrors = map[string]errs.Definition{
 	"KAGI-0019": domain.ErrTenantUnavailable,
 	"KAGI-0024": domain.ErrAddressNotAllowed,
 	"KAGI-0031": domain.ErrResetLinkExpired,
+	"KAGI-0043": domain.ErrSSOUnavailable,
+	"KAGI-0044": domain.ErrLoginFailed,
 }
 
 type discoverRequest struct {
@@ -83,6 +88,26 @@ type passwordRequest struct {
 	CodeChallenge string `json:"code_challenge"`
 	Nonce         string `json:"nonce"`
 	DPoPJkt       string `json:"dpop_jkt"`
+}
+
+type ssoStartRequest struct {
+	Email         string `json:"email"`
+	CodeChallenge string `json:"code_challenge"`
+	Nonce         string `json:"nonce"`
+	DPoPJkt       string `json:"dpop_jkt"`
+}
+
+type ssoStartResponse struct {
+	AuthorizeURL string `json:"authorize_url"`
+	FlowToken    string `json:"flow_token"`
+	State        string `json:"state"`
+}
+
+type ssoFinishRequest struct {
+	FlowToken string `json:"flow_token"`
+	State     string `json:"state"`
+	Code      string `json:"code,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
 type passwordChangeRequest struct {
@@ -154,6 +179,28 @@ func (c *Client) ConfirmMFASetup(ctx context.Context, r domain.FlowStep) (domain
 func (c *Client) VerifySignInMFA(ctx context.Context, r domain.FlowStep) (domain.SignInStep, error) {
 	return c.sendStep(ctx, r.Client, pathMFAVerify, passcodeRequest{FlowToken: r.FlowToken, Passcode: r.Passcode,
 		RecoveryCode: r.RecoveryCode})
+}
+
+func (c *Client) StartSSOSignIn(ctx context.Context, r domain.SSOStart) (domain.SSORedirect, error) {
+	var out ssoStartResponse
+	body := ssoStartRequest{Email: r.Email, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce, DPoPJkt: r.DPoPJkt}
+	if err := c.sendSignIn(ctx, r.Client, pathSSOStart, body, &out); err != nil {
+		return domain.SSORedirect{}, err
+	}
+	if out.FlowToken == "" || out.State == "" || !isNavigable(out.AuthorizeURL) {
+		return domain.SSORedirect{}, errs.New(domain.ErrProductUnavailable, "Kagi answered the SSO start without a provider's address")
+	}
+	return domain.SSORedirect{AuthorizeURL: out.AuthorizeURL, FlowToken: out.FlowToken, State: out.State}, nil
+}
+
+// isNavigable keeps the browser to an http(s) address, since the SPA navigates to it.
+func isNavigable(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+}
+
+func (c *Client) FinishSSOSignIn(ctx context.Context, r domain.SSOFinish) (domain.SignInStep, error) {
+	return c.sendStep(ctx, r.Client, pathSSOFinish, ssoFinishRequest{FlowToken: r.FlowToken, State: r.State, Code: r.Code, Error: r.Error})
 }
 
 func (c *Client) RequestPasswordReset(ctx context.Context, client domain.SignInClient, email string) error {
