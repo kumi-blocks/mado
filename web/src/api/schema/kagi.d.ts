@@ -615,6 +615,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/{user_id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable a disabled user */
+        post: operations["enableUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{user_id}/mfa/reset": {
         parameters: {
             query?: never;
@@ -894,7 +911,20 @@ export interface components {
             name: string;
             /** @description Has a platform-only scope, so it is granted only in the platform tenant */
             platform_only: boolean;
+            /** @description How a system profile is built from the catalog */
+            rule?: components["schemas"]["ProfileRuleBody"];
+            /** @description The expanded scopes */
             scopes: string[] | null;
+        };
+        ProfileRuleBody: {
+            /** @description Actions it takes (read, write or an action of its own); * or empty is every action */
+            actions: string[] | null;
+            /** @description Scopes with one of these marks stay out */
+            exclude_marks: string[] | null;
+            /** @description When set, only the scopes with one of these marks */
+            marks: string[] | null;
+            /** @description Modules whose scopes it takes; * or empty is every module */
+            modules: string[] | null;
         };
         ProviderBody: {
             authorization_url: string;
@@ -958,9 +988,17 @@ export interface components {
         };
         ScopeBody: {
             description: string;
+            /** @description Moves money: the products ask a DPoP-bound token and, when the tenant requires it, the second factor */
+            money: boolean;
             name: string;
             /** @description Granted only in the platform tenant; a customer tenant never sees it */
             platform_only: boolean;
+            /** @description Old names of the scope, taken for one version on writes and at the token endpoint */
+            renamed_from: string[] | null;
+            /** @description Out of every system profile; granted scope by scope */
+            separated: boolean;
+            /** @description The console asks the second factor before it sends a call that needs it */
+            step_up: boolean;
         };
         ScopeCatalogOutputBody: {
             modules: components["schemas"]["ModuleBody"][] | null;
@@ -5760,6 +5798,113 @@ export interface operations {
         };
     };
     disableUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    enableUser: {
         parameters: {
             query?: never;
             header?: never;
