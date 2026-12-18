@@ -18,7 +18,12 @@
     "operations": "Operations",
     "tenants": "Tenants",
     "plans": "Plans",
-    "clientPeople": "Customer people"
+    "clientPeople": "Customer people",
+    "signingKeys": "Signing keys",
+    "platformTrail": "Platform audit trail",
+    "registry": "Registry",
+    "holders": "Holders",
+    "holds": "Holds"
   },
   "area": {
     "tenant": "Organization",
@@ -63,7 +68,7 @@
     },
     "shortcuts": {
       "tenants": "Create tenants, change contracts and suspend or close them.",
-      "plans": "See what each plan version gives the tenants that point to it.",
+      "plans": "Create plans and publish the versions tenants point to.",
       "people": "Onboard the first people of a customer organization.",
       "team": "People who sign in to the console and the apps."
     }
@@ -114,6 +119,8 @@
     "brandPage": "Settings: brand",
     "security": "Security",
     "securityPage": "Settings: security",
+    "notifications": "Notifications",
+    "notificationsPage": "Settings: notifications",
     "products": "Products and contract",
     "productsPage": "Settings: products and contract",
     "audit": "Audit retention",

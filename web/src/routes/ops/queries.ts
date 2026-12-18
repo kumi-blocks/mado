@@ -32,6 +32,33 @@ export const plansQuery = queryOptions({
   queryFn: () => readData(kanri.GET("/kanri/v1/plans")),
 });
 
+export type PlanDetail = components["schemas"]["PlanDetailOutputBody"];
+export type PlanVersion = components["schemas"]["VersionBody"];
+export type ProductTerms = components["schemas"]["ProductTerms"];
+export type Meter = components["schemas"]["Meter"];
+export type NewPlan = components["schemas"]["CreatePlanInputBody"];
+export type NewPlanVersion = components["schemas"]["CreateVersionInputBody"];
+
+export function planQuery(planId: string) {
+  return queryOptions({
+    queryKey: ["kanri", "plans", planId],
+    queryFn: () => readData(kanri.GET("/kanri/v1/plans/{plan_id}", {params: {path: {plan_id: planId}}})),
+  });
+}
+
+export function createPlan(body: NewPlan, idempotencyKey: string) {
+  return readData(kanri.POST("/kanri/v1/plans", {params: {header: {"Idempotency-Key": idempotencyKey}}, body}));
+}
+
+export function createPlanVersion(planId: string, body: NewPlanVersion, idempotencyKey: string) {
+  return readData(
+    kanri.POST("/kanri/v1/plans/{plan_id}/versions", {
+      params: {path: {plan_id: planId}, header: {"Idempotency-Key": idempotencyKey}},
+      body,
+    }),
+  );
+}
+
 export type Onboarding = KagiSchemas["OnboardingBody"];
 export type OnboardingStatus = Onboarding["status"];
 export type NewOnboarding = KagiSchemas["CreateOnboardingPersonInputBody"];
@@ -71,4 +98,32 @@ export function cancelOnboarding(tenantId: string, userId: string) {
       params: {path: {tenant_id: tenantId, user_id: userId}},
     }),
   );
+}
+
+export type SigningKey = KagiSchemas["SigningKeyBody"];
+export type SigningKeyStatus = SigningKey["status"];
+
+export const signingKeysQuery = queryOptions({
+  queryKey: ["kagi", "keys"],
+  queryFn: () => readData(kagi.GET("/v1/keys")),
+});
+
+export function rotateSigningKey() {
+  return readData(kagi.POST("/v1/keys/rotate"));
+}
+
+export type RegistryRecord = components["schemas"]["Record"];
+
+// registryFileQuery answers the tenants.json an installation without the registry topic reads (ADR 13).
+export function registryFileQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ["kanri", "registry-file", tenantId],
+    queryFn: () =>
+      readData(kanri.GET("/kanri/v1/tenants/{tenant_id}/registry-file", {params: {path: {tenant_id: tenantId}}})),
+    enabled: tenantId !== "",
+  });
+}
+
+export function republishRegistry(idempotencyKey: string) {
+  return readData(kanri.POST("/kanri/v1/registry/republish", {params: {header: {"Idempotency-Key": idempotencyKey}}}));
 }

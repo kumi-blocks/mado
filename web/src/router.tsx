@@ -18,15 +18,27 @@ import {AssetsPage} from "@/routes/ledger/AssetsPage";
 import {LedgerPage} from "@/routes/ledger/LedgerPage";
 import {LedgersPage} from "@/routes/ledger/LedgersPage";
 import {TransactionPage} from "@/routes/ledger/TransactionPage";
+import {HoldersPage} from "@/routes/ledger/HoldersPage";
+import {HolderPage} from "@/routes/ledger/HolderPage";
+import {HoldsPage} from "@/routes/ledger/HoldsPage";
+import {HoldPage} from "@/routes/ledger/HoldPage";
+import {RoutePage} from "@/routes/ledger/RoutePage";
+import {ScheduledTransactionPage} from "@/routes/ledger/ScheduledTransactionPage";
+import {DailyClosePage} from "@/routes/ledger/DailyClosePage";
 import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {PlansPage} from "@/routes/ops/PlansPage";
+import {PlanPage} from "@/routes/ops/PlanPage";
+import {PlanVersionPage} from "@/routes/ops/PlanVersionPage";
+import {SigningKeysPage} from "@/routes/ops/SigningKeysPage";
+import {RegistryPage} from "@/routes/ops/RegistryPage";
 import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
 import {TenantPage} from "@/routes/ops/TenantPage";
 import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
 import {TrailPage} from "@/routes/audit/TrailPage";
+import {PlatformTrailPage} from "@/routes/audit/PlatformTrailPage";
 import {NewProfilePage, ProfilePage} from "@/routes/org/ProfilePage";
 import {ProfilesPage} from "@/routes/org/ProfilesPage";
 import {ProblemAlert} from "@/components/ProblemAlert";
@@ -163,6 +175,29 @@ const transactionRoute = createRoute({
   component: TransactionPage,
 });
 const ledgerRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/$ledgerId", component: LedgerPage});
+const holdersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/holders", component: HoldersPage});
+const holderRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/holders/$holderId",
+  component: HolderPage,
+});
+const holdsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/holds", component: HoldsPage});
+const holdRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/holds/$holdId", component: HoldPage});
+const ledgerRouteRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/$ledgerId/routes/$routeCode",
+  component: RoutePage,
+});
+const scheduledRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/scheduled/$scheduledId",
+  component: ScheduledTransactionPage,
+});
+const closeRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/$ledgerId/closes/$day",
+  component: DailyClosePage,
+});
 const subscriptionsRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/events/subscriptions",
@@ -182,6 +217,12 @@ const opsTenantRoute = createRoute({
   component: TenantPage,
 });
 const plansRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/plans", component: PlansPage});
+const planRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/plans/$planId", component: PlanPage});
+const planVersionRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/plans/$planId/new-version",
+  component: PlanVersionPage,
+});
 const clientPeopleRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/ops/people",
@@ -189,7 +230,24 @@ const clientPeopleRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
     typeof search.tenant === "string" ? {tenant: search.tenant} : {},
 });
+const registryRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/registry",
+  component: RegistryPage,
+  validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
+    typeof search.tenant === "string" ? {tenant: search.tenant} : {},
+});
+const signingKeysRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/keys",
+  component: SigningKeysPage,
+});
 const trailRoute = createRoute({getParentRoute: () => consoleRoute, path: "/audit", component: TrailPage});
+const platformTrailRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/audit/platform",
+  component: PlatformTrailPage,
+});
 const entryRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/audit/entries/$entryId",
@@ -213,6 +271,13 @@ export const routeTree = rootRoute.addChildren([
     accountRoute,
     transactionRoute,
     ledgerRoute,
+    holdersRoute,
+    holderRoute,
+    holdsRoute,
+    holdRoute,
+    ledgerRouteRoute,
+    scheduledRoute,
+    closeRoute,
     subscriptionsRoute,
     subscriptionRoute,
     eventsRoute,
@@ -220,7 +285,12 @@ export const routeTree = rootRoute.addChildren([
     opsTenantRoute,
     clientPeopleRoute,
     plansRoute,
+    planRoute,
+    planVersionRoute,
+    registryRoute,
+    signingKeysRoute,
     trailRoute,
+    platformTrailRoute,
     entryRoute,
     ...settingsRedirects,
   ]),

@@ -106,6 +106,7 @@ interface TransactionDraft {
   open: boolean;
   key: string;
   description: string;
+  executeAt?: string;
   legs: LegDraft[];
 }
 
@@ -119,18 +120,27 @@ function isTransactionDraft(value: unknown): value is TransactionDraft {
   return typeof value === "object" && value !== null && "legs" in value && Array.isArray(value.legs);
 }
 
-export function TransactionDialog({ledgerId}: {ledgerId: string}) {
+// readFutureInstant answers the ISO instant of a datetime-local value still to come, or "".
+export function readFutureInstant(local: string, now = new Date()): string {
+  const date = new Date(local);
+  return local === "" || Number.isNaN(date.getTime()) || date <= now ? "" : date.toISOString();
+}
+
+// TransactionDialog posts a transaction now or, with scheduled, schedules it for an instant Kura posts it at.
+export function TransactionDialog({ledgerId, scheduled = false}: {ledgerId: string; scheduled?: boolean}) {
   const {t} = useTranslation("ledger");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const draftKey = `transaction:${ledgerId}`;
+  const draftKey = `${scheduled ? "scheduled" : "transaction"}:${ledgerId}`;
   const restored = useRestoredDraft(draftKey, isTransactionDraft);
   const [open, setOpen] = useState<boolean>(restored?.open ?? false);
   const [key, renewKey] = useIdempotencyKey(restored?.key);
   const [description, setDescription] = useState(restored?.description ?? "");
+  const [executeAt, setExecuteAt] = useState(restored?.executeAt ?? "");
+  const [lateExecution, setLateExecution] = useState(false);
   const [drafts, setDrafts] = useState(() => restoreLegs(restored?.legs) ?? [buildLeg("debit"), buildLeg("credit")]);
   const [checked, setChecked] = useState<LegCheck | null>(null);
-  useKeepDraft(draftKey, {open, key, description, legs: drafts} satisfies TransactionDraft);
+  useKeepDraft(draftKey, {open, key, description, executeAt, legs: drafts} satisfies TransactionDraft);
   const accounts = useInfiniteQuery(accountsQuery(ledgerId)).data?.pages.flatMap((page) => page.data) ?? [];
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
 
@@ -159,6 +169,24 @@ export function TransactionDialog({ledgerId}: {ledgerId: string}) {
       });
     },
   });
+  const schedule = useMutation({
+    mutationFn: ({legs, at}: {legs: Leg[]; at: string}) =>
+      readData(
+        kura.POST("/kura/v1/scheduled-transactions", {
+          params: {header: {"Idempotency-Key": key}},
+          body: {ledger_id: ledgerId, legs, execute_at: at, description: description || undefined},
+        }),
+      ),
+    onSuccess: async (created) => {
+      renewKey();
+      setOpen(false);
+      setChecked(null);
+      toast.success(t("scheduled.created"));
+      showCreated(queryClient, ["kura", "scheduled", {ledgerId}], created, ["kura", "scheduled", created.id]);
+      await navigate({to: "/ledger/scheduled/$scheduledId", params: {scheduledId: created.id}});
+    },
+  });
+  const sending = scheduled ? schedule : post;
   const totals = sumLegs(drafts, assets);
 
   const update = (id: number, change: Partial<LegDraft>) =>
@@ -167,30 +195,47 @@ export function TransactionDialog({ledgerId}: {ledgerId: string}) {
   const submit = () => {
     const result = checkLegs(drafts, assets);
     setChecked(result);
-    if (result.invalid.length === 0 && result.unbalanced.length === 0) {
-      post.mutate(result.legs);
-    }
+    const at = readFutureInstant(executeAt);
+    setLateExecution(scheduled && at === "");
+    if (result.invalid.length > 0 || result.unbalanced.length > 0) return;
+    if (!scheduled) post.mutate(result.legs);
+    else if (at) schedule.mutate({legs: result.legs, at});
   };
 
   return (
     <FormDialog
       wide
-      label={t("transactions.new")}
-      description={t("transactions.newHint")}
+      label={scheduled ? t("scheduled.new") : t("transactions.new")}
+      description={scheduled ? t("scheduled.newHint") : t("transactions.newHint")}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) post.reset();
+        if (!next) sending.reset();
       }}
-      pending={post.isPending}
-      error={post.error}
-      submitLabel={t("transactions.new")}
+      pending={sending.isPending}
+      error={sending.error}
+      submitLabel={scheduled ? t("scheduled.new") : t("transactions.new")}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <StepUpNotice operation="kura.createTransaction" />
+      <StepUpNotice operation={scheduled ? "kura.createScheduledTransaction" : "kura.createTransaction"} />
+      {scheduled && (
+        <Field
+          id="tx-execute-at"
+          label={t("scheduled.executeAt")}
+          hint={t("scheduled.executeAtHint")}
+          error={lateExecution ? t("scheduled.executeAtError") : undefined}
+        >
+          <Input
+            id="tx-execute-at"
+            type="datetime-local"
+            value={executeAt}
+            onChange={(event) => setExecuteAt(event.target.value)}
+          />
+        </Field>
+      )}
       <Field
         id="tx-description"
         label={t("transactions.description")}

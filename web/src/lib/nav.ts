@@ -2,16 +2,21 @@ import type {LucideIcon} from "lucide-react";
 import {
   AppWindow,
   Archive,
+  BellRing,
   BookOpenCheck,
   Building2,
   Coins,
+  DatabaseZap,
   FileClock,
+  Hourglass,
   IdCard,
+  KeyRound,
   LayoutDashboard,
   Library,
   Package,
   Palette,
   Radio,
+  ScrollText,
   Settings2,
   ShieldCheck,
   UserRound,
@@ -43,7 +48,7 @@ export interface NavSection {
   items: NavItem[];
 }
 
-export type SettingsSectionKey = "account" | "system" | "brand" | "security" | "products" | "audit";
+export type SettingsSectionKey = "account" | "system" | "brand" | "security" | "notifications" | "products" | "audit";
 
 export interface SettingsSection extends Offer {
   key: SettingsSectionKey;
@@ -77,6 +82,8 @@ const sections: NavSection[] = [
     items: [
       {key: "ledgers", label: "nav.ledgers", to: "/ledger", icon: Library, operation: "kura.listLedgers"},
       {key: "assets", label: "nav.assets", to: "/ledger/assets", icon: Coins, operation: "kura.listAssets"},
+      {key: "holders", label: "nav.holders", to: "/ledger/holders", icon: UsersRound, operation: "kura.listHolders"},
+      {key: "holds", label: "nav.holds", to: "/ledger/holds", icon: Hourglass, operation: "kura.listHolds"},
     ],
   },
   {
@@ -96,7 +103,17 @@ const sections: NavSection[] = [
   {
     key: "audit",
     label: "nav.audit",
-    items: [{key: "trail", label: "nav.trail", to: "/audit", icon: FileClock, operation: "kiroku.listEntries"}],
+    items: [
+      {key: "trail", label: "nav.trail", to: "/audit", icon: FileClock, operation: "kiroku.listEntries"},
+      {
+        key: "platformTrail",
+        label: "nav.platformTrail",
+        to: "/audit/platform",
+        icon: ScrollText,
+        operation: "kagi.listAudit",
+        area: "platform",
+      },
+    ],
   },
   {
     key: "access",
@@ -120,6 +137,14 @@ const sections: NavSection[] = [
         icon: UsersRound,
         operation: "kagi.listOnboardings",
       },
+      {
+        key: "registry",
+        label: "nav.registry",
+        to: "/ops/registry",
+        icon: DatabaseZap,
+        anyOf: ["kanri.getRegistryFile", "kanri.republishRegistry"],
+      },
+      {key: "keys", label: "nav.signingKeys", to: "/ops/keys", icon: KeyRound, operation: "kagi.listSigningKeys"},
     ],
   },
 ];
@@ -130,6 +155,12 @@ export const settingsSections: SettingsSection[] = [
   {key: "system", label: "settings.system", icon: Settings2},
   {key: "brand", label: "settings.brand", icon: Palette, operation: "kagi.updateBranding"},
   {key: "security", label: "settings.security", icon: ShieldCheck, anyOf: securityOperations},
+  {
+    key: "notifications",
+    label: "settings.notifications",
+    icon: BellRing,
+    anyOf: ["kagi.getEmailProvider", "kagi.getSmsProvider"],
+  },
   {key: "products", label: "settings.products", icon: Package, area: "tenant"},
   {key: "audit", label: "settings.audit", icon: Archive, operation: "kiroku.getSettings"},
 ];

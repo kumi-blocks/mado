@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -23,6 +24,7 @@ type e2eProducts struct {
 	contracted    []string
 	transactions  []map[string]any
 	subscriptions []map[string]any
+	plans         []map[string]any
 	kura          *httptest.Server
 	nagare        *httptest.Server
 	kanri         *httptest.Server
@@ -36,7 +38,8 @@ const (
 
 func startE2EProducts(t *testing.T, kagiURL string, contracted []string) *e2eProducts {
 	t.Helper()
-	p := &e2eProducts{contracted: contracted, transactions: []map[string]any{}, subscriptions: []map[string]any{}}
+	p := &e2eProducts{contracted: contracted, transactions: []map[string]any{}, subscriptions: []map[string]any{},
+		plans: []map[string]any{}}
 	keys := auth.NewRemoteKeySet(kagiURL + "/.well-known/access-token-jwks")
 	start := func(audience string, routes func(*http.ServeMux)) *httptest.Server {
 		verifier, err := auth.NewVerifier(keys, kagiURL, audience, time.Minute)
@@ -79,6 +82,7 @@ func (p *e2eProducts) routeKanri(mux *http.ServeMux) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"status": "active", "plan": map[string]any{"id": "growth", "version": 1}, "products": products})
 	})
+	p.routePlans(mux)
 }
 
 func (p *e2eProducts) routeKura(mux *http.ServeMux) {
@@ -142,6 +146,7 @@ func (p *e2eProducts) routeKura(mux *http.ServeMux) {
 		p.mu.Unlock()
 		writeJSON(w, http.StatusCreated, tx)
 	})
+	mux.HandleFunc("POST /kura/v1/transactions/{id}/reversal", p.reverseTransaction)
 }
 
 func (p *e2eProducts) routeNagare(mux *http.ServeMux) {
@@ -195,4 +200,145 @@ func withClaims(ctx context.Context, claims auth.Claims) context.Context {
 func readClaims(ctx context.Context) auth.Claims {
 	claims, _ := ctx.Value(claimsKey{}).(auth.Claims)
 	return claims
+}
+
+// reverseTransaction posts the reversal of a posted transaction with its legs inverted, as Kura does without legs, for
+// a session signed in with the second factor that holds the reverse scope.
+func (p *e2eProducts) reverseTransaction(w http.ResponseWriter, r *http.Request) {
+	claims := readClaims(r.Context())
+	if (!claims.HasMFA() && !claims.IsMFAOptional()) || !slices.Contains(claims.Scopes, "kura:transactions:reverse") || r.Header.Get("Idempotency-Key") == "" {
+		writeJSON(w, http.StatusForbidden, map[string]any{"code": "KURA-0403", "title": "refused", "scopes": claims.Scopes})
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, original := range p.transactions {
+		if original["id"] != r.PathValue("id") {
+			continue
+		}
+		if original["reversed_by"] != nil || original["type"] != "posting" {
+			writeJSON(w, http.StatusConflict, map[string]string{"code": "KURA-0006", "title": "already reversed"})
+			return
+		}
+		legs, _ := original["entries"].([]map[string]any)
+		inverted := make([]map[string]any, 0, len(legs))
+		for _, leg := range legs {
+			flipped := maps.Clone(leg)
+			flipped["direction"] = map[any]string{"debit": "credit", "credit": "debit"}[leg["direction"]]
+			inverted = append(inverted, flipped)
+		}
+		reversal := map[string]any{"id": ids.NewV7().String(), "ledger_id": original["ledger_id"], "type": "reversal",
+			"reversal_of": original["id"], "entries": inverted, "created_at": time.Now().UTC().Format(time.RFC3339),
+			"version": 1, "idempotency_key": r.Header.Get("Idempotency-Key")}
+		original["reversed_by"] = reversal["id"]
+		p.transactions = append(p.transactions, reversal)
+		writeJSON(w, http.StatusCreated, reversal)
+		return
+	}
+	writeJSON(w, http.StatusNotFound, map[string]string{"code": "KURA-0404", "title": "not found"})
+}
+
+// routePlans keeps the plans an operator creates and the versions published, refusing a write without the plans
+// write scope or an Idempotency-Key.
+func (p *e2eProducts) routePlans(mux *http.ServeMux) {
+	mux.HandleFunc("GET /kanri/v1/plans", p.listPlans)
+	mux.HandleFunc("POST /kanri/v1/plans", p.createPlan)
+	mux.HandleFunc("GET /kanri/v1/plans/{plan_id}", p.getPlan)
+	mux.HandleFunc("POST /kanri/v1/plans/{plan_id}/versions", p.createPlanVersion)
+}
+
+func canWritePlans(w http.ResponseWriter, r *http.Request) bool {
+	if !slices.Contains(readClaims(r.Context()).Scopes, "kanri:plans:write") || r.Header.Get("Idempotency-Key") == "" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"code": "KANRI-0403", "title": "refused"})
+		return false
+	}
+	return true
+}
+
+func summarizePlan(plan map[string]any) map[string]any {
+	versions, _ := plan["versions"].([]map[string]any)
+	return map[string]any{"id": plan["id"], "name": plan["name"], "latest_version": len(versions),
+		"created_at": "2026-12-01T10:00:00Z"}
+}
+
+func (p *e2eProducts) findPlan(id string) map[string]any {
+	for _, plan := range p.plans {
+		if plan["id"] == id {
+			return plan
+		}
+	}
+	return nil
+}
+
+func (p *e2eProducts) listPlans(w http.ResponseWriter, _ *http.Request) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	plans := make([]map[string]any, 0, len(p.plans))
+	for _, plan := range p.plans {
+		plans = append(plans, summarizePlan(plan))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"plans": plans})
+}
+
+func (p *e2eProducts) createPlan(w http.ResponseWriter, r *http.Request) {
+	if !canWritePlans(w, r) {
+		return
+	}
+	var body struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "KANRI-0400", "title": err.Error()})
+		return
+	}
+	plan := map[string]any{"id": body.ID, "name": body.Name, "versions": []map[string]any{}}
+	p.mu.Lock()
+	p.plans = append(p.plans, plan)
+	p.mu.Unlock()
+	writeJSON(w, http.StatusCreated, summarizePlan(plan))
+}
+
+func (p *e2eProducts) getPlan(w http.ResponseWriter, r *http.Request) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	plan := p.findPlan(r.PathValue("plan_id"))
+	if plan == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"code": "KUMI-0005", "title": "not found"})
+		return
+	}
+	detail := summarizePlan(plan)
+	detail["versions"] = plan["versions"]
+	writeJSON(w, http.StatusOK, detail)
+}
+
+func (p *e2eProducts) createPlanVersion(w http.ResponseWriter, r *http.Request) {
+	if !canWritePlans(w, r) {
+		return
+	}
+	var body struct {
+		Products map[string]any `json:"products"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Products) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "KANRI-0400", "title": "products"})
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	plan := p.findPlan(r.PathValue("plan_id"))
+	if plan == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"code": "KUMI-0005", "title": "not found"})
+		return
+	}
+	versions, _ := plan["versions"].([]map[string]any)
+	version := map[string]any{"plan_id": plan["id"], "version": len(versions) + 1, "created_at": "2026-12-01T10:00:00Z",
+		"products": body.Products}
+	plan["versions"] = append(versions, version)
+	writeJSON(w, http.StatusCreated, version)
+}
+
+func (p *e2eProducts) readPlans() []map[string]any {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.plans)
 }
