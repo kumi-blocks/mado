@@ -29,6 +29,7 @@ import {TenantPage} from "@/routes/ops/TenantPage";
 import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
 import {TrailPage} from "@/routes/audit/TrailPage";
+import {PlatformTrailPage} from "@/routes/audit/PlatformTrailPage";
 import {NewProfilePage, ProfilePage} from "@/routes/org/ProfilePage";
 import {ProfilesPage} from "@/routes/org/ProfilesPage";
 import {ProblemAlert} from "@/components/ProblemAlert";
@@ -201,6 +202,11 @@ const signingKeysRoute = createRoute({
   component: SigningKeysPage,
 });
 const trailRoute = createRoute({getParentRoute: () => consoleRoute, path: "/audit", component: TrailPage});
+const platformTrailRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/audit/platform",
+  component: PlatformTrailPage,
+});
 const entryRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/audit/entries/$entryId",
@@ -234,6 +240,7 @@ export const routeTree = rootRoute.addChildren([
     registryRoute,
     signingKeysRoute,
     trailRoute,
+    platformTrailRoute,
     entryRoute,
     ...settingsRedirects,
   ]),

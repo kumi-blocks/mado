@@ -1,7 +1,10 @@
 import {infiniteQueryOptions, queryOptions} from "@tanstack/react-query";
-import {kiroku} from "@/api/client";
+import {kagi, kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
+import type {components as KagiComponents} from "@/api/schema/kagi";
 import type {components} from "@/api/schema/kiroku";
+
+type KagiSchemas = KagiComponents["schemas"];
 
 export type Entry = components["schemas"]["EntryDocument"];
 export type Settings = components["schemas"]["Settings"];
@@ -52,3 +55,15 @@ export const settingsQuery = queryOptions({
 export function buildExportURL(exportId: string): string {
   return `/api/kiroku/kiroku/v1/exports/${encodeURIComponent(exportId)}/content`;
 }
+
+export type PlatformEntry = KagiSchemas["AuditEntryBody"];
+export type PlatformTargetType = PlatformEntry["target"]["type"];
+
+// platformEntriesQuery is Kagi's own trail, the only one of the platform tenant, which has no Kiroku (ADR 32).
+export const platformEntriesQuery = infiniteQueryOptions({
+  queryKey: ["kagi", "audit"],
+  queryFn: ({pageParam}) =>
+    readData(kagi.GET("/v1/audit", {params: {query: {limit: "100", cursor: pageParam || undefined}}})),
+  initialPageParam: "",
+  getNextPageParam: (last) => (last.page.has_more ? last.page.next_cursor : undefined),
+});

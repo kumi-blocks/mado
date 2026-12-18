@@ -15,6 +15,7 @@ import {
   Package,
   Palette,
   Radio,
+  ScrollText,
   Settings2,
   ShieldCheck,
   UserRound,
@@ -98,7 +99,17 @@ const sections: NavSection[] = [
   {
     key: "audit",
     label: "nav.audit",
-    items: [{key: "trail", label: "nav.trail", to: "/audit", icon: FileClock, operation: "kiroku.listEntries"}],
+    items: [
+      {key: "trail", label: "nav.trail", to: "/audit", icon: FileClock, operation: "kiroku.listEntries"},
+      {
+        key: "platformTrail",
+        label: "nav.platformTrail",
+        to: "/audit/platform",
+        icon: ScrollText,
+        operation: "kagi.listAudit",
+        area: "platform",
+      },
+    ],
   },
   {
     key: "access",
