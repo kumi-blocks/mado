@@ -59,6 +59,10 @@ type fakeKagi struct {
 	refreshes200 map[string]int
 	reused       int
 	clientIPs    []string
+	// mfaOff are the tenants that turned the second factor off; settings are what the console reads of each tenant.
+	mfaOff   map[ids.UUID]bool
+	settings map[ids.UUID]map[string]any
+	tokenIPs []string
 }
 
 func startFakeKagi(t *testing.T) *fakeKagi {
@@ -68,13 +72,15 @@ func startFakeKagi(t *testing.T) *fakeKagi {
 		t.Fatal(err)
 	}
 	k := &fakeKagi{t: t, idKey: key, people: map[string]*fakePerson{}, flows: map[string]*fakeFlow{}, codes: map[string]grant{},
-		refreshes: map[string]grant{}, refreshes200: map[string]int{}}
+		refreshes: map[string]grant{}, refreshes200: map[string]int{}, mfaOff: map[ids.UUID]bool{},
+		settings: map[ids.UUID]map[string]any{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", k.serveDiscovery)
 	mux.HandleFunc("GET /.well-known/jwks.json", k.serveJWKS)
 	k.mountSignIn(mux)
 	mux.HandleFunc("POST /api/login/oauth/access_token", k.issueToken)
 	mux.HandleFunc("POST /api/login/oauth/revoke", k.revoke)
+	mux.HandleFunc("GET /v1/console/tenants/{tenant_id}/settings", k.serveTenantSettings)
 	mux.Handle("/v1/", newFakeProduct(t, func() string { return k.server.URL }))
 	k.server = httptest.NewServer(mux)
 	t.Cleanup(k.server.Close)
@@ -145,20 +151,59 @@ func (k *fakeKagi) issueToken(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// signAccess drops the money scopes of a login without mfa, as Kagi does (ADR 16, D4).
+// serveTenantSettings answers the settings the console applies to the people of a tenant, to the console client only.
+func (k *fakeKagi) serveTenantSettings(w http.ResponseWriter, r *http.Request) {
+	var claims jwt.Claims
+	if err := k.verifyAssertion(r.Header.Get("Kumi-Client-Assertion"), &claims); err != nil || claims.Subject != "console" {
+		writeProblem(w, http.StatusUnauthorized, "KUMI-0002")
+		return
+	}
+	tenant, err := ids.Parse(r.PathValue("tenant_id"))
+	if err != nil {
+		writeProblem(w, http.StatusNotFound, "KUMI-0005")
+		return
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	settings, ok := k.settings[tenant]
+	if !ok {
+		settings = map[string]any{}
+	}
+	writeJSON(w, http.StatusOK, settings)
+}
+
+func (k *fakeKagi) setSettings(tenant ids.UUID, settings map[string]any) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.settings[tenant] = settings
+}
+
+func (k *fakeKagi) turnMFAOff(tenant ids.UUID) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.mfaOff[tenant] = true
+}
+
+// signAccess drops the money scopes of a login without mfa unless the tenant turned the second factor off, and then
+// signs that policy into the token, as Kagi does (ADR 16, D4; ADR 32).
 func (k *fakeKagi) signAccess(g grant, resource, jkt string) string {
+	optional := k.mfaOff[g.tenantID]
 	var scopes []string
 	for _, s := range scopesByResource[resource] {
 		if strings.HasPrefix(s, "kanri:tenants:") && g.tenantID != k.platform {
 			continue
 		}
-		if auth.IsMoneyPermission(auth.Permission(s)) && !slices.Contains(g.amr, "mfa") {
+		if auth.IsMoneyPermission(auth.Permission(s)) && !slices.Contains(g.amr, "mfa") && !optional {
 			continue
 		}
 		scopes = append(scopes, s)
 	}
+	policy := auth.MFARequired
+	if optional {
+		policy = auth.MFAOptional
+	}
 	return authtest.Default().SignToken(authtest.Token{TenantID: g.tenantID, Subject: g.subject, Scopes: scopes,
-		AuthMethods: g.amr, ProofKeyThumbprint: jkt, ExpiresAt: time.Now().Add(5 * time.Minute)})
+		AuthMethods: g.amr, MFAPolicy: policy, ProofKeyThumbprint: jkt, ExpiresAt: time.Now().Add(5 * time.Minute)})
 }
 
 func (k *fakeKagi) signIDToken(g grant, clientID string) string {
@@ -198,10 +243,13 @@ func (k *fakeKagi) checkClientAssertion(r *http.Request) (string, error) {
 		return "", fmt.Errorf("no client assertion")
 	}
 	clientID := r.Form.Get("client_id")
-	var claims jwt.Claims
+	var claims signInClaims
 	if err := k.verifyAssertion(r.Form.Get("client_assertion"), &claims); err != nil {
 		return "", err
 	}
+	k.mu.Lock()
+	k.tokenIPs = append(k.tokenIPs, claims.ClientIP)
+	k.mu.Unlock()
 	err := claims.Validate(jwt.Expected{Issuer: clientID, Subject: clientID, AnyAudience: jwt.Audience{k.server.URL, k.server.URL + "/api/login/oauth/access_token"}, Time: time.Now()})
 	return clientID, err
 }
@@ -274,7 +322,7 @@ func newFakeProduct(t *testing.T, origin func() string) http.Handler {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": fmt.Sprint("invalid_token ", err)})
 			return
 		}
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/transactions") && !claims.HasMFA() {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/transactions") && !claims.HasMFA() && !claims.IsMFAOptional() {
 			w.Header().Set("WWW-Authenticate", `DPoP error="insufficient_user_authentication"`)
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "insufficient_user_authentication"})
 			return
@@ -334,4 +382,10 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 
 func writeOAuthError(w http.ResponseWriter, code string) {
 	writeJSON(w, http.StatusBadRequest, map[string]string{"error": code})
+}
+
+func (k *fakeKagi) readTokenIPs() []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return slices.Clone(k.tokenIPs)
 }

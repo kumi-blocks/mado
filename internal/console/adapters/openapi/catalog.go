@@ -2,6 +2,7 @@
 package openapi
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -17,6 +18,7 @@ import (
 var methods = []string{"get", "put", "post", "delete", "patch"}
 
 type document struct {
+	Scopes     *scopeBlock                          `yaml:"x-kumi-scopes"`
 	Security   []map[string][]string                `yaml:"security"`
 	Paths      map[string]map[string]operationEntry `yaml:"paths"`
 	Components struct {
@@ -31,6 +33,21 @@ type document struct {
 func (d document) isTokenScheme(name string) bool {
 	scheme, ok := d.Components.SecuritySchemes[name]
 	return ok && scheme.Type == "http"
+}
+
+// scopeBlock is the x-kumi-scopes extension at the root of a contract: every scope the product enforces, with the
+// page it serves and its marks (ADR 32, 2.1 and 2.2).
+type scopeBlock struct {
+	Module string `yaml:"module"`
+	Scopes []struct {
+		Name        string `yaml:"name"`
+		Description string `yaml:"description"`
+		Label       struct {
+			EN string `yaml:"en"`
+			PT string `yaml:"pt"`
+		} `yaml:"label"`
+		Marks []string `yaml:"marks"`
+	} `yaml:"scopes"`
 }
 
 type operationEntry struct {
@@ -56,11 +73,42 @@ func ReadOperations(contracts fs.FS, services []string) ([]domain.Operation, err
 	return all, nil
 }
 
+// ReadScopeDeclarations reads the x-kumi-scopes block of each service; a contract without one declares nothing yet.
+func ReadScopeDeclarations(contracts fs.FS, services []string) ([]domain.ScopeDeclaration, error) {
+	var all []domain.ScopeDeclaration
+	for _, service := range services {
+		raw, err := fs.ReadFile(contracts, service+".v1.yaml")
+		if err != nil {
+			return nil, fmt.Errorf("contract of %s: %w", service, err)
+		}
+		var doc document
+		if err = yaml.Unmarshal(raw, &doc); err != nil {
+			return nil, fmt.Errorf("contract of %s: %w", service, err)
+		}
+		all = append(all, doc.listDeclarations(service)...)
+	}
+	return all, nil
+}
+
+func (d document) listDeclarations(service string) []domain.ScopeDeclaration {
+	if d.Scopes == nil {
+		return nil
+	}
+	module := cmp.Or(d.Scopes.Module, service)
+	out := make([]domain.ScopeDeclaration, 0, len(d.Scopes.Scopes))
+	for _, s := range d.Scopes.Scopes {
+		out = append(out, domain.ScopeDeclaration{Name: s.Name, Module: module, Description: s.Description,
+			Label: domain.PageLabel{EN: s.Label.EN, PT: s.Label.PT}, Marks: s.Marks})
+	}
+	return out
+}
+
 func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 	var doc document
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
+	stepUp := doc.buildStepUp()
 	paths := make([]string, 0, len(doc.Paths))
 	for p := range doc.Paths {
 		paths = append(paths, p)
@@ -85,7 +133,7 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 				return nil, fmt.Errorf("%s %s has no operationId", strings.ToUpper(method), path)
 			}
 			ops = append(ops, domain.Operation{Service: service, ID: entry.OperationID, Method: strings.ToUpper(method), Path: path,
-				Permission: permission, NeedsMFA: needsMFA(permission)})
+				Permission: permission, NeedsMFA: stepUp(permission)})
 		}
 	}
 	return ops, nil
@@ -128,11 +176,22 @@ func readPermission(security []map[string][]string) (string, bool) {
 	}
 }
 
-// stepUpPermissions change whether a whole tenant works or who first enters it. Kanri (KANRI-0003) and Kagi
-// (KAGI-0012) refuse them without the second factor with a 403 instead of the 401 of RFC 9470, so the console asks
-// for the step-up before forwarding them.
-var stepUpPermissions = []string{"kanri:tenants:lifecycle", "kagi:tenants:onboard"}
+// undeclaredStepUp is the step-up of the products whose contract has no x-kumi-scopes block yet: they change whether a
+// whole tenant works or who first enters it, and Kanri (KANRI-0003) and Kagi (KAGI-0012) refuse them without the
+// second factor with a 403 instead of the 401 of RFC 9470. It goes away with the block of each product (ADR 32, 2.2).
+var undeclaredStepUp = []string{"kanri:tenants:lifecycle", "kagi:tenants:onboard"}
 
-func needsMFA(permission string) bool {
-	return auth.IsMoneyPermission(auth.Permission(permission)) || slices.Contains(stepUpPermissions, permission)
+// buildStepUp answers whether a scope asks for the second factor before the console forwards it: the money and
+// step_up marks of the contract, with Kumi's money scopes as the floor (ADR 32, 2.2).
+func (d document) buildStepUp() func(permission string) bool {
+	declared := map[string]bool{}
+	for _, s := range d.listDeclarations("") {
+		declared[s.Name] = s.IsStepUp()
+	}
+	return func(permission string) bool {
+		if auth.IsMoneyPermission(auth.Permission(permission)) || declared[permission] {
+			return true
+		}
+		return d.Scopes == nil && slices.Contains(undeclaredStepUp, permission)
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
@@ -89,6 +90,7 @@ type ConsoleDeps struct {
 	PlatformTenantID ids.UUID
 	PublicOrigin     string
 	TrustedProxies   httpkit.TrustedProxies
+	SignInLimiter    *httpkit.AddressLimiter
 	Clock            clock.Clock
 	Logger           *slog.Logger
 }
@@ -104,6 +106,10 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 	if err != nil {
 		return nil, err
 	}
+	declared, err := openapi.ReadScopeDeclarations(contracts.FS, listContracted(installed))
+	if err != nil {
+		return nil, err
+	}
 	login := command.LoginDeps{UnitOfWork: d.Store, Flows: d.Store, Sessions: d.Store, Identity: d.Identity, Clock: d.Clock,
 		Logger: d.Logger, PlatformTenantID: d.PlatformTenantID}
 	caller := command.NewCallProduct(command.CallProductDeps{UnitOfWork: d.Store, Sessions: d.Store, Identity: d.Identity,
@@ -113,9 +119,10 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 		return nil, err
 	}
 	origin := strings.TrimSuffix(d.PublicOrigin, "/")
+	settings := kagi.NewCachedTenantSettings(d.Identity, time.Now, d.Logger)
 	return &Console{
-		Guard:       httpapi.NewGuard(d.Store, d.Clock, origin, d.Logger),
-		SignInGuard: httpapi.NewSignInGuard(d.Store, d.Clock, origin, d.TrustedProxies, d.Logger),
+		Guard:       httpapi.NewGuard(d.Store, settings, d.TrustedProxies, d.Clock, origin, d.Logger),
+		SignInGuard: httpapi.NewSignInGuard(d.Store, d.Clock, origin, d.TrustedProxies, d.SignInLimiter, d.Logger),
 		Proxy:       proxy.NewHandler(catalog, caller, d.Logger),
 		Handlers: httpapi.Handlers{
 			SignIn: httpapi.SignInHandlers{
@@ -128,8 +135,9 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 				MFAVerify:      command.NewVerifyMFA(login),
 			},
 			Logout: command.NewLogout(login),
-			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Tokens: caller, Catalog: catalog, Installed: installed,
+			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Settings: settings, Tokens: caller, Catalog: catalog, Installed: installed,
 				Logger: d.Logger}),
+			Catalog:    query.NewReadCatalog(catalog, declared),
 			ClientKeys: d.Identity.ListClientKeys,
 			Logger:     d.Logger,
 		},
@@ -204,7 +212,8 @@ func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store
 	}
 	console, err := NewConsole(ConsoleDeps{Store: store, Identity: identity, Upstream: up, Contract: cfg.Contract,
 		PlatformTenantID: platform, PublicOrigin: cfg.PublicOrigin, TrustedProxies: proxies,
-		Clock: clock.System(), Logger: a.Logger()})
+		SignInLimiter: httpkit.NewAddressLimiter(cfg.SignInRatePerMinute, time.Minute, time.Now),
+		Clock:         clock.System(), Logger: a.Logger()})
 	if err != nil {
 		return err
 	}

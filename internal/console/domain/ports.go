@@ -89,6 +89,9 @@ type ProductRequest struct {
 	RawQuery string
 	Header   http.Header
 	Body     io.Reader
+	// NeedsMFA asks for the second factor before sending, unless the tenant turned it off (ADR 24, section 7; ADR 32).
+	NeedsMFA  bool
+	Operation string
 }
 
 // Upstream sends a request to the public origin of a product, with the token and a fresh DPoP proof.

@@ -6,10 +6,12 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 )
@@ -75,6 +77,26 @@ type ProductToken struct {
 func (t ProductToken) IsFresh(now time.Time) bool { return now.Add(tokenMargin).Before(t.ExpiresAt) }
 
 func (t ProductToken) HasScope(scope string) bool { return slices.Contains(t.Scopes, scope) }
+
+// IsMFAOptional says whether the tenant turned the second factor off: Kagi signs the tenant's policy into every token
+// of a person (kumi_mfa, ADR 32), so the console asks for no step-up and the product accepts money without mfa. The
+// token came over TLS straight from Kagi's token endpoint, so its payload is read as is.
+func (t ProductToken) IsMFAOptional() bool {
+	parts := strings.Split(t.AccessToken, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return false
+	}
+	var claims map[string]any
+	if json.Unmarshal(payload, &claims) != nil {
+		return false
+	}
+	policy, _ := claims[auth.MFAPolicyClaim].(string)
+	return policy == auth.MFAOptional
+}
 
 // BuildResource is the RFC 8707 resource of a product (ADR 16, D2).
 func BuildResource(service string) string { return "urn:kumi:" + service }

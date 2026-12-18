@@ -26,7 +26,8 @@ type CallProductDeps struct {
 }
 
 // CallProduct sends a request to a product with the session's token for that product, asking Kagi for one when the
-// stored one is missing or about to expire.
+// stored one is missing or about to expire. With the tenant's second factor off, a product that still asks for it is
+// not a step-up the person can pass: its answer goes back as it is.
 type CallProduct struct {
 	deps CallProductDeps
 }
@@ -40,11 +41,16 @@ func (uc *CallProduct) CallProduct(ctx context.Context, s domain.Session, r doma
 	if err != nil {
 		return nil, err
 	}
+	mfaOptional := token.IsMFAOptional()
+	if r.NeedsMFA && !s.HasMFA() && !mfaOptional {
+		return nil, errs.New(domain.ErrStepUpRequired, r.Operation+" needs the second factor")
+	}
 	resp, err := uc.deps.Upstream.Send(ctx, r, token, proof)
 	if err != nil {
 		return nil, err
 	}
-	if resp.StatusCode == http.StatusUnauthorized && strings.Contains(resp.Header.Get("WWW-Authenticate"), insufficientAuthentication) {
+	if !mfaOptional && resp.StatusCode == http.StatusUnauthorized &&
+		strings.Contains(resp.Header.Get("WWW-Authenticate"), insufficientAuthentication) {
 		_ = resp.Body.Close()
 		return nil, errs.New(domain.ErrStepUpRequired, "this action needs the second factor")
 	}

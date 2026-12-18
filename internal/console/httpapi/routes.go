@@ -23,6 +23,7 @@ type Handlers struct {
 	SignIn     SignInHandlers
 	Logout     *command.Logout
 	ReadMe     *query.ReadMe
+	Catalog    *query.ReadCatalog
 	ClientKeys func(ctx context.Context) (jose.JSONWebKeySet, error)
 	Logger     *slog.Logger
 }
@@ -33,7 +34,7 @@ func ListCatalog() []errs.Definition {
 		domain.ErrInvalidReturnTo, domain.ErrStepUpRequired, domain.ErrOperationNotDeclared, domain.ErrProductUnavailable,
 		domain.ErrRequestTooLarge, domain.ErrSignInExpired,
 		domain.ErrPasswordExpired, domain.ErrSignInLocked, domain.ErrMFAFailed, domain.ErrTenantUnavailable,
-		domain.ErrPasswordRejected}
+		domain.ErrPasswordRejected, domain.ErrAddressNotAllowed}
 }
 
 type UserBody struct {
@@ -49,22 +50,59 @@ type ProductBody struct {
 	UsageBlocked bool   `json:"usage_blocked" doc:"Metered actions are blocked for the tenant"`
 }
 
+type BrandBody struct {
+	DisplayName string `json:"display_name,omitempty" doc:"Name the customer shows inside the console"`
+	LogoURL     string `json:"logo_url,omitempty" doc:"Logo for a light background"`
+	LogoDarkURL string `json:"logo_dark_url,omitempty" doc:"Logo for a dark background"`
+}
+
 type MeBody struct {
 	TenantID            string        `json:"tenant_id" doc:"Tenant of the session"`
 	TenantName          string        `json:"tenant_name,omitempty" doc:"Name of the tenant in its contract; empty in the platform area or without a contract"`
 	Area                string        `json:"area" enum:"tenant,platform" doc:"Which area of the console the session opens"`
 	User                UserBody      `json:"user"`
-	MFA                 bool          `json:"mfa" doc:"The login proved a second factor; money needs it"`
+	MFA                 bool          `json:"mfa" doc:"The login proved a second factor"`
+	MFARequired         bool          `json:"mfa_required" doc:"The tenant asks for the second factor; off, no action asks for a step-up (ADR 32)"`
 	CSRFToken           string        `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every write"`
 	ExpiresAt           time.Time     `json:"expires_at" doc:"When the session ends, at most 8 h after the login"`
 	Products            []ProductBody `json:"products" doc:"Products of the tenant: installed, contracted or both"`
 	Operations          []string      `json:"operations" doc:"Product operations the person may call, as <service>.<operationId>"`
+	Scopes              []string      `json:"scopes" doc:"Scopes the person holds in the products the session reaches; a profile is built only from these"`
 	ContractUnavailable bool          `json:"contract_unavailable" doc:"The contract could not be read; only the organization is shown"`
+	TimeZone            string        `json:"time_zone" doc:"IANA time zone the screens show dates in; America/Sao_Paulo until the tenant picks one"`
+	Brand               BrandBody     `json:"brand" doc:"The customer's brand inside the console; the sign-in screen stays Kumi's"`
 }
 
 type MeOutput struct {
 	CacheControl string `header:"Cache-Control"`
 	Body         MeBody
+}
+
+type CatalogOperationBody struct {
+	Name   string `json:"name" doc:"Operation as <service>.<operationId>"`
+	Scope  string `json:"scope" doc:"Scope it asks for; empty for one any token of the tenant may call"`
+	StepUp bool   `json:"step_up" doc:"The console asks for the second factor before sending it, when the tenant asks for one"`
+}
+
+type PageLabelBody struct {
+	EN string `json:"en"`
+	PT string `json:"pt"`
+}
+
+type CatalogScopeBody struct {
+	Name        string        `json:"name" doc:"Scope, as <module>:<resource>:<action>"`
+	Module      string        `json:"module" doc:"Product that declares it"`
+	Description string        `json:"description" doc:"What a person with it may do"`
+	Label       PageLabelBody `json:"label" doc:"Page of the console it serves"`
+	Marks       []string      `json:"marks" doc:"money, step_up, platform_only or separated"`
+}
+
+type CatalogOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         struct {
+		Operations []CatalogOperationBody `json:"operations"`
+		Scopes     []CatalogScopeBody     `json:"scopes" doc:"Scopes the product contracts declare; empty for a product that declares none yet"`
+	}
 }
 
 type LogoutOutput struct {
@@ -77,7 +115,12 @@ func (h Handlers) Register(api huma.API) {
 	huma.Register(api, httpkit.NewOperation(huma.Operation{
 		OperationID: "getMe", Method: http.MethodGet, Path: "/bff/me", Tags: []string{"Session"},
 		Summary: "Who is signed in", Description: "Answers the session, the CSRF token and what the menu shows: contracted ∩ installed ∩ granted.",
-	}, domain.ErrSessionRequired), h.readMe)
+	}, domain.ErrSessionRequired, domain.ErrAddressNotAllowed), h.readMe)
+	huma.Register(api, httpkit.NewOperation(huma.Operation{
+		OperationID: "getConsoleCatalog", Method: http.MethodGet, Path: "/bff/catalog", Tags: []string{"Session"},
+		Summary:     "Operations and scopes of the products",
+		Description: "Each operation the console forwards with its scope, and the scopes the contracts declare, for the profile editor and its preview of pages.",
+	}, domain.ErrSessionRequired, domain.ErrAddressNotAllowed), h.readCatalog)
 	huma.Register(api, httpkit.NewOperation(huma.Operation{
 		OperationID: "logout", Method: http.MethodPost, Path: "/bff/logout", Tags: []string{"Session"}, DefaultStatus: http.StatusNoContent,
 		Summary: "Sign out", Description: "Revokes the refresh token and ends the session; Kagi keeps no session in the browser.",
@@ -98,8 +141,35 @@ func (h Handlers) readMe(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 		products = append(products, ProductBody{Name: p.Name, Installed: p.Installed, Contracted: p.Contracted, UsageBlocked: p.UsageBlocked})
 	}
 	return &MeOutput{CacheControl: "no-store", Body: MeBody{TenantID: s.TenantID.String(), TenantName: me.TenantName, Area: string(s.Area),
-		User: UserBody{Subject: s.Subject, Name: s.DisplayName, Email: s.Email}, MFA: s.HasMFA(), CSRFToken: s.CSRFToken, ExpiresAt: s.ExpiresAt,
-		Products: products, Operations: me.Capabilities.Operations, ContractUnavailable: me.ContractUnavailable}}, nil
+		User: UserBody{Subject: s.Subject, Name: s.DisplayName, Email: s.Email}, MFA: s.HasMFA(), MFARequired: me.MFARequired, Scopes: nonNil(me.Scopes), CSRFToken: s.CSRFToken, ExpiresAt: s.ExpiresAt,
+		Products: products, Operations: me.Capabilities.Operations, ContractUnavailable: me.ContractUnavailable, TimeZone: me.TimeZone,
+		Brand: BrandBody{DisplayName: me.Brand.DisplayName, LogoURL: me.Brand.LogoURL, LogoDarkURL: me.Brand.LogoDarkURL}}}, nil
+}
+
+func (h Handlers) readCatalog(ctx context.Context, _ *struct{}) (*CatalogOutput, error) {
+	s, ok := ReadSession(ctx)
+	if !ok {
+		return nil, errs.New(domain.ErrSessionRequired, "")
+	}
+	catalog := h.Catalog.Execute(s)
+	out := &CatalogOutput{CacheControl: "private, max-age=300"}
+	out.Body.Operations = make([]CatalogOperationBody, 0, len(catalog.Operations))
+	for _, op := range catalog.Operations {
+		out.Body.Operations = append(out.Body.Operations, CatalogOperationBody{Name: op.ReadName(), Scope: op.Permission, StepUp: op.NeedsMFA})
+	}
+	out.Body.Scopes = make([]CatalogScopeBody, 0, len(catalog.Scopes))
+	for _, d := range catalog.Scopes {
+		out.Body.Scopes = append(out.Body.Scopes, CatalogScopeBody{Name: d.Name, Module: d.Module, Description: d.Description,
+			Label: PageLabelBody{EN: d.Label.EN, PT: d.Label.PT}, Marks: nonNil(d.Marks)})
+	}
+	return out, nil
+}
+
+func nonNil(values []string) []string {
+	if values == nil {
+		return []string{}
+	}
+	return values
 }
 
 func (h Handlers) logout(ctx context.Context, _ *struct{}) (*LogoutOutput, error) {

@@ -17,33 +17,41 @@ const CSRFHeader = "X-Mado-CSRF"
 
 type sessionKey struct{}
 
-// Guard admits a request with a live session, and a write only from the console's own origin with the CSRF token
-// of the session (ADR 24).
+// Guard admits a request with a live session, from an address the tenant's IP allowlist admits, and a write only
+// from the console's own origin with the CSRF token of the session (ADR 24; ADR 32, point 5).
 type Guard struct {
 	sessions domain.SessionStore
+	settings domain.TenantSettingsSource
+	proxies  httpkit.TrustedProxies
 	clock    clock.Clock
 	origin   string
 	logger   *slog.Logger
 }
 
-func NewGuard(sessions domain.SessionStore, c clock.Clock, origin string, logger *slog.Logger) *Guard {
-	return &Guard{sessions: sessions, clock: c, origin: origin, logger: logger}
+func NewGuard(sessions domain.SessionStore, settings domain.TenantSettingsSource, proxies httpkit.TrustedProxies, c clock.Clock,
+	origin string, logger *slog.Logger) *Guard {
+	return &Guard{sessions: sessions, settings: settings, proxies: proxies, clock: c, origin: origin, logger: logger}
 }
 
 func (g *Guard) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s, err := g.admit(r)
+		client := domain.SignInClient{IP: g.proxies.ReadClientIP(r), UserAgent: r.UserAgent()}
+		s, err := g.admit(r, client)
 		if err != nil {
 			httpkit.WriteError(w, r, g.logger, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, s)))
+		ctx := domain.WithClient(context.WithValue(r.Context(), sessionKey{}, s), client)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-func (g *Guard) admit(r *http.Request) (domain.Session, error) {
+func (g *Guard) admit(r *http.Request, client domain.SignInClient) (domain.Session, error) {
 	s, err := g.readSession(r)
 	if err != nil {
+		return s, err
+	}
+	if err = g.checkAddress(r, s, client); err != nil {
 		return s, err
 	}
 	if isSafe(r.Method) {
@@ -57,6 +65,17 @@ func (g *Guard) admit(r *http.Request) (domain.Session, error) {
 		return s, errs.New(domain.ErrCSRFRejected, "the CSRF token is missing or wrong")
 	}
 	return s, nil
+}
+
+func (g *Guard) checkAddress(r *http.Request, s domain.Session, client domain.SignInClient) error {
+	settings, err := g.settings.ReadTenantSettings(r.Context(), s.TenantID)
+	if err != nil {
+		return err
+	}
+	if !settings.AllowsAddress(client.IP) {
+		return errs.New(domain.ErrAddressNotAllowed, "the tenant's IP allowlist does not admit "+client.IP)
+	}
+	return nil
 }
 
 // readSession answers the live session of the cookie. An expired one is deleted on sight.
@@ -112,17 +131,24 @@ type SignInGuard struct {
 	clock   clock.Clock
 	origin  string
 	proxies httpkit.TrustedProxies
+	limiter *httpkit.AddressLimiter
 	logger  *slog.Logger
 }
 
-func NewSignInGuard(flows domain.SignInFlowStore, c clock.Clock, origin string, proxies httpkit.TrustedProxies, logger *slog.Logger) *SignInGuard {
-	return &SignInGuard{flows: flows, clock: c, origin: origin, proxies: proxies, logger: logger}
+// NewSignInGuard puts a coarse limit per browser address in front of every step, so a burst never reaches Kagi.
+func NewSignInGuard(flows domain.SignInFlowStore, c clock.Clock, origin string, proxies httpkit.TrustedProxies,
+	limiter *httpkit.AddressLimiter, logger *slog.Logger) *SignInGuard {
+	return &SignInGuard{flows: flows, clock: c, origin: origin, proxies: proxies, limiter: limiter, logger: logger}
 }
 
 func (g *SignInGuard) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		client := domain.SignInClient{IP: g.proxies.ReadClientIP(r), UserAgent: r.UserAgent()}
-		ctx := context.WithValue(r.Context(), signInClientKey{}, client)
+		if !g.limiter.Allow(client.IP) {
+			httpkit.WriteError(w, r, g.logger, errs.New(domain.ErrSignInLocked, "too many sign-in requests from this address"))
+			return
+		}
+		ctx := domain.WithClient(context.WithValue(r.Context(), signInClientKey{}, client), client)
 		if !isSafe(r.Method) {
 			flow, err := g.admit(r)
 			if err != nil {

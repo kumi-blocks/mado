@@ -135,3 +135,47 @@ paths:
 		t.Fatalf("operations = %+v", ops)
 	}
 }
+
+// A contract with the x-kumi-scopes block says which scopes ask for the second factor; a fixed list no longer does.
+func TestTheStepUpComesFromTheMarksOfTheContract(t *testing.T) {
+	ops, err := parseOperations("kanri", []byte(`
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+x-kumi-scopes:
+  module: kanri
+  scopes:
+    - {name: "kanri:tenants:read", description: Read tenants, label: {en: Tenants, pt: Tenants}}
+    - {name: "kanri:plans:write", description: Change plans, label: {en: Plans, pt: Planos}, marks: [step_up]}
+    - {name: "kanri:tenants:lifecycle", description: Suspend tenants, label: {en: Tenants, pt: Tenants}}
+paths:
+  /kanri/v1/tenants:
+    get: {operationId: listTenants, security: [{bearerAuth: ["kanri:tenants:read"]}]}
+  /kanri/v1/plans:
+    post: {operationId: createPlan, security: [{bearerAuth: ["kanri:plans:write"]}]}
+  /kanri/v1/tenants/{id}/suspend:
+    post: {operationId: suspendTenant, security: [{bearerAuth: ["kanri:tenants:lifecycle"]}]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	needs := map[string]bool{}
+	for _, op := range ops {
+		needs[op.ID] = op.NeedsMFA
+	}
+	if needs["listTenants"] || !needs["createPlan"] || needs["suspendTenant"] {
+		t.Fatalf("step-up = %v", needs)
+	}
+}
+
+func TestTheScopeDeclarationsCarryTheirPageAndMarks(t *testing.T) {
+	declared, err := ReadScopeDeclarations(contracts.FS, services)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range declared {
+		if d.Module == "" || d.Name == "" || d.Description == "" {
+			t.Errorf("declaration %+v is incomplete", d)
+		}
+	}
+}

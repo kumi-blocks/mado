@@ -32,6 +32,9 @@ type Config struct {
 	// TrustedProxies are the CIDRs of the gateways in front of the console, past which X-Forwarded-For names the
 	// browser; empty, the browser is the address of the connection (ADR 30, point 4).
 	TrustedProxies []string `env:"MADO_TRUSTED_PROXIES" envSeparator:","`
+	// SignInRatePerMinute is how many sign-in requests one browser address may send a minute; 0 turns it off. Kagi
+	// keeps its own, finer limits (ADR 30, point 4).
+	SignInRatePerMinute int `env:"MADO_SIGN_IN_RATE_PER_MINUTE" envDefault:"120"`
 }
 
 // readUpstreams is the origin of each installed product. A product without one is not installed (ADR 24, section 3).
@@ -71,6 +74,9 @@ func (c Config) checkAPI() error {
 	}
 	if c.SweepEvery <= 0 {
 		problems = append(problems, fmt.Errorf("MADO_SWEEP_EVERY is %v, want a positive duration", c.SweepEvery))
+	}
+	if c.SignInRatePerMinute < 0 {
+		problems = append(problems, fmt.Errorf("MADO_SIGN_IN_RATE_PER_MINUTE is %d, want 0 or more", c.SignInRatePerMinute))
 	}
 	if _, err = httpkit.ParseTrustedProxies(c.TrustedProxies); err != nil {
 		problems = append(problems, err)

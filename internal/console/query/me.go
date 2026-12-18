@@ -4,6 +4,7 @@ package query
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
@@ -18,6 +19,7 @@ type TokenSource interface {
 
 type ReadMeDeps struct {
 	Contracts domain.ContractSource
+	Settings  domain.TenantSettingsSource
 	Tokens    TokenSource
 	Catalog   *domain.Catalog
 	Installed []string
@@ -29,6 +31,12 @@ type Me struct {
 	TenantName          string
 	Capabilities        domain.Capabilities
 	ContractUnavailable bool
+	// MFARequired is the tenant's policy, from Kagi's token: off, no step-up is asked for (ADR 32).
+	MFARequired bool
+	TimeZone    string
+	Brand       domain.Brand
+	// Scopes are the person's, from the tokens of the products the session reaches; the profile editor offers only these.
+	Scopes []string
 }
 
 type ReadMe struct {
@@ -56,6 +64,7 @@ func (q *ReadMe) Execute(ctx context.Context, s domain.Session) (Me, error) {
 		}
 	}
 	scopes := map[string][]string{}
+	me.MFARequired = true
 	for _, service := range domain.ListVisibleServices(s.Area, q.deps.Installed, contract) {
 		token, _, err := q.deps.Tokens.ObtainToken(ctx, s, service)
 		if errs.HasCode(err, domain.ErrSessionRequired) {
@@ -66,7 +75,18 @@ func (q *ReadMe) Execute(ctx context.Context, s domain.Session) (Me, error) {
 			continue
 		}
 		scopes[service] = token.Scopes
+		me.Scopes = append(me.Scopes, token.Scopes...)
+		if service == domain.ServiceKagi && token.IsMFAOptional() {
+			me.MFARequired = false
+		}
 	}
+	slices.Sort(me.Scopes)
+	me.Scopes = slices.Compact(me.Scopes)
+	settings, err := q.deps.Settings.ReadTenantSettings(ctx, s.TenantID)
+	if err != nil {
+		return Me{}, err
+	}
+	me.TimeZone, me.Brand = settings.ReadTimeZone(), settings.Brand
 	me.TenantName = contract.Name
 	me.Capabilities = domain.BuildCapabilities(s.Area, q.deps.Installed, contract, q.deps.Catalog, scopes)
 	return me, nil

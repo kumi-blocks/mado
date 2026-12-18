@@ -96,6 +96,16 @@ func (c *Catalog) ListOperations(service string) []Operation {
 	return nil
 }
 
+// ListServices answers the services with operations, sorted.
+func (c *Catalog) ListServices() []string {
+	out := make([]string, 0, len(c.services))
+	for service := range c.services {
+		out = append(out, service)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Contract is what the tenant contracted, with the products it may use.
 type Contract struct {
 	Name     string
@@ -185,4 +195,31 @@ func listProducts(installed []string, contract Contract) []ProductView {
 	}
 	sort.Slice(products, func(i, j int) bool { return products[i].Name < products[j].Name })
 	return products
+}
+
+const (
+	MarkMoney        = "money"
+	MarkStepUp       = "step_up"
+	MarkPlatformOnly = "platform_only"
+	MarkSeparated    = "separated"
+)
+
+// PageLabel names the console page a scope serves, in the languages of the profile editor (ADR 32, 2.1).
+type PageLabel struct {
+	EN string
+	PT string
+}
+
+// ScopeDeclaration is one scope a product declares in its contract, with the page it serves and its marks.
+type ScopeDeclaration struct {
+	Name        string
+	Module      string
+	Description string
+	Label       PageLabel
+	Marks       []string
+}
+
+// IsStepUp says whether the console asks for the second factor before sending an operation of the scope.
+func (s ScopeDeclaration) IsStepUp() bool {
+	return slices.Contains(s.Marks, MarkMoney) || slices.Contains(s.Marks, MarkStepUp)
 }

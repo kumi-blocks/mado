@@ -68,6 +68,10 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 			return
 		}
 		flow := &fakeFlow{person: p, challenge: body["code_challenge"], nonce: body["nonce"]}
+		if k.mfaOff[p.tenantID] && !p.temporary {
+			k.issueCode(w, flow, nil)
+			return
+		}
 		k.answerNext(w, flow, ids.NewV7().String())
 	}))
 	mux.HandleFunc("POST /v1/sign-in/password-change", k.withFlow("password_change", func(w http.ResponseWriter, f *fakeFlow, body map[string]string) {

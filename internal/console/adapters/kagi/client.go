@@ -213,7 +213,7 @@ func readUnverifiedClaims(raw string) (map[string]any, bool) {
 // addClientAssertion signs a private_key_jwt (RFC 7523) of the tenant's console app.
 func (c *Client) addClientAssertion(ctx context.Context, form url.Values, tenantID ids.UUID, d *discovery) error {
 	clientID := buildClientID(tenantID)
-	assertion, err := c.signAssertion(ctx, clientID, []string{d.Issuer, d.TokenEndpoint}, nil)
+	assertion, err := c.signAssertion(ctx, clientID, []string{d.Issuer, d.TokenEndpoint}, readClientClaims(ctx))
 	if err != nil {
 		return err
 	}
@@ -221,6 +221,16 @@ func (c *Client) addClientAssertion(ctx context.Context, form url.Values, tenant
 	form.Set("client_assertion_type", assertionType)
 	form.Set("client_assertion", assertion)
 	return nil
+}
+
+// readClientClaims puts the browser behind the request in the assertion, as the sign-in does, so Kagi checks the
+// tenant's IP allowlist on every renewal of a token (ADR 32, point 5).
+func readClientClaims(ctx context.Context) map[string]any {
+	client := domain.ReadClient(ctx)
+	if client.IP == "" {
+		return nil
+	}
+	return map[string]any{claimClientIP: client.IP, claimUserAgent: client.UserAgent}
 }
 
 // signAssertion signs the claims of a client with the newest version of the console ring.
