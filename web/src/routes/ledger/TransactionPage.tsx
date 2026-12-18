@@ -30,7 +30,7 @@ import {
   type Transaction,
   transactionQuery,
 } from "./queries";
-import {Amount, LoadingDetail, TransactionType} from "./LedgerParts";
+import {Amount, LoadingDetail, TransactionType, MoneyStepUp} from "./LedgerParts";
 
 // buildEntryColumns are the columns of a transaction's entries; the account opens the account.
 function buildEntryColumns(
@@ -193,8 +193,8 @@ export function TransactionPage() {
       </>
     );
   }
-  const reversible =
-    transaction.type !== "reversal" && !transaction.reversed_by && canCall(me, "kura.reverseTransaction");
+  const reversibleType = transaction.type !== "reversal" && transaction.type !== "noted" && !transaction.reversed_by;
+  const reversible = reversibleType && canCall(me, "kura.reverseTransaction");
 
   return (
     <>
@@ -215,15 +215,18 @@ export function TransactionPage() {
         }
         subtitle={formatDate(transaction.created_at)}
         actions={
-          reversible && (
+          reversible ? (
             <ConfirmAction
               destructive
               icon={<Undo2Icon />}
               label={t("transactions.reverse")}
               title={t("transactions.reverseTitle")}
               description={t("transactions.reverseConfirm")}
+              stepUpOperation="kura.reverseTransaction"
               onConfirm={reverse}
             />
+          ) : (
+            reversibleType && <MoneyStepUp label={t("transactions.reverseStepUp")} />
           )
         }
       />

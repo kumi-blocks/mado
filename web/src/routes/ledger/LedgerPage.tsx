@@ -31,12 +31,15 @@ import {showCreated} from "@/lib/projection";
 import {type Account, accountsQuery, ledgerQuery, type Transaction, transactionsQuery} from "./queries";
 import {AccountStatus, LoadingDetail, TransactionType} from "./LedgerParts";
 import {TransactionDialog} from "./TransactionDialog";
+import {ClosesTab, RoutesTab, ScheduledTab} from "./LedgerTabs";
 
 const transactionTypes: Transaction["type"][] = ["posting", "hold_commit", "reversal", "noted"];
 
-// LedgerPage is one ledger: its summary, and its accounts and transactions in tabs.
+// LedgerPage is one ledger: its summary, and in tabs its accounts, transactions, scheduled transactions, routes and
+// daily closes, each tab shown to whoever may read it.
 export function LedgerPage() {
   const {t} = useTranslation("ledger");
+  const me = useMe();
   const {ledgerId} = useParams({from: "/console/ledger/$ledgerId"});
   const {data: ledger, error, isPending, refetch} = useQuery(ledgerQuery(ledgerId));
   const back = <BackLink to="/ledger" label={t("ledgers.title")} />;
@@ -68,12 +71,36 @@ export function LedgerPage() {
             <TabsTrigger value="transactions" className="flex-none">
               {t("transactions.title")}
             </TabsTrigger>
+            {canCall(me, "kura.listScheduledTransactions") && (
+              <TabsTrigger value="scheduled" className="flex-none">
+                {t("scheduled.title")}
+              </TabsTrigger>
+            )}
+            {canCall(me, "kura.listRoutes") && (
+              <TabsTrigger value="routes" className="flex-none">
+                {t("routes.title")}
+              </TabsTrigger>
+            )}
+            {canCall(me, "kura.listDailyCloses") && (
+              <TabsTrigger value="closes" className="flex-none">
+                {t("closes.title")}
+              </TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="accounts" className="pt-4">
             <AccountsTab ledgerId={ledgerId} />
           </TabsContent>
           <TabsContent value="transactions" className="pt-4">
             <TransactionsTab ledgerId={ledgerId} />
+          </TabsContent>
+          <TabsContent value="scheduled" className="pt-4">
+            <ScheduledTab ledgerId={ledgerId} />
+          </TabsContent>
+          <TabsContent value="routes" className="pt-4">
+            <RoutesTab ledgerId={ledgerId} />
+          </TabsContent>
+          <TabsContent value="closes" className="pt-4">
+            <ClosesTab ledgerId={ledgerId} />
           </TabsContent>
         </Tabs>
       </div>
@@ -82,7 +109,7 @@ export function LedgerPage() {
 }
 
 // buildAccountColumns are the columns of a ledger's accounts; the name opens the account.
-function buildAccountColumns(t: TFunction<"ledger">): ColumnDef<Account>[] {
+export function buildAccountColumns(t: TFunction<"ledger">): ColumnDef<Account>[] {
   return [
     {
       accessorKey: "name",

@@ -28,6 +28,7 @@ import {
   statementQuery,
 } from "./queries";
 import {AccountStatus, Amount, LoadingDetail} from "./LedgerParts";
+import {AccountHolds, BalanceAtSection, EditAccountDialog, OverdraftLimitDialog} from "./AccountActions";
 
 function buildMoneyColumn(
   field: "posted" | "on_hold" | "available",
@@ -46,15 +47,52 @@ function buildMoneyColumn(
   };
 }
 
-// buildBalanceColumns are the columns of an account's balances, one row per asset and balance key.
-function buildBalanceColumns(t: TFunction<"ledger">, assets: Asset[]): ColumnDef<Balance>[] {
-  return [
+// buildBalanceColumns are the columns of an account's balances, one row per asset and balance key; an account that
+// allows overdraft also shows each balance's limit and, to whoever may, its change.
+function buildBalanceColumns(
+  t: TFunction<"ledger">,
+  assets: Asset[],
+  overdraft: boolean,
+  canSetLimit: boolean,
+): ColumnDef<Balance>[] {
+  const columns: ColumnDef<Balance>[] = [
     {accessorKey: "asset", header: t("accounts.asset"), enableSorting: true, meta: {mono: true}},
     {accessorKey: "balance_key", header: t("accounts.balanceKey"), enableSorting: true, meta: {mono: true}},
     buildMoneyColumn("posted", t("accounts.posted"), assets),
     buildMoneyColumn("on_hold", t("accounts.onHold"), assets),
     buildMoneyColumn("available", t("accounts.available"), assets),
   ];
+  if (!overdraft) return columns;
+  columns.push({
+    id: "overdraft_limit",
+    header: t("accounts.overdraftLimit"),
+    meta: {align: "right"},
+    cell: ({row}) =>
+      row.original.overdraft_limit === undefined ? (
+        <span className="text-muted-foreground">{t("accounts.noLimit")}</span>
+      ) : (
+        <Amount
+          minor={row.original.overdraft_limit}
+          scale={readScale(assets, row.original.asset)}
+          asset={row.original.asset}
+        />
+      ),
+  });
+  if (canSetLimit) {
+    columns.push({
+      id: "actions",
+      header: () => <span className="sr-only">{t("accounts.actions")}</span>,
+      meta: {align: "right"},
+      cell: ({row}) => (
+        <OverdraftLimitDialog
+          key={`${row.original.version}`}
+          balance={row.original}
+          scale={readScale(assets, row.original.asset)}
+        />
+      ),
+    });
+  }
+  return columns;
 }
 
 // buildStatementColumns are the columns of an account's statement in one asset; the date opens the transaction.
@@ -165,19 +203,27 @@ export function AccountPage() {
         title={account.name}
         badges={<AccountStatus status={account.status} />}
         subtitle={<span className="font-mono text-[13px]">{account.alias}</span>}
+        actions={canCall(me, "kura.updateAccount") && <EditAccountDialog key={account.version} account={account} />}
       />
       <div className="grid gap-8">
         <DetailList items={buildAccountItems(t, account, ledgerName)} />
-        {canCall(me, "kura.listBalances") && (
-          <BalancesSection accountId={accountId} canReadStatement={canCall(me, "kura.getStatement")} />
-        )}
+        {canCall(me, "kura.listBalances") && <BalancesSection account={account} />}
+        {canCall(me, "kura.listHolds") && <AccountHoldsPart account={account} />}
       </div>
     </>
   );
 }
 
-function BalancesSection({accountId, canReadStatement}: {accountId: string; canReadStatement: boolean}) {
+function AccountHoldsPart({account}: {account: Account}) {
+  const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
+  return <AccountHolds account={account} assets={assets} />;
+}
+
+function BalancesSection({account}: {account: Account}) {
   const {t} = useTranslation("ledger");
+  const me = useMe();
+  const accountId = account.id;
+  const canReadStatement = canCall(me, "kura.getStatement");
   const balances = useQuery(balancesQuery(accountId));
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
   const [picked, setPicked] = useState("");
@@ -190,7 +236,7 @@ function BalancesSection({accountId, canReadStatement}: {accountId: string; canR
       <Section title={t("accounts.balances")} description={t("accounts.balancesHint")}>
         <DataTable
           label={t("accounts.balances")}
-          columns={buildBalanceColumns(t, assets)}
+          columns={buildBalanceColumns(t, assets, account.allow_overdraft, canCall(me, "kura.setOverdraftLimit"))}
           data={rows}
           isPending={balances.isPending}
           error={balances.error}
@@ -201,6 +247,9 @@ function BalancesSection({accountId, canReadStatement}: {accountId: string; canR
           }
         />
       </Section>
+      {canCall(me, "kura.getBalance") && rows.length > 0 && (
+        <BalanceAtSection accountId={accountId} balances={rows} assets={assets} />
+      )}
       {canReadStatement && asset && (
         <Section
           title={t("accounts.statement")}

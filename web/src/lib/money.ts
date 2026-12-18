@@ -18,6 +18,12 @@ export function toMinorUnits(typed: string, scale: number): string {
   return minor > 0n ? minor.toString() : "";
 }
 
+// toNonNegativeMinorUnits is toMinorUnits that also takes zero, for limits and fee tiers that may start at nothing.
+export function toNonNegativeMinorUnits(typed: string, scale: number): string {
+  if (/^0+(?:[.,]0*)?$/.test(typed.trim())) return "0";
+  return toMinorUnits(typed, scale);
+}
+
 // formatMinorUnits answers "-10.50" for "-1050" at scale 2.
 export function formatMinorUnits(minor: string, scale: number): string {
   const negative = minor.startsWith("-");

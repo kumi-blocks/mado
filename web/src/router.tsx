@@ -18,6 +18,13 @@ import {AssetsPage} from "@/routes/ledger/AssetsPage";
 import {LedgerPage} from "@/routes/ledger/LedgerPage";
 import {LedgersPage} from "@/routes/ledger/LedgersPage";
 import {TransactionPage} from "@/routes/ledger/TransactionPage";
+import {HoldersPage} from "@/routes/ledger/HoldersPage";
+import {HolderPage} from "@/routes/ledger/HolderPage";
+import {HoldsPage} from "@/routes/ledger/HoldsPage";
+import {HoldPage} from "@/routes/ledger/HoldPage";
+import {RoutePage} from "@/routes/ledger/RoutePage";
+import {ScheduledTransactionPage} from "@/routes/ledger/ScheduledTransactionPage";
+import {DailyClosePage} from "@/routes/ledger/DailyClosePage";
 import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
@@ -165,6 +172,29 @@ const transactionRoute = createRoute({
   component: TransactionPage,
 });
 const ledgerRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/$ledgerId", component: LedgerPage});
+const holdersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/holders", component: HoldersPage});
+const holderRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/holders/$holderId",
+  component: HolderPage,
+});
+const holdsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/holds", component: HoldsPage});
+const holdRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/holds/$holdId", component: HoldPage});
+const ledgerRouteRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/$ledgerId/routes/$routeCode",
+  component: RoutePage,
+});
+const scheduledRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/scheduled/$scheduledId",
+  component: ScheduledTransactionPage,
+});
+const closeRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ledger/$ledgerId/closes/$day",
+  component: DailyClosePage,
+});
 const subscriptionsRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/events/subscriptions",
@@ -238,6 +268,13 @@ export const routeTree = rootRoute.addChildren([
     accountRoute,
     transactionRoute,
     ledgerRoute,
+    holdersRoute,
+    holderRoute,
+    holdsRoute,
+    holdRoute,
+    ledgerRouteRoute,
+    scheduledRoute,
+    closeRoute,
     subscriptionsRoute,
     subscriptionRoute,
     eventsRoute,

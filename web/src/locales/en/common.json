@@ -21,7 +21,9 @@
     "clientPeople": "Customer people",
     "signingKeys": "Signing keys",
     "platformTrail": "Platform audit trail",
-    "registry": "Registry"
+    "registry": "Registry",
+    "holders": "Holders",
+    "holds": "Holds"
   },
   "area": {
     "tenant": "Organization",

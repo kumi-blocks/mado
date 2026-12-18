@@ -8,6 +8,7 @@ import {
   Coins,
   DatabaseZap,
   FileClock,
+  Hourglass,
   IdCard,
   KeyRound,
   LayoutDashboard,
@@ -80,6 +81,8 @@ const sections: NavSection[] = [
     items: [
       {key: "ledgers", label: "nav.ledgers", to: "/ledger", icon: Library, operation: "kura.listLedgers"},
       {key: "assets", label: "nav.assets", to: "/ledger/assets", icon: Coins, operation: "kura.listAssets"},
+      {key: "holders", label: "nav.holders", to: "/ledger/holders", icon: UsersRound, operation: "kura.listHolders"},
+      {key: "holds", label: "nav.holds", to: "/ledger/holds", icon: Hourglass, operation: "kura.listHolds"},
     ],
   },
   {
