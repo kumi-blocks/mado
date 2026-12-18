@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/chromedp"
+
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/kafkatest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/miniotest"
@@ -414,4 +416,108 @@ func toJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+// checkReversal reverses, from its page, the transaction the admin just posted: the reversal inverts its legs, goes
+// with its own Idempotency-Key and the console opens it.
+func checkReversal(t *testing.T, b *e2eBrowser, madoURL string, products *e2eProducts) {
+	t.Helper()
+	original := products.readTransactions()[0]
+	b.clickButton(t, "Reverse transaction")
+	b.click(t, `//*[@role="alertdialog"]//button[normalize-space()="Reverse transaction"]`)
+	b.waitText(t, "Transaction reversed")
+	b.waitPathPrefix(t, madoURL+"/ledger/transactions/")
+	b.shot(t, "09b-reversal")
+	posted := products.readTransactions()
+	if len(posted) != 2 {
+		t.Fatalf("transactions = %v", posted)
+	}
+	reversal := posted[1]
+	if reversal["reversal_of"] != original["id"] || reversal["type"] != "reversal" {
+		t.Errorf("reversal = %v", reversal)
+	}
+	if key, _ := reversal["idempotency_key"].(string); key == "" || key == original["idempotency_key"] {
+		t.Errorf("the reversal went with the Idempotency-Key %q", key)
+	}
+	if location := b.readLocation(t); !strings.HasSuffix(location, fmt.Sprint(reversal["id"])) {
+		t.Errorf("after the reversal the browser is at %s", location)
+	}
+}
+
+// signInOperator signs the platform's bootstrap admin in on the console's screen for the first time: a password
+// change when Kagi asks one and the second factor the platform tenant requires, enrolled on the spot.
+func signInOperator(t *testing.T, b *e2eBrowser) {
+	t.Helper()
+	b.fill(t, "#email", "root@example.com")
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", kagiRootPassword)
+	b.clickButton(t, "Sign in")
+	if waitAnyText(t, b, "Change password", "Show the QR code") == "Change password" {
+		password := "Root-" + ids.NewV7().String()[:18]
+		b.fill(t, "#new-password", password)
+		b.fill(t, "#confirm-password", password)
+		b.clickButton(t, "Change password")
+	}
+	b.clickButton(t, "Show the QR code")
+	codes := &totpCodes{secret: b.readValue(t, `input[aria-label="Setup key"]`)}
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
+	b.waitText(t, "Save your recovery codes")
+	b.clickButton(t, "Continue to the console")
+	b.run(t, chromedp.WaitVisible(`//nav[@aria-label="Main"]//a[normalize-space()="Plans"]`, chromedp.BySearch))
+}
+
+// checkPlanVersion creates a plan in Operations > Plans and publishes its first version in the editor, which sends
+// Kanri the product's rate and meter.
+func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2eProducts) {
+	t.Helper()
+	b.clickLink(t, "Plans")
+	b.waitText(t, "No plans yet")
+	b.clickButton(t, "Create plan")
+	b.fill(t, "#plan-id", "e2e-plan")
+	b.fill(t, "#plan-name", "E2E plan")
+	b.clickDialogButton(t, "Create plan")
+	b.waitPathPrefix(t, madoURL+"/ops/plans/e2e-plan")
+	b.waitText(t, "No versions yet")
+	b.clickLink(t, "New version")
+	b.waitPathPrefix(t, madoURL+"/ops/plans/e2e-plan/new-version")
+	b.fill(t, "#product-0-rps", "50")
+	b.fill(t, "#product-0-burst", "100")
+	b.clickButton(t, "Add meter")
+	b.fill(t, "#product-0-meter-0-name", "transactions")
+	b.fill(t, "#product-0-meter-0-included", "1000")
+	b.shot(t, "16-plan-version-editor")
+	b.clickButton(t, "Publish version 1")
+	b.waitText(t, "What version 1 gives")
+	b.shot(t, "17-plan-version")
+	plans := products.readPlans()
+	if len(plans) != 1 {
+		t.Fatalf("plans = %v", plans)
+	}
+	versions, _ := plans[0]["versions"].([]map[string]any)
+	if len(versions) != 1 {
+		t.Fatalf("versions = %v", versions)
+	}
+	if terms := fmt.Sprint(versions[0]["products"]); !strings.Contains(terms, "rps:50") || !strings.Contains(terms, "name:transactions") {
+		t.Errorf("version 1 gives %s", terms)
+	}
+}
+
+// waitAnyText waits until the page shows one of the texts and answers it.
+func waitAnyText(t *testing.T, b *e2eBrowser, texts ...string) string {
+	t.Helper()
+	deadline := time.Now().Add(pageTimeout)
+	for {
+		page := b.readText(t)
+		for _, text := range texts {
+			if strings.Contains(page, text) {
+				return text
+			}
+		}
+		if time.Now().After(deadline) {
+			b.shot(t, "failure")
+			t.Fatalf("none of %v at %s:\n%s", texts, b.readLocation(t), tail(page, 1500))
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
 }

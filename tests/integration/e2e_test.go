@@ -36,7 +36,8 @@ import (
 )
 
 var e2eAdminScopes = []string{"kura:ledgers:read", "kura:accounts:read", "kura:assets:read",
-	"kura:transactions:read", "kura:transactions:write", "kura:balances:read", "kura:statements:read",
+	"kura:transactions:read", "kura:transactions:write", "kura:transactions:reverse", "kura:balances:read",
+	"kura:statements:read",
 	"nagare:subscriptions:read", "nagare:subscriptions:write"}
 
 // TestTheConsoleInABrowserAgainstKagi is the e2e of the console (ADR 24, section 10, and ADR 30): the real Kagi,
@@ -154,6 +155,10 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		checkPostedTransaction(t, products)
 	})
 
+	t.Run("the admin reverses the transaction", func(t *testing.T) {
+		checkReversal(t, b, madoURL, products)
+	})
+
 	t.Run("the admin adds a Nagare webhook", func(t *testing.T) {
 		b.clickLink(t, "Webhooks")
 		b.clickButton(t, "Add webhook")
@@ -225,6 +230,13 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 
 	t.Run("with the second factor off the sign-in asks no code and money asks no step-up", func(t *testing.T) {
 		checkSecondFactorOff(t, b, madoURL, admin.readEmail(), password, products)
+	})
+
+	t.Run("the platform operator creates a plan and publishes its first version", func(t *testing.T) {
+		b.signOut(t)
+		b.waitText(t, "Sign in to the Kumi console")
+		signInOperator(t, b)
+		checkPlanVersion(t, b, madoURL, products)
 	})
 }
 
@@ -442,7 +454,7 @@ func checkSecondFactorOff(t *testing.T, b *e2eBrowser, madoURL, email, password 
 	b.waitPathPrefix(t, madoURL+"/ledger/transactions/")
 	b.waitText(t, "Without a code")
 	b.shot(t, "15-transaction-without-code")
-	if posted := products.readTransactions(); len(posted) != 2 {
+	if posted := products.readTransactions(); len(posted) != 3 {
 		t.Errorf("transactions = %v", posted)
 	}
 }
