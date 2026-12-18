@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -26,10 +27,19 @@ type systemSettingsBody struct {
 	TimeZone string `json:"time_zone"`
 }
 
+type logoBody struct {
+	Version string `json:"version"`
+}
+
 type brandingBody struct {
-	DisplayName string `json:"display_name"`
-	LogoURL     string `json:"logo_url"`
-	LogoDarkURL string `json:"logo_dark_url"`
+	DisplayName string    `json:"display_name"`
+	Logo        *logoBody `json:"logo"`
+	LogoDark    *logoBody `json:"logo_dark"`
+}
+
+// settingsChanges are Kagi's writes after which the tenant's settings are read again.
+var settingsChanges = map[string]bool{
+	"kagi.updateBranding": true, "kagi.replaceBrandingLogo": true, "kagi.deleteBrandingLogo": true, "kagi.updateSystemSettings": true,
 }
 
 type cachedTenantSettings struct {
@@ -73,7 +83,8 @@ func (t *TenantSettings) ReadTenantSettings(ctx context.Context, s domain.Sessio
 		complete = false
 		t.logger.WarnContext(ctx, "read the tenant's brand; the console shows none", "error", err)
 	} else {
-		settings.Brand = domain.Brand{DisplayName: brand.DisplayName, LogoURL: brand.LogoURL, LogoDarkURL: brand.LogoDarkURL}
+		settings.Brand = domain.Brand{DisplayName: brand.DisplayName, LogoURL: buildLogoURL(domain.LogoLight, brand.Logo),
+			LogoDarkURL: buildLogoURL(domain.LogoDark, brand.LogoDark)}
 	}
 	if complete {
 		t.mu.Lock()
@@ -94,4 +105,34 @@ func (t *TenantSettings) readJSON(ctx context.Context, s domain.Session, path, o
 		return fmt.Errorf("kagi answered %d to %s", resp.StatusCode, path)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, maxSettingsBodySize)).Decode(out)
+}
+
+// buildLogoURL is the logo through the console's proxy, with its version, so the browser keeps it until it changes
+// (ADR 33, 4.4).
+func buildLogoURL(variant string, logo *logoBody) string {
+	if logo == nil || logo.Version == "" {
+		return ""
+	}
+	return "/api/kagi" + brandingPath + "/logo/" + variant + "?v=" + url.QueryEscape(logo.Version)
+}
+
+// ForgetOnChange wraps the caller of the proxy: after a write of Kagi's that changes the tenant's settings, the next
+// read goes to Kagi again, so the person sees the new brand or time zone at once.
+func (t *TenantSettings) ForgetOnChange(next domain.ProductCaller) domain.ProductCaller {
+	return settingsWatch{next: next, settings: t}
+}
+
+type settingsWatch struct {
+	next     domain.ProductCaller
+	settings *TenantSettings
+}
+
+func (w settingsWatch) CallProduct(ctx context.Context, s domain.Session, r domain.ProductRequest) (*http.Response, error) {
+	resp, err := w.next.CallProduct(ctx, s, r)
+	if err == nil && settingsChanges[r.Operation] && resp.StatusCode < http.StatusMultipleChoices {
+		w.settings.mu.Lock()
+		delete(w.settings.tenant, s.TenantID)
+		w.settings.mu.Unlock()
+	}
+	return resp, err
 }

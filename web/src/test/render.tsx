@@ -49,7 +49,7 @@ export function stubFetch(handler: Handler): Call[] {
       method: input.method,
       path: url.pathname + url.search,
       headers: input.headers,
-      body: text ? JSON.parse(text) : undefined,
+      body: text && !input.headers.get("Content-Type")?.startsWith("image/") ? JSON.parse(text) : text || undefined,
     };
     calls.push(call);
     const answer = handler(call) ?? {status: 404, body: {code: "MADO-0004", title: "Not found", status: 404}};

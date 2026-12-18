@@ -25,6 +25,7 @@ import (
 
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/kafkatest"
+	"github.com/kumi-blocks/libs/kumi-testkit/go/miniotest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/pgtest"
 )
 
@@ -58,6 +59,9 @@ func findKagiSource(t *testing.T) string {
 	return dir
 }
 
+// kagiBrandingBucket is where the real Kagi keeps the tenants' logos, on MinIO (ADR 33).
+const kagiBrandingBucket = "kagi-branding"
+
 func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, consoleJWKS string) *realKagi {
 	t.Helper()
 	broker, err := kafkatest.Start(ctx)
@@ -66,6 +70,14 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 	}
 	t.Cleanup(broker.Terminate)
 	if err = broker.CreateTopics(ctx, 1, "kagi.access.v1", "kagi.key.v1", "kagi.audit.v1"); err != nil {
+		t.Fatal(err)
+	}
+	storage, err := miniotest.Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(storage.Terminate)
+	if err = storage.CreateBucket(ctx, kagiBrandingBucket, false); err != nil {
 		t.Fatal(err)
 	}
 	suffix := strings.ReplaceAll(ids.NewV7().String(), "-", "")
@@ -123,6 +135,15 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"AUTH_ISSUER="+k.url,
 		"TENANCY_TENANT_ID="+k.platform.String(),
 		fmt.Sprintf("ADMIN_ADDR=127.0.0.1:%d", findFreePort(t)),
+		"KAGI_BRANDING_BUCKET="+kagiBrandingBucket,
+		"STORAGE_PROVIDER=s3",
+		"STORAGE_S3_ENDPOINT="+storage.Endpoint,
+		"STORAGE_S3_REGION="+miniotest.Region,
+		"STORAGE_S3_SECURE=false",
+		"STORAGE_S3_PATH_STYLE=true",
+		"STORAGE_S3_ACCESS_KEY="+miniotest.AccessKey,
+		"STORAGE_S3_SECRET_KEY="+miniotest.SecretKey,
+		"STORAGE_REQUIRE_ENCRYPTION=true",
 	)
 	logFile, err := os.Create(k.log)
 	if err != nil {

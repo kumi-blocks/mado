@@ -120,7 +120,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 	return &Console{
 		Guard:       httpapi.NewGuard(d.Store, d.TrustedProxies, d.Clock, origin, d.Logger),
 		SignInGuard: httpapi.NewSignInGuard(d.Store, d.Clock, origin, d.TrustedProxies, d.SignInLimiter, d.Logger),
-		Proxy:       proxy.NewHandler(catalog, caller, d.Logger),
+		Proxy:       proxy.NewHandler(catalog, settings.ForgetOnChange(caller), d.Logger),
 		Handlers: httpapi.Handlers{
 			SignIn: httpapi.SignInHandlers{
 				Start:          command.NewStartSignIn(login),

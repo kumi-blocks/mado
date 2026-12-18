@@ -41,7 +41,7 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		}
 	}
 	checkSecondFactor(t, withMFA)
-	if !slices.Equal(anyToken, []string{"kagi.getBranding", "kagi.getScopeCatalog", "kagi.getSystemSettings"}) {
+	if !slices.Equal(anyToken, []string{"kagi.getBranding", "kagi.getBrandingLogo", "kagi.getScopeCatalog", "kagi.getSystemSettings"}) {
 		t.Errorf("operations open to any token = %v", anyToken)
 	}
 }

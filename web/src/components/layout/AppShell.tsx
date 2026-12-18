@@ -126,13 +126,21 @@ function IdentitySeal({me}: {me: Me}) {
   const brand = me.brand ?? {};
   const platform = me.area === "platform";
   const name = brand.display_name || readTenantLabel(me, t("platformName"));
+  const {resolvedTheme} = useTheme();
+  const logo = resolvedTheme === "dark" ? brand.logo_dark_url || brand.logo_url : brand.logo_url || brand.logo_dark_url;
+  const [broken, setBroken] = useState("");
   return (
     <div className="flex items-center gap-2.5 px-1 py-1 group-data-[collapsible=icon]:px-0">
-      {brand.logo_url && !platform ? (
-        <picture className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-card">
-          {brand.logo_dark_url && <source srcSet={brand.logo_dark_url} media="(prefers-color-scheme: dark)" />}
-          <img src={brand.logo_url} alt="" className="size-7 object-contain" referrerPolicy="no-referrer" />
-        </picture>
+      {logo && logo !== broken && !platform ? (
+        <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-card">
+          <img
+            src={logo}
+            alt=""
+            data-testid="brand-logo"
+            className="size-7 object-contain"
+            onError={() => setBroken(logo)}
+          />
+        </span>
       ) : (
         <span
           aria-hidden

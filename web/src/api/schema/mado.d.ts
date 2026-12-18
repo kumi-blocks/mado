@@ -208,9 +208,9 @@ export interface components {
         BrandBody: {
             /** @description Name the customer shows inside the console */
             display_name?: string;
-            /** @description Logo for a dark background */
+            /** @description Path of the logo for a dark background, through the console's proxy and with its version */
             logo_dark_url?: string;
-            /** @description Logo for a light background */
+            /** @description Path of the logo for a light background, through the console's proxy and with its version */
             logo_url?: string;
         };
         CatalogOperationBody: {

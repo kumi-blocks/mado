@@ -15,11 +15,17 @@ type TenantSettings struct {
 	Brand    Brand
 }
 
+// Brand holds the logos as paths of the console's proxy, empty when the tenant has none.
 type Brand struct {
 	DisplayName string
 	LogoURL     string
 	LogoDarkURL string
 }
+
+const (
+	LogoLight = "light"
+	LogoDark  = "dark"
+)
 
 // ReadTimeZone answers the tenant's time zone, or the default.
 func (t TenantSettings) ReadTimeZone() string {

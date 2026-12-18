@@ -7,10 +7,10 @@ components:
           description: Name the customer shows inside the console
           type: string
         logo_dark_url:
-          description: Logo for a dark background
+          description: Path of the logo for a dark background, through the console's proxy and with its version
           type: string
         logo_url:
-          description: Logo for a light background
+          description: Path of the logo for a light background, through the console's proxy and with its version
           type: string
       type: object
     CatalogOperationBody:

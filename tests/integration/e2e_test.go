@@ -14,7 +14,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 
@@ -168,6 +170,10 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		if subs := products.readSubscriptions(); len(subs) != 1 || fmt.Sprint(subs[0]["event_types"]) != "[kura.transaction.posted]" {
 			t.Errorf("subscriptions = %v", subs)
 		}
+	})
+
+	t.Run("the admin uploads the organization's logo in Settings > Brand and the sidebar shows it", func(t *testing.T) {
+		checkBrandLogo(t, b)
 	})
 
 	t.Run("the admin builds a tenant profile in the editor and gives it to a person", func(t *testing.T) {
@@ -370,4 +376,53 @@ func checkProfileWithoutBaseline(t *testing.T, b *e2eBrowser) {
 	if err := json.Unmarshal([]byte(raw), &profile); err != nil || !slices.Equal(profile.Scopes, []string{"kura:ledgers:read"}) {
 		t.Errorf("the profile Kagi keeps = %s", raw)
 	}
+}
+
+// checkBrandLogo uploads a logo in Settings > Brand: the real Kagi sanitizes it into MinIO, and the sidebar's seal
+// loads it through the console's proxy, under the console's own img-src (ADR 33, decision 4).
+func checkBrandLogo(t *testing.T, b *e2eBrowser) {
+	t.Helper()
+	b.clickButton(t, "Settings")
+	b.clickDialogButton(t, "Brand")
+	b.waitText(t, "Logo for a light background")
+	if seal := b.readSeal(t); seal != "" {
+		t.Fatalf("the seal shows a logo before the upload: %s", seal)
+	}
+	choose := `(async () => {
+		const canvas = document.createElement("canvas");
+		canvas.width = 96;
+		canvas.height = 96;
+		const g = canvas.getContext("2d");
+		g.fillStyle = "#0f766e";
+		g.fillRect(0, 0, 96, 96);
+		const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+		const input = document.getElementById("brand-logo-light");
+		const files = new DataTransfer();
+		files.items.add(new File([blob], "acme.png", {type: "image/png"}));
+		input.files = files.files;
+		input.dispatchEvent(new Event("change", {bubbles: true}));
+		return true;
+	})()`
+	var chosen bool
+	b.run(t, chromedp.Evaluate(choose, &chosen, func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	b.clickDialogButton(t, "Upload")
+	b.waitText(t, "96×96 pixels")
+	var seal string
+	b.run(t, chromedp.Poll(`(() => {
+		const img = document.querySelector('[data-testid="brand-logo"]');
+		return img && img.complete && img.naturalWidth === 96 ? img.getAttribute("src") : null;
+	})()`, &seal, chromedp.WithPollingInterval(200*time.Millisecond)))
+	if !strings.HasPrefix(seal, "/api/kagi/v1/branding/logo/light?v=") {
+		t.Fatalf("the seal loads %q", seal)
+	}
+	b.shot(t, "10b-brand-logo")
+	b.clickDialogButton(t, "Close")
+}
+
+// readSeal is the src of the logo in the sidebar's seal, empty while it shows the initials.
+func (b *e2eBrowser) readSeal(t *testing.T) string {
+	t.Helper()
+	var src string
+	b.run(t, chromedp.Evaluate(`document.querySelector('[data-testid="brand-logo"]')?.getAttribute("src") ?? ""`, &src))
+	return src
 }

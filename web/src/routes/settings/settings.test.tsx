@@ -229,20 +229,123 @@ describe("the system settings", () => {
 });
 
 describe("the brand", () => {
+  const logo = {version: "abc123", content_type: "image/png" as const, width: 64, height: 32};
+
   it("shows the customer's name and logo in the console", async () => {
     stubFetch(() => undefined);
-    renderAt("/", buildMe([], {brand: {display_name: "Acme Bank"}}));
+    renderAt(
+      "/",
+      buildMe([], {brand: {display_name: "Acme Bank", logo_url: "/api/kagi/v1/branding/logo/light?v=abc123"}}),
+    );
     expect(await screen.findByText("Acme Bank")).toBeInTheDocument();
+    expect(screen.getByTestId("brand-logo")).toHaveAttribute("src", "/api/kagi/v1/branding/logo/light?v=abc123");
   });
 
-  it("refuses a logo that is not served over https", async () => {
-    stubFetch(({path}) => (path === "/api/kagi/v1/branding" ? {body: {display_name: "Acme"}} : undefined));
-    const {router} = renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding"]));
+  it("shows the initials without a logo", async () => {
+    stubFetch(() => undefined);
+    renderAt("/", buildMe([], {brand: {display_name: "Acme Bank"}}));
+    expect(await screen.findByText("AB")).toBeInTheDocument();
+    expect(screen.queryByTestId("brand-logo")).not.toBeInTheDocument();
+  });
+
+  it("uploads a logo and shows the one Kagi keeps", async () => {
+    let branding: Record<string, unknown> = {display_name: "Acme", logo_upload: true};
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/branding/logo/light" && method === "PUT") {
+        branding = {...branding, logo};
+        return {body: branding};
+      }
+      return path === "/api/kagi/v1/branding" ? {body: branding} : undefined;
+    });
+    renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding", "kagi.replaceBrandingLogo"]));
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Logo URL"), "http://acme.test/logo.png");
-    expect(screen.getByText("Use an https address")).toBeInTheDocument();
-    expect(screen.getByRole("button", {name: "Save"})).toBeDisabled();
-    expect(router.state.location.search).toEqual({settings: "brand"});
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "logo.png", {type: "image/png"});
+    await user.upload(await screen.findByLabelText("Logo for a light background"), file);
+    expect(await screen.findByRole("img", {name: "Logo for a light background"})).toHaveAttribute(
+      "src",
+      expect.stringMatching(/^data:image\/png;base64,/),
+    );
+    await user.click(screen.getByRole("button", {name: "Upload"}));
+    await waitFor(() =>
+      expect(screen.getByRole("img", {name: "Logo for a light background"})).toHaveAttribute(
+        "src",
+        "/api/kagi/v1/branding/logo/light?v=abc123",
+      ),
+    );
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.headers.get("Content-Type")).toBe("image/png");
+    expect(screen.getByText("64×32 pixels")).toBeInTheDocument();
+  });
+
+  it("refuses a file Kagi would refuse and shows what Kagi says", async () => {
+    stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/branding/logo/dark" && method === "PUT") {
+        return {
+          status: 400,
+          body: {code: "KAGI-0030", title: "The logo must be from 32x32 to 1024x1024 pixels", status: 400},
+        };
+      }
+      return path === "/api/kagi/v1/branding" ? {body: {logo_upload: true}} : undefined;
+    });
+    renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding", "kagi.replaceBrandingLogo"]));
+    const user = userEvent.setup({applyAccept: false});
+    const input = await screen.findByLabelText("Logo for a dark background");
+    await user.upload(input, new File(["<svg/>"], "logo.svg", {type: "image/svg+xml"}));
+    expect(screen.getByText("Use a PNG, JPEG or WebP image")).toBeInTheDocument();
+    await user.upload(input, new File([new Uint8Array(600 * 1024)], "big.png", {type: "image/png"}));
+    expect(screen.getByText("The file is larger than 512 KiB")).toBeInTheDocument();
+    await user.upload(input, new File([new Uint8Array(8)], "tiny.png", {type: "image/png"}));
+    await user.click(await screen.findByRole("button", {name: "Upload"}));
+    expect(await screen.findByText("The logo must be from 32x32 to 1024x1024 pixels")).toBeInTheDocument();
+  });
+
+  it("removes a logo", async () => {
+    let branding: Record<string, unknown> = {logo_upload: true, logo};
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/branding/logo/light" && method === "DELETE") {
+        branding = {logo_upload: true};
+        return {status: 204};
+      }
+      return path === "/api/kagi/v1/branding" ? {body: branding} : undefined;
+    });
+    renderAt(
+      "/org/brand",
+      buildMe(["kagi.getBranding", "kagi.updateBranding", "kagi.replaceBrandingLogo", "kagi.deleteBrandingLogo"]),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Remove"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    expect(await screen.findAllByText("No logo")).toHaveLength(2);
+  });
+
+  it("says when the installation keeps no logos", async () => {
+    stubFetch(({path}) =>
+      path === "/api/kagi/v1/branding" ? {body: {display_name: "Acme", logo_upload: false}} : undefined,
+    );
+    renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding", "kagi.replaceBrandingLogo"]));
+    expect(await screen.findByText(/no storage for logos/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Choose a file"})).not.toBeInTheDocument();
+  });
+
+  it("saves the name with the rest of the brand Kagi keeps", async () => {
+    const calls = stubFetch(({method, path}) =>
+      path === "/api/kagi/v1/branding"
+        ? {
+            body:
+              method === "PUT"
+                ? {display_name: "Acme Bank", logo_upload: true}
+                : {display_name: "Acme", logo_upload: true, logo, primary_color: "#112233"},
+          }
+        : undefined,
+    );
+    renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding"]));
+    const user = userEvent.setup();
+    const name = await screen.findByLabelText("Display name");
+    await user.clear(name);
+    await user.type(name, "Acme Bank");
+    await user.click(screen.getByRole("button", {name: "Save"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({display_name: "Acme Bank", primary_color: "#112233"});
   });
 });
 

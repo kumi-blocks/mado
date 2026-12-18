@@ -61,7 +61,7 @@ func TestAnAddressOutsideTheTenantsAllowlistIsRefused(t *testing.T) {
 	h.kagi.setAllowlist(refused, "198.51.100.0/24")
 	h.kagi.setAllowlist(allowed, "127.0.0.0/8", "::1/128")
 	setTenantLook(allowed, "/v1/system-settings", map[string]any{"time_zone": "UTC"})
-	setTenantLook(allowed, "/v1/branding", map[string]any{"display_name": "Acme", "logo_url": "https://acme.test/logo.svg"})
+	setTenantLook(allowed, "/v1/branding", map[string]any{"display_name": "Acme", "logo": map[string]any{"version": "abc123"}})
 
 	outside := h.newBrowser()
 	outside.signIn(h.addPerson(refused, "user-5"), "")
@@ -75,7 +75,7 @@ func TestAnAddressOutsideTheTenantsAllowlistIsRefused(t *testing.T) {
 	inside := h.newBrowser()
 	inside.signIn(h.addPerson(allowed, "user-6"), "")
 	me, status := inside.readMe()
-	if status != http.StatusOK || me.TimeZone != "UTC" || me.Brand.DisplayName != "Acme" {
+	if status != http.StatusOK || me.TimeZone != "UTC" || me.Brand.DisplayName != "Acme" || me.Brand.LogoURL != "/api/kagi/v1/branding/logo/light?v=abc123" {
 		t.Fatalf("me inside the list = %d %+v", status, me)
 	}
 	if !slices.ContainsFunc(h.kagi.readTokenIPs(), func(ip string) bool { return ip == "127.0.0.1" || ip == "::1" }) {

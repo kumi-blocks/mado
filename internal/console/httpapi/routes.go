@@ -52,8 +52,8 @@ type ProductBody struct {
 
 type BrandBody struct {
 	DisplayName string `json:"display_name,omitempty" doc:"Name the customer shows inside the console"`
-	LogoURL     string `json:"logo_url,omitempty" doc:"Logo for a light background"`
-	LogoDarkURL string `json:"logo_dark_url,omitempty" doc:"Logo for a dark background"`
+	LogoURL     string `json:"logo_url,omitempty" doc:"Path of the logo for a light background, through the console's proxy and with its version"`
+	LogoDarkURL string `json:"logo_dark_url,omitempty" doc:"Path of the logo for a dark background, through the console's proxy and with its version"`
 }
 
 type MeBody struct {

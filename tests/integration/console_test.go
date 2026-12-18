@@ -416,7 +416,8 @@ func TestSecurityHeadersAndTheSPA(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
+	policy := resp.Header.Get("Content-Security-Policy")
+	if resp.StatusCode != http.StatusOK || !strings.Contains(policy, "frame-ancestors 'none'") || !strings.Contains(policy, "img-src 'self' data:;") {
 		t.Errorf("spa = %d %v", resp.StatusCode, resp.Header)
 	}
 	resp, err = http.Get(h.mado.URL + "/bff/jwks")
