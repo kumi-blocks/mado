@@ -22,6 +22,7 @@ import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {PlansPage} from "@/routes/ops/PlansPage";
+import {SigningKeysPage} from "@/routes/ops/SigningKeysPage";
 import {RegistryPage} from "@/routes/ops/RegistryPage";
 import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
 import {TenantPage} from "@/routes/ops/TenantPage";
@@ -194,6 +195,11 @@ const registryRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
     typeof search.tenant === "string" ? {tenant: search.tenant} : {},
 });
+const signingKeysRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/keys",
+  component: SigningKeysPage,
+});
 const trailRoute = createRoute({getParentRoute: () => consoleRoute, path: "/audit", component: TrailPage});
 const entryRoute = createRoute({
   getParentRoute: () => consoleRoute,
@@ -226,6 +232,7 @@ export const routeTree = rootRoute.addChildren([
     clientPeopleRoute,
     plansRoute,
     registryRoute,
+    signingKeysRoute,
     trailRoute,
     entryRoute,
     ...settingsRedirects,

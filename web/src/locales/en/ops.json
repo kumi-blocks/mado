@@ -148,6 +148,27 @@
     "usernameFormat": "Use letters, digits, dots, dashes, underscores and @, starting with a letter or digit",
     "email": "Not an email address"
   },
+  "keys": {
+    "title": "Signing keys",
+    "subtitle": "The versions of the key Kagi signs every token with. Products check tokens against the published versions.",
+    "kid": "Key ID",
+    "status": "Status",
+    "statuses": {
+      "signing": "Signing",
+      "pending": "Published, not signing yet",
+      "previous": "Previous",
+      "retired": "Retired"
+    },
+    "publishedAt": "Published",
+    "activatedAt": "Signing since",
+    "notYet": "Not yet",
+    "rotate": "Rotate signing key",
+    "rotateTitle": "Rotate the signing key?",
+    "rotateHint": "A new version is published at once and starts signing after the activation delay, so the products learn it first. Tokens signed by the current version stay valid until they expire.",
+    "rotated": "Key {{kid}} published. It signs after the activation delay.",
+    "empty": "No signing keys published",
+    "emptyHint": "Kagi publishes its signing key when it starts. An empty list means the key provider has not answered."
+  },
   "registry": {
     "title": "Registry",
     "subtitle": "The tenant registry every product reads: each live tenant with its state and what its contract gives it.",

@@ -9,6 +9,7 @@ import {
   DatabaseZap,
   FileClock,
   IdCard,
+  KeyRound,
   LayoutDashboard,
   Library,
   Package,
@@ -128,6 +129,7 @@ const sections: NavSection[] = [
         icon: DatabaseZap,
         anyOf: ["kanri.getRegistryFile", "kanri.republishRegistry"],
       },
+      {key: "keys", label: "nav.signingKeys", to: "/ops/keys", icon: KeyRound, operation: "kagi.listSigningKeys"},
     ],
   },
 ];

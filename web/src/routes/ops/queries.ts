@@ -73,6 +73,18 @@ export function cancelOnboarding(tenantId: string, userId: string) {
   );
 }
 
+export type SigningKey = KagiSchemas["SigningKeyBody"];
+export type SigningKeyStatus = SigningKey["status"];
+
+export const signingKeysQuery = queryOptions({
+  queryKey: ["kagi", "keys"],
+  queryFn: () => readData(kagi.GET("/v1/keys")),
+});
+
+export function rotateSigningKey() {
+  return readData(kagi.POST("/v1/keys/rotate"));
+}
+
 export type RegistryRecord = components["schemas"]["Record"];
 
 // registryFileQuery answers the tenants.json an installation without the registry topic reads (ADR 13).
