@@ -158,7 +158,7 @@ function AccessCard({
         </div>
         <div className="grid gap-2">
           <h3 className="text-sm font-medium">{t("team.scopes")}</h3>
-          <ScopePicker value={scopes} onChange={setScopes} disabled={!editable} />
+          <ScopePicker value={scopes} onChange={setScopes} disabled={!editable} person />
         </div>
         {editable && (
           <div>

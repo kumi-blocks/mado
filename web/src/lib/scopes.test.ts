@@ -1,6 +1,13 @@
 import {describe, expect, it} from "vitest";
 import {buildMe} from "@/test/render";
-import {buildScopeTables, listOfferedModules, previewPages, type ScopeEntry, withConsoleScope} from "./scopes";
+import {
+  buildScopeTables,
+  dropBaseline,
+  listBaseline,
+  listOfferedModules,
+  previewPages,
+  type ScopeEntry,
+} from "./scopes";
 
 function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
   return {
@@ -10,6 +17,7 @@ function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
     step_up: false,
     platform_only: false,
     separated: false,
+    baseline: false,
     ...marks,
   };
 }
@@ -82,11 +90,12 @@ describe("the profile editor's grid", () => {
     ]);
   });
 
-  it("keeps the scope the console reads the contract with in every profile the editor may give it to", () => {
-    expect(withConsoleScope({...me, scopes: ["kanri:tenant:read"]}, ["kura:ledgers:read"])).toEqual([
-      "kanri:tenant:read",
-      "kura:ledgers:read",
-    ]);
-    expect(withConsoleScope(me, ["kura:ledgers:read"])).toEqual(["kura:ledgers:read"]);
+  it("leaves the baseline every person holds out of what a profile sends", () => {
+    const withBaseline = [
+      ...modules,
+      {module: "kanri", block: "kanri", scopes: [buildScope("kanri:tenant:read", {baseline: true})]},
+    ];
+    expect(listBaseline(withBaseline)).toEqual(["kanri:tenant:read"]);
+    expect(dropBaseline(withBaseline, ["kanri:tenant:read", "kura:ledgers:read"])).toEqual(["kura:ledgers:read"]);
   });
 });

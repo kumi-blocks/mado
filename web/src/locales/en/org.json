@@ -102,6 +102,6 @@
     "saved": "Profile saved",
     "savedPending": "Profile saved. Sessions open now get the new access within a few minutes.",
     "deleted": "Profile {{name}} deleted",
-    "consoleNeeds": "the console reads the contract with it, so every profile keeps it"
+    "baseline": "every person has it"
   }
 }

@@ -3,7 +3,7 @@ import {screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {buildMe, renderAt, stubFetch} from "@/test/render";
 
-function buildScope(name: string, marks: {money?: boolean; step_up?: boolean} = {}) {
+function buildScope(name: string, marks: {money?: boolean; step_up?: boolean; baseline?: boolean} = {}) {
   return {
     name,
     description: `Can ${name}`,
@@ -11,6 +11,7 @@ function buildScope(name: string, marks: {money?: boolean; step_up?: boolean} = 
     step_up: false,
     platform_only: false,
     separated: false,
+    baseline: false,
     ...marks,
   };
 }
@@ -28,6 +29,7 @@ const scopes = {
       ],
     },
     {module: "nagare", block: "nagare", scopes: [buildScope("nagare:events:read")]},
+    {module: "kanri", block: "kanri", scopes: [buildScope("kanri:tenant:read", {baseline: true})]},
   ],
   profiles: [],
 };
@@ -123,6 +125,10 @@ describe("the profiles", () => {
     expect(screen.getByRole("checkbox", {name: "kura:transactions:write"})).toBeEnabled();
     expect(screen.queryByRole("region", {name: "nagare"})).not.toBeInTheDocument();
     expect(screen.getAllByTitle("Moves money").length).toBeGreaterThan(0);
+    const baseline = screen.getByRole("checkbox", {name: "kanri:tenant:read"});
+    expect(baseline).toBeChecked();
+    expect(baseline).toBeDisabled();
+    expect(baseline.closest("label")).toHaveAttribute("title", "Can kanri:tenant:read — every person has it");
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", {name: "Create"}));

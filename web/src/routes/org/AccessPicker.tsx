@@ -6,6 +6,7 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {MultiSelect} from "@/components/Picker";
 import {canCall, useMe} from "@/api/session";
+import {dropBaseline} from "@/lib/scopes";
 import {profilesQuery, scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
@@ -16,6 +17,10 @@ interface PickerProps {
   value: string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
+}
+
+interface ScopePickerProps extends PickerProps {
+  person?: boolean;
 }
 
 interface OfferedProfile {
@@ -74,34 +79,46 @@ export function ProfilePicker({value, onChange, disabled}: PickerProps) {
   );
 }
 
-export function ScopePicker({value, onChange, disabled}: PickerProps) {
+// ScopePicker offers the catalog's scopes. For a person, a baseline scope shows checked and locked, since every person
+// holds it, and it is never sent.
+export function ScopePicker({value, onChange, disabled, person}: ScopePickerProps) {
   const {t} = useTranslation();
+  const {t: to} = useTranslation("org");
   const {data, error, isPending} = useQuery(scopeCatalogQuery);
   if (isPending) return <Skeleton className="h-24 w-full" />;
   if (error) return <ProblemAlert error={error} />;
+  const modules = data.modules ?? [];
+  const change = (next: string[]) => onChange(person ? dropBaseline(modules, next) : next);
   return (
     <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-md border p-3">
-      {(data.modules ?? []).map((module) => (
+      {modules.map((module) => (
         <fieldset key={module.module}>
           <legend className="pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {module.module}
           </legend>
           <div className="grid gap-1.5 sm:grid-cols-2">
-            {(module.scopes ?? []).map((scope) => (
-              <Label key={scope.name} className="flex items-start gap-2 font-normal" title={scope.description}>
-                <Checkbox
-                  checked={value.includes(scope.name)}
-                  disabled={disabled}
-                  onCheckedChange={(on) => onChange(toggle(value, scope.name, on === true))}
-                  aria-label={scope.name}
-                />
-                <code className="text-xs">{scope.name}</code>
-              </Label>
-            ))}
+            {(module.scopes ?? []).map((scope) => {
+              const baseline = person === true && scope.baseline;
+              return (
+                <Label
+                  key={scope.name}
+                  className="flex items-start gap-2 font-normal"
+                  title={baseline ? `${scope.description} — ${to("profiles.baseline")}` : scope.description}
+                >
+                  <Checkbox
+                    checked={baseline || value.includes(scope.name)}
+                    disabled={disabled || baseline}
+                    onCheckedChange={(on) => change(toggle(value, scope.name, on === true))}
+                    aria-label={scope.name}
+                  />
+                  <code className="text-xs">{scope.name}</code>
+                </Label>
+              );
+            })}
           </div>
         </fieldset>
       ))}
-      {(data.modules ?? []).length === 0 && <p className="text-sm text-muted-foreground">{t("states.empty")}</p>}
+      {modules.length === 0 && <p className="text-sm text-muted-foreground">{t("states.empty")}</p>}
     </div>
   );
 }

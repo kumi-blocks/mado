@@ -1138,6 +1138,8 @@ export interface components {
             method: "POST" | "PUT" | "GET";
         };
         ScopeBody: {
+            /** @description Held by every person of the tenant whatever their profiles; no profile or person write grants or revokes it */
+            baseline: boolean;
             description: string;
             /** @description Moves money: the products ask a DPoP-bound token and, when the tenant requires it, the second factor */
             money: boolean;

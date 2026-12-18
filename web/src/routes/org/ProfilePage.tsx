@@ -20,9 +20,16 @@ import {isApiError, readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {kagi} from "@/api/client";
 import {useKeepDraft, useRestoredDraft} from "@/lib/draft";
-import {listMissingScopes, previewPages, withConsoleScope} from "@/lib/scopes";
+import {dropBaseline, listBaseline, listMissingScopes, previewPages} from "@/lib/scopes";
 import {ProfileKind} from "./ProfilesPage";
-import {consoleCatalogQuery, PROFILE_IN_USE, profileQuery, type ProfileInput, type TenantProfile} from "./queries";
+import {
+  consoleCatalogQuery,
+  PROFILE_IN_USE,
+  profileQuery,
+  scopeCatalogQuery,
+  type ProfileInput,
+  type TenantProfile,
+} from "./queries";
 import {ScopeGrid} from "./ScopeGrid";
 
 const namePattern = /^[a-z][a-z0-9-]{1,62}$/;
@@ -186,25 +193,25 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, onSubmi
   const {t: tc} = useTranslation();
   const me = useMe();
   const catalog = useQuery(consoleCatalogQuery);
+  const modules = useQuery(scopeCatalogQuery).data?.modules ?? [];
   const restored = useRestoredDraft(draftKey, isProfileDraft);
   const [name, setName] = useState(restored?.name ?? profile?.name ?? "");
   const [description, setDescription] = useState(restored?.description ?? profile?.description ?? "");
-  const [scopes, setScopes] = useState<string[]>(
-    () => restored?.scopes ?? profile?.scopes ?? (readOnly ? [] : withConsoleScope(me, [])),
-  );
+  const [chosen, setScopes] = useState<string[]>(restored?.scopes ?? profile?.scopes ?? []);
+  const scopes = dropBaseline(modules, chosen);
   const [checked, setChecked] = useState(false);
   useKeepDraft(draftKey, {name, description, scopes} satisfies ProfileDraft);
   const creating = profile === undefined;
   const nameError = checked && creating && !namePattern.test(name) ? t("profiles.nameFormat") : undefined;
   const scopesError = checked && scopes.length === 0 ? t("profiles.scopesRequired") : undefined;
-  const pages = previewPages(scopes, catalog.data);
+  const pages = previewPages([...scopes, ...listBaseline(modules)], catalog.data);
   const missing = readOnly ? [] : listMissingScopes(me, scopes);
   const people = profile?.users_count ?? 0;
 
   const submit = () => {
     setChecked(true);
     if ((creating && !namePattern.test(name)) || scopes.length === 0) return;
-    onSubmit({name: creating ? name : (profile?.name ?? ""), description, scopes: withConsoleScope(me, scopes)});
+    onSubmit({name: creating ? name : (profile?.name ?? ""), description, scopes});
   };
 
   return (

@@ -8,7 +8,7 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {useMe} from "@/api/session";
-import {baseActions, buildScopeTables, consoleScope, type ScopeCell} from "@/lib/scopes";
+import {baseActions, buildScopeTables, type ScopeCell} from "@/lib/scopes";
 import {consoleCatalogQuery, scopeCatalogQuery} from "./queries";
 
 interface ScopeGridProps {
@@ -19,7 +19,8 @@ interface ScopeGridProps {
 
 // ScopeGrid is the profile editor's grid: a table per contracted module, a row per resource with its page, and the
 // read, write and own actions as columns. What the editor does not hold stays as it is: kept if the profile has it,
-// never added, since Kagi grants only what the author holds (ADR 32, point 4).
+// never added, since Kagi grants only what the author holds (ADR 32, point 4). A baseline scope shows checked and
+// locked: every person holds it, so no profile carries it.
 export function ScopeGrid({value, onChange, readOnly}: ScopeGridProps) {
   const {t} = useTranslation("org");
   const me = useMe();
@@ -107,15 +108,15 @@ interface ScopeCheckboxProps {
 function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheckboxProps) {
   const {t} = useTranslation("org");
   const notHeld = cell.blocked === "notHeld";
-  const required = cell.scope.name === consoleScope && checked;
-  const disabled = readOnly || required || (notHeld && !checked);
+  const baseline = cell.scope.baseline;
+  const disabled = readOnly || baseline || (notHeld && !checked);
   let title = cell.scope.description;
-  if (required) title = `${title} — ${t("profiles.consoleNeeds")}`;
+  if (baseline) title = `${title} — ${t("profiles.baseline")}`;
   else if (notHeld) title = `${title} — ${t("profiles.notHeld")}`;
   return (
     <Label className="flex items-center gap-1.5 font-normal" title={title}>
       <Checkbox
-        checked={checked}
+        checked={checked || baseline}
         disabled={disabled}
         aria-label={cell.scope.name}
         onCheckedChange={(on) => onToggle(cell.scope.name, on === true)}

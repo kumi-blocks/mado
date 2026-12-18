@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"encoding/json"
 
 	"fmt"
 	"net"
@@ -32,7 +33,7 @@ import (
 	"github.com/kumi-blocks/mado/migrations"
 )
 
-var e2eAdminScopes = []string{"kanri:tenant:read", "kura:ledgers:read", "kura:accounts:read", "kura:assets:read",
+var e2eAdminScopes = []string{"kura:ledgers:read", "kura:accounts:read", "kura:assets:read",
 	"kura:transactions:read", "kura:transactions:write", "kura:balances:read", "kura:statements:read",
 	"nagare:subscriptions:read", "nagare:subscriptions:write"}
 
@@ -179,6 +180,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.shot(t, "11-profile-editor")
 		b.clickButton(t, "Create")
 		b.waitPathPrefix(t, madoURL+"/org/profiles/ledger-readers")
+		checkProfileWithoutBaseline(t, b)
 
 		b.clickLink(t, "Team")
 		b.clickLink(t, bruno.username)
@@ -303,6 +305,12 @@ func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPe
 		slices.Contains(menu, "Profiles") {
 		t.Errorf("the menu of the ledger-readers profile = %v; /bff/me = %s", menu, b.readMe(t))
 	}
+	var me struct {
+		Scopes []string `json:"scopes"`
+	}
+	if raw := b.readMe(t); json.Unmarshal([]byte(raw), &me) != nil || !slices.Contains(me.Scopes, "kanri:tenant:read") {
+		t.Errorf("the person does not hold the baseline the contract is read with: %s", raw)
+	}
 	b.shot(t, "13-profile-menu")
 	b.clickButton(t, "Sign out")
 	b.waitText(t, "Sign in to the Kumi console")
@@ -345,5 +353,18 @@ func checkSecondFactorOff(t *testing.T, b *e2eBrowser, madoURL, email, password 
 	b.shot(t, "15-transaction-without-code")
 	if posted := products.readTransactions(); len(posted) != 2 {
 		t.Errorf("transactions = %v", posted)
+	}
+}
+
+// checkProfileWithoutBaseline reads the profile back from Kagi: the editor sends only what was picked, and the person
+// reads the contract with the baseline Kagi gives everyone.
+func checkProfileWithoutBaseline(t *testing.T, b *e2eBrowser) {
+	t.Helper()
+	var profile struct {
+		Scopes []string `json:"scopes"`
+	}
+	raw := b.fetchText(t, "/api/kagi/v1/profiles/ledger-readers")
+	if err := json.Unmarshal([]byte(raw), &profile); err != nil || !slices.Equal(profile.Scopes, []string{"kura:ledgers:read"}) {
+		t.Errorf("the profile Kagi keeps = %s", raw)
 	}
 }
