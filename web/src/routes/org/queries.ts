@@ -1,5 +1,5 @@
 import {infiniteQueryOptions, queryOptions} from "@tanstack/react-query";
-import {kagi} from "@/api/client";
+import {bff, kagi} from "@/api/client";
 import {readData} from "@/api/problem";
 import type {components} from "@/api/schema/kagi";
 
@@ -42,5 +42,28 @@ export function appQuery(appId: string) {
 export const scopeCatalogQuery = queryOptions({
   queryKey: ["kagi", "scopes"],
   queryFn: () => readData(kagi.GET("/v1/scopes")),
+  staleTime: 10 * 60_000,
+});
+
+export type TenantProfile = components["schemas"]["TenantProfileBody"];
+export type ProfileInput = components["schemas"]["CreateProfileInputBody"];
+
+export const PROFILE_IN_USE = "KAGI-0022";
+
+export const profilesQuery = queryOptions({
+  queryKey: ["kagi", "profiles"],
+  queryFn: () => readData(kagi.GET("/v1/profiles")),
+});
+
+export function profileQuery(name: string) {
+  return queryOptions({
+    queryKey: ["kagi", "profiles", name],
+    queryFn: () => readData(kagi.GET("/v1/profiles/{profile_name}", {params: {path: {profile_name: name}}})),
+  });
+}
+
+export const consoleCatalogQuery = queryOptions({
+  queryKey: ["bff", "catalog"],
+  queryFn: () => readData(bff.GET("/bff/catalog")),
   staleTime: 10 * 60_000,
 });

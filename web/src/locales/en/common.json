@@ -17,7 +17,15 @@
     "audit": "Audit",
     "trail": "Trail",
     "auditSettings": "Settings",
-    "clientPeople": "Customer people"
+    "clientPeople": "Customer people",
+    "profiles": "Profiles",
+    "security": "Security",
+    "brand": "Brand",
+    "accessManager": "Access Manager",
+    "systemArea": "System",
+    "system": "System",
+    "products": "Products",
+    "settings": "Settings"
   },
   "area": {
     "tenant": "Organization",
@@ -27,7 +35,8 @@
     "signOut": "Sign out",
     "mfa": "Signed in with a second factor",
     "noMfa": "Signed in without a second factor",
-    "someone": "Signed in"
+    "someone": "Signed in",
+    "mfaOff": "The organization signs in without a second factor"
   },
   "overview": {
     "title": "Overview",
@@ -62,5 +71,8 @@
     "trace": "Trace ID",
     "copyTrace": "Copy the trace ID"
   },
-  "platformName": "Kumi"
+  "platformName": "Kumi",
+  "stepUp": {
+    "notice": "Saving asks for your second factor. What you typed is kept while you confirm it."
+  }
 }

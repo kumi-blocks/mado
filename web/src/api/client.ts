@@ -26,7 +26,7 @@ const csrf: Middleware = {
   },
 };
 
-function buildClient<Paths extends object>(baseUrl: string): Client<Paths> {
+export function buildClient<Paths extends object>(baseUrl: string): Client<Paths> {
   const client = createClient<Paths>({
     baseUrl: window.location.origin + baseUrl,
     credentials: "same-origin",

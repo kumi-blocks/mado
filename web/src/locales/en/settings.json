@@ -1,0 +1,113 @@
+{
+  "security": {
+    "title": "Security",
+    "subtitle": "How people of the organization sign in to the console and where from.",
+    "tabs": {
+      "mfa": "Second factor",
+      "allowlist": "IP allowlist",
+      "password": "Password",
+      "sso": "Single sign-on"
+    }
+  },
+  "mfa": {
+    "title": "Second factor",
+    "description": "When on, every sign-in asks for a code and actions that move money or change security ask for it again.",
+    "on": "Required for everyone",
+    "off": "Off for the organization",
+    "turnOff": "Turn off the second factor",
+    "turnOn": "Require the second factor",
+    "turnOffWarning": "With the second factor off, nobody is asked for a code: not at sign-in, not to move money, not to change security. A stolen password is then enough to act as that person. You confirm with your own second factor now.",
+    "turnOnNote": "Everyone is asked for the second factor at their next sign-in, and people without one set it up then.",
+    "platformLocked": "The Kumi operators always sign in with a second factor; this cannot be changed.",
+    "turnedOn": "The second factor is required",
+    "turnedOff": "The second factor is off for the organization"
+  },
+  "allowlist": {
+    "title": "IP allowlist",
+    "description": "Only these addresses reach the console and the API. An empty list allows any address. You are at {{address}}.",
+    "keys": {
+      "console": "Console",
+      "api": "API"
+    },
+    "hints": {
+      "console": "People signing in to the console.",
+      "api": "Apps calling the API with their keys."
+    },
+    "cidr": "Range (CIDR)",
+    "label": "Label",
+    "add": "Add",
+    "addMine": "Add my address ({{address}})",
+    "myAddress": "My address",
+    "remove": "Remove {{cidr}}",
+    "empty": "Any address",
+    "invalid": "Write a range such as 198.51.100.0/24",
+    "tooWide": "The range is too wide: at least /8 for IPv4 and /32 for IPv6",
+    "duplicate": "This range is already on the list",
+    "locksOut": "This list leaves out your address ({{address}}). Add it before saving, or you lose the console.",
+    "confirmFirst": "The first range closes the console to every other address, at once.",
+    "confirmApi": "Changing the API list can stop apps that call from other addresses.",
+    "saved": "IP allowlist saved"
+  },
+  "password": {
+    "title": "Password policy",
+    "minLength": "Minimum length",
+    "maxAgeDays": "Expires after (days)",
+    "maxAgeHint": "0 never expires",
+    "require_mixed_case_and_digit": "Upper case, lower case and a digit",
+    "require_special": "A special character",
+    "forbid_repeated_characters": "No repeated characters",
+    "saved": "Password policy saved",
+    "recovery": "Password recovery",
+    "recoveryHint": "Lets people reset a forgotten password by email.",
+    "recoveryOn": "On",
+    "recoveryOff": "Off",
+    "recoverySaved": "Password recovery saved"
+  },
+  "sso": {
+    "title": "Single sign-on",
+    "description": "The organization's own identity providers (OpenID Connect).",
+    "name": "Name",
+    "display_name": "Display name",
+    "issuer": "Issuer",
+    "client_id": "Client ID",
+    "client_secret": "Client secret",
+    "authorization_url": "Authorization URL",
+    "token_url": "Token URL",
+    "userinfo_url": "User info URL",
+    "secretKept": "Leave empty to keep the current secret",
+    "required": "Required",
+    "new": "New identity provider",
+    "empty": "No identity provider yet.",
+    "saved": "Identity provider {{name}} saved",
+    "deleted": "Identity provider {{name}} deleted",
+    "deleteConfirm": "Delete the identity provider {{name}}? People who sign in with it lose that way in."
+  },
+  "brand": {
+    "title": "Brand",
+    "subtitle": "Your organization's name and logo inside the console. The sign-in screen stays Kumi's.",
+    "hint": "Logos are images served over https.",
+    "display_name": "Display name",
+    "logo_url": "Logo URL",
+    "logo_dark_url": "Logo URL for dark mode",
+    "httpsOnly": "Use an https address",
+    "saved": "Brand saved"
+  },
+  "system": {
+    "title": "System",
+    "subtitle": "How the console shows things for your organization.",
+    "language": "Language",
+    "languageHint": "The console is in English for now.",
+    "timeZone": "Time zone",
+    "timeZoneHint": "Every date in the console is shown in this zone.",
+    "timeZoneSearch": "Search a zone",
+    "saved": "Dates now show in {{zone}}"
+  },
+  "products": {
+    "title": "Products",
+    "subtitle": "The products of your contract. Changing it goes through Kumi.",
+    "name": "Product",
+    "contract": "Contract",
+    "installation": "Installation",
+    "installed": "Installed"
+  }
+}

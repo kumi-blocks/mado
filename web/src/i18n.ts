@@ -7,9 +7,10 @@ import events from "./locales/en/events.json";
 import ledger from "./locales/en/ledger.json";
 import ops from "./locales/en/ops.json";
 import org from "./locales/en/org.json";
+import settings from "./locales/en/settings.json";
 import signIn from "./locales/en/signIn.json";
 
-export const resources = {en: {audit, common, errors, events, ledger, ops, org, signIn}} as const;
+export const resources = {en: {audit, common, errors, events, ledger, ops, org, settings, signIn}} as const;
 
 const i18n = createInstance();
 
@@ -18,7 +19,7 @@ void i18n.use(initReactI18next).init({
   lng: "en",
   fallbackLng: "en",
   defaultNS: "common",
-  ns: ["audit", "common", "errors", "events", "ledger", "ops", "org", "signIn"],
+  ns: ["audit", "common", "errors", "events", "ledger", "ops", "org", "settings", "signIn"],
   interpolation: {escapeValue: false},
 });
 

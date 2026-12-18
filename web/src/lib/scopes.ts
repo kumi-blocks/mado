@@ -1,0 +1,102 @@
+import type {components as KagiSchemas} from "@/api/schema/kagi";
+import type {components as MadoSchemas} from "@/api/schema/mado";
+import type {Me} from "@/api/session";
+import {listPages, type NavItem} from "./nav";
+
+export type ScopeModule = KagiSchemas["schemas"]["ModuleBody"];
+export type ScopeEntry = KagiSchemas["schemas"]["ScopeBody"];
+export type ConsoleCatalog = MadoSchemas["schemas"]["CatalogOutputBody"];
+
+// The profile editor's grid (ADR 32, point 4): one table per module, one row per resource grouped by the page it
+// serves, one column per action. Kagi's catalog says what may be given; the contracts copied into the console name
+// the page of each scope.
+
+const alwaysThere = new Set(["kagi", "kanri"]);
+
+export type Blocked = "notHeld" | null;
+
+export interface ScopeCell {
+  scope: ScopeEntry;
+  action: string;
+  blocked: Blocked;
+}
+
+export interface ScopeRow {
+  resource: string;
+  page: string;
+  cells: ScopeCell[];
+}
+
+export interface ScopeTable {
+  module: string;
+  rows: ScopeRow[];
+}
+
+export const baseActions = ["read", "write"];
+
+export function splitScope(name: string): {module: string; resource: string; action: string} {
+  const [module = "", resource = "", ...rest] = name.split(":");
+  return {module, resource, action: rest.join(":")};
+}
+
+// listOfferedModules keeps Kagi's modules the tenant has: identity and control plane always, a product once contracted.
+// The platform area contracts nothing, so it keeps what Kagi shows it.
+export function listOfferedModules(me: Me, modules: ScopeModule[]): ScopeModule[] {
+  if (me.area === "platform") return modules;
+  const contracted = new Set((me.products ?? []).filter((p) => p.contracted).map((p) => p.name));
+  return modules.filter((m) => alwaysThere.has(m.block) || contracted.has(m.block));
+}
+
+export function buildScopeTables(
+  me: Me,
+  modules: ScopeModule[],
+  catalog: ConsoleCatalog | undefined,
+  language: "en" | "pt" = "en",
+): ScopeTable[] {
+  const labels = new Map((catalog?.scopes ?? []).map((s) => [s.name, s.label[language] || s.label.en]));
+  const held = new Set(me.scopes ?? []);
+  return listOfferedModules(me, modules).map((module) => {
+    const rows = new Map<string, ScopeRow>();
+    for (const scope of module.scopes ?? []) {
+      const {resource, action} = splitScope(scope.name);
+      const row = rows.get(resource) ?? {resource, page: resource, cells: []};
+      const label = labels.get(scope.name);
+      if (label && row.page === resource) row.page = label;
+      row.cells.push({scope, action, blocked: held.has(scope.name) ? null : "notHeld"});
+      rows.set(resource, row);
+    }
+    const sorted = [...rows.values()].toSorted(
+      (a, b) => a.page.localeCompare(b.page) || a.resource.localeCompare(b.resource),
+    );
+    for (const row of sorted) {
+      row.cells.sort((a, b) => rankAction(a.action) - rankAction(b.action) || a.action.localeCompare(b.action));
+    }
+    return {module: module.module, rows: sorted};
+  });
+}
+
+function rankAction(action: string): number {
+  const i = baseActions.indexOf(action);
+  return i < 0 ? baseActions.length : i;
+}
+
+// previewPages answers the pages of the console a person with these scopes would see: a page shows when its
+// operation asks for a scope they have, or for none (ADR 24, section 8).
+export function previewPages(scopes: string[], catalog: ConsoleCatalog | undefined): NavItem[] {
+  const scopeOf = new Map((catalog?.operations ?? []).map((op) => [op.name, op.scope]));
+  const granted = new Set(scopes);
+  const reaches = (operation: string) => {
+    const scope = scopeOf.get(operation);
+    return scope !== undefined && (scope === "" || granted.has(scope));
+  };
+  return listPages().filter((page) =>
+    page.anyOf !== undefined ? page.anyOf.some(reaches) : page.operation !== undefined && reaches(page.operation),
+  );
+}
+
+// listMissingScopes are the scopes of a profile the person editing it does not hold: Kagi refuses to grant them
+// (KAGI-0011), so the editor keeps them as they are and does not let them be added.
+export function listMissingScopes(me: Me, scopes: string[]): string[] {
+  const held = new Set(me.scopes ?? []);
+  return scopes.filter((s) => !held.has(s));
+}

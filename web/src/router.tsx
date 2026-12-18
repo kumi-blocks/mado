@@ -26,6 +26,12 @@ import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
 import {SettingsPage} from "@/routes/audit/SettingsPage";
 import {TrailPage} from "@/routes/audit/TrailPage";
+import {NewProfilePage, ProfilePage} from "@/routes/org/ProfilePage";
+import {ProfilesPage} from "@/routes/org/ProfilesPage";
+import {BrandPage} from "@/routes/settings/BrandPage";
+import {ProductsPage} from "@/routes/settings/ProductsPage";
+import {SecurityPage} from "@/routes/settings/SecurityPage";
+import {SystemPage} from "@/routes/settings/SystemPage";
 import {ProblemAlert} from "@/components/ProblemAlert";
 
 interface RouterContext {
@@ -92,6 +98,25 @@ const usersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/
 const userRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/users/$userId", component: UserPage});
 const appsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/apps", component: AppsPage});
 const appRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/apps/$appId", component: AppPage});
+const profilesRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/profiles", component: ProfilesPage});
+const newProfileRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/org/new-profile",
+  component: NewProfilePage,
+});
+const profileRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/org/profiles/$name",
+  component: ProfilePage,
+});
+const securityRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/security", component: SecurityPage});
+const brandRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/brand", component: BrandPage});
+const systemRoute = createRoute({getParentRoute: () => consoleRoute, path: "/settings/system", component: SystemPage});
+const productsRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/settings/products",
+  component: ProductsPage,
+});
 
 const ledgersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger", component: LedgersPage});
 const assetsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/assets", component: AssetsPage});
@@ -153,6 +178,13 @@ export const routeTree = rootRoute.addChildren([
     userRoute,
     appsRoute,
     appRoute,
+    profilesRoute,
+    newProfileRoute,
+    profileRoute,
+    securityRoute,
+    brandRoute,
+    systemRoute,
+    productsRoute,
     ledgersRoute,
     assetsRoute,
     accountRoute,

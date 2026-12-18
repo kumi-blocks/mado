@@ -5,7 +5,8 @@ import {Label} from "@/components/ui/label";
 import {Skeleton} from "@/components/ui/skeleton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {MultiSelect} from "@/components/Picker";
-import {scopeCatalogQuery} from "./queries";
+import {canCall, useMe} from "@/api/session";
+import {profilesQuery, scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
   return on ? [...list, value].toSorted() : list.filter((v) => v !== value);
@@ -17,18 +18,44 @@ interface PickerProps {
   disabled?: boolean;
 }
 
-// ProfilePicker offers the profiles Kagi lists for the tenant: Kagi leaves out the platform-only ones outside the
-// platform tenant (ADR 26). A profile the person still has but Kagi no longer offers stays, so it can be taken away.
-export function ProfilePicker({value, onChange, disabled}: PickerProps) {
+interface OfferedProfile {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+// useOfferedProfiles is the tenant's own profiles next to the system ones, from GET /v1/profiles, or the system ones
+// of the scope catalog while the session cannot list profiles (ADR 26, part A).
+function useOfferedProfiles(): {options?: OfferedProfile[]; error: unknown; isPending: boolean} {
   const {t} = useTranslation("org");
-  const {data, error, isPending} = useQuery(scopeCatalogQuery);
-  if (isPending) return <Skeleton className="h-9 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
-  const offered = (data.profiles ?? []).map((profile) => ({
+  const me = useMe();
+  const listsProfiles = canCall(me, "kagi.listProfiles");
+  const profiles = useQuery({...profilesQuery, enabled: listsProfiles});
+  const catalog = useQuery({...scopeCatalogQuery, enabled: !listsProfiles});
+  if (listsProfiles) {
+    const options = profiles.data?.data?.map((profile) => ({
+      value: profile.name,
+      label: `${profile.name} · ${profile.kind === "system" ? t("profiles.system") : t("profiles.custom")}`,
+      description: profile.description,
+    }));
+    return {options, error: profiles.error, isPending: profiles.isPending};
+  }
+  const options = catalog.data?.profiles?.map((profile) => ({
     value: profile.name,
     label: profile.name,
     description: profile.description,
   }));
+  return {options, error: catalog.error, isPending: catalog.isPending};
+}
+
+// ProfilePicker offers the profiles Kagi lists for the tenant: Kagi leaves out the platform-only ones outside the
+// platform tenant (ADR 26). A profile the person still has but Kagi no longer offers stays, so it can be taken away.
+export function ProfilePicker({value, onChange, disabled}: PickerProps) {
+  const {t} = useTranslation("org");
+  const {options: offeredOptions, error, isPending} = useOfferedProfiles();
+  if (isPending) return <Skeleton className="h-9 w-full" />;
+  if (error) return <ProblemAlert error={error} />;
+  const offered = offeredOptions ?? [];
   const kept = value
     .filter((name) => !offered.some((option) => option.value === name))
     .map((name) => ({value: name, label: name}));

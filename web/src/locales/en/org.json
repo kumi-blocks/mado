@@ -54,5 +54,53 @@
     "usernameFormat": "Letters, digits, dots, dashes and underscores",
     "passwordLength": "At least 12 characters",
     "email": "Not an email address"
+  },
+  "profiles": {
+    "title": "Profiles",
+    "subtitle": "What each person or app may see and do. System profiles come with the console; your own are built from the scopes you hold.",
+    "new": "New profile",
+    "name": "Name",
+    "kind": "Kind",
+    "description": "Description",
+    "scopes": "Scopes",
+    "system": "System",
+    "custom": "Custom",
+    "page": "Page",
+    "otherActions": "Other actions",
+    "actions": {
+      "read": "Read",
+      "write": "Write",
+      "reverse": "Reverse",
+      "status": "Change status",
+      "onboard": "Onboard",
+      "lifecycle": "Lifecycle",
+      "export": "Export",
+      "settings": "Settings"
+    },
+    "modules": {
+      "kagi": "Access",
+      "kanri": "Control plane",
+      "kura": "Ledger",
+      "nagare": "Events",
+      "kiroku": "Audit"
+    },
+    "money": "Moves money",
+    "stepUp": "Asks for the second factor",
+    "notHeld": "you do not hold this scope, so you cannot give it",
+    "keepsNotHeld": "The profile keeps scopes you do not hold: {{scopes}}. You can remove them but not give them again.",
+    "nameFormat": "Lowercase letters, digits and hyphens, starting with a letter",
+    "scopesRequired": "Pick at least one scope",
+    "preview": "Pages this profile opens",
+    "previewEmpty": "No page yet. Pick a scope to see the pages.",
+    "systemReadOnly": "System profiles come with the console and cannot be changed. Create your own profile to give a different set of scopes.",
+    "changesPeople_one": "{{count}} person has this profile; saving changes their access at once.",
+    "changesPeople_other": "{{count}} people have this profile; saving changes their access at once.",
+    "inUse_one": "{{count}} person has the profile {{name}}. Give them another profile before deleting it.",
+    "inUse_other": "{{count}} people have the profile {{name}}. Give them another profile before deleting it.",
+    "deleteConfirm": "Delete the profile {{name}}? Nobody has it.",
+    "created": "Profile {{name}} created",
+    "saved": "Profile saved",
+    "savedPending": "Profile saved. Sessions open now get the new access within a few minutes.",
+    "deleted": "Profile {{name}} deleted"
   }
 }

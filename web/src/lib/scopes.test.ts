@@ -1,0 +1,85 @@
+import {describe, expect, it} from "vitest";
+import {buildMe} from "@/test/render";
+import {buildScopeTables, listOfferedModules, previewPages, type ScopeEntry} from "./scopes";
+
+function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
+  return {
+    name,
+    description: name,
+    money: false,
+    step_up: false,
+    platform_only: false,
+    separated: false,
+    split_from: null,
+    ...marks,
+  };
+}
+
+const modules = [
+  {
+    module: "kura",
+    block: "kura",
+    scopes: [
+      buildScope("kura:transactions:reverse", {money: true}),
+      buildScope("kura:transactions:write", {money: true}),
+      buildScope("kura:transactions:read"),
+      buildScope("kura:ledgers:read"),
+    ],
+  },
+  {module: "nagare", block: "nagare", scopes: [buildScope("nagare:events:read")]},
+  {module: "kagi", block: "kagi", scopes: [buildScope("kagi:users:read")]},
+];
+
+const catalog = {
+  operations: [
+    {name: "kura.listLedgers", scope: "kura:ledgers:read", step_up: false},
+    {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false},
+    {name: "nagare.listEvents", scope: "nagare:events:read", step_up: false},
+  ],
+  scopes: [
+    {
+      name: "kura:transactions:read",
+      module: "kura",
+      description: "",
+      label: {en: "Transactions", pt: "Transações"},
+      marks: [],
+    },
+    {name: "kura:ledgers:read", module: "kura", description: "", label: {en: "Ledgers", pt: "Ledgers"}, marks: []},
+  ],
+};
+
+const me = buildMe([], {
+  products: [
+    {name: "kura", installed: true, contracted: true, usage_blocked: false},
+    {name: "nagare", installed: true, contracted: false, usage_blocked: false},
+  ],
+  scopes: ["kura:transactions:read", "kura:transactions:write", "kagi:users:read"],
+});
+
+describe("the profile editor's grid", () => {
+  it("offers identity always and a product only once contracted", () => {
+    expect(listOfferedModules(me, modules).map((m) => m.module)).toEqual(["kura", "kagi"]);
+    expect(listOfferedModules({...me, area: "platform"}, modules)).toHaveLength(3);
+  });
+
+  it("groups each module by page and resource, read and write first, and blocks what the editor does not hold", () => {
+    const [kura] = buildScopeTables(me, modules, catalog);
+    expect(kura.rows.map((row) => [row.page, row.resource])).toEqual([
+      ["Ledgers", "ledgers"],
+      ["Transactions", "transactions"],
+    ]);
+    const transactions = kura.rows[1];
+    expect(transactions.cells.map((cell) => [cell.action, cell.blocked])).toEqual([
+      ["read", null],
+      ["write", null],
+      ["reverse", "notHeld"],
+    ]);
+  });
+
+  it("previews the pages a profile opens", () => {
+    expect(previewPages(["kagi:users:read", "kura:ledgers:read"], catalog).map((page) => page.key)).toEqual([
+      "ledgers",
+      "team",
+    ]);
+  });
+});
