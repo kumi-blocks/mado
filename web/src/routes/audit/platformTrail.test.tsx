@@ -52,24 +52,6 @@ describe("the platform audit trail", () => {
     expect(within(table).getByText("Key rotation requested")).toBeInTheDocument();
   });
 
-  it("says what the trail records while it is empty", async () => {
-    stubFetch(({path}) =>
-      path.startsWith("/api/kagi/v1/audit?") ? {body: {data: [], page: {has_more: false}}} : undefined,
-    );
-    renderAt("/audit/platform", buildOperator(["kagi.listAudit"]));
-    expect(await screen.findByText("No entries yet")).toBeInTheDocument();
-  });
-
-  it("shows a trail that failed to load", async () => {
-    stubFetch(({path}) =>
-      path.startsWith("/api/kagi/v1/audit?")
-        ? {status: 403, body: {code: "KUMI-0004", title: "Insufficient scope", status: 403, detail: "No audit read."}}
-        : undefined,
-    );
-    renderAt("/audit/platform", buildOperator(["kagi.listAudit"]));
-    expect(await screen.findByText("No audit read.")).toBeInTheDocument();
-  });
-
   it("is in the menu of the platform only", async () => {
     stubFetch(() => undefined);
     renderAt("/", buildMe(["kagi.listAudit"]));

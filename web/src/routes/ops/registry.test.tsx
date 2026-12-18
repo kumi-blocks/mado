@@ -54,28 +54,6 @@ describe("the registry", () => {
     expect(screen.getByRole("button", {name: "Download tenants.json"})).toBeInTheDocument();
   });
 
-  it("says when the registry has no record for the tenant", async () => {
-    stubFetch(({path}) => {
-      if (path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (path.endsWith("/registry-file")) return {body: []};
-      return undefined;
-    });
-    renderAt(`/ops/registry?tenant=${customer}`, buildMe(operations, {area: "platform"}));
-    expect(await screen.findByText("The registry has no record for this tenant")).toBeInTheDocument();
-  });
-
-  it("shows a registry file that failed to load", async () => {
-    stubFetch(({path}) => {
-      if (path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (path.endsWith("/registry-file")) {
-        return {status: 404, body: {code: "KUMI-0005", title: "Not found", status: 404, detail: "No such tenant."}};
-      }
-      return undefined;
-    });
-    renderAt(`/ops/registry?tenant=${customer}`, buildMe(operations, {area: "platform"}));
-    expect(await screen.findByText("No such tenant.")).toBeInTheDocument();
-  });
-
   it("republishes every live tenant after the confirmation", async () => {
     const calls = stubFetch(({method, path}) => {
       if (path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: []}};

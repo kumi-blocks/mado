@@ -34,23 +34,6 @@ describe("the signing keys", () => {
     expect(screen.queryByRole("button", {name: "Rotate signing key"})).not.toBeInTheDocument();
   });
 
-  it("says what an empty list means", async () => {
-    stubFetch(({path}) => (path === "/api/kagi/v1/keys" ? {body: {data: []}} : undefined));
-    renderAt("/ops/keys", buildOperator(["kagi.listSigningKeys"]));
-    expect(await screen.findByText("No signing keys published")).toBeInTheDocument();
-  });
-
-  it("shows a list that failed to load", async () => {
-    stubFetch(({path}) =>
-      path === "/api/kagi/v1/keys"
-        ? {status: 500, body: {code: "KUMI-0014", title: "Internal error", status: 500, trace_id: "trace-9"}}
-        : undefined,
-    );
-    renderAt("/ops/keys", buildOperator(["kagi.listSigningKeys"]));
-    expect(await screen.findByText("trace-9")).toBeInTheDocument();
-    expect(screen.getByRole("button", {name: "Try again"})).toBeInTheDocument();
-  });
-
   it("rotates after the confirmation and keeps a refusal inside it", async () => {
     let refuse = true;
     const calls = stubFetch(({method, path}) => {

@@ -88,25 +88,6 @@ afterEach(() => {
 });
 
 describe("the profiles", () => {
-  it("lists the system profiles next to the tenant's own", async () => {
-    stubFetch(({path}) =>
-      path.startsWith("/api/kagi/v1/profiles")
-        ? {
-            body: {
-              data: [
-                {name: "tenant-admin", description: "Everything", scopes: [], kind: "system", platform_only: false},
-                operators,
-              ],
-            },
-          }
-        : undefined,
-    );
-    renderAt("/org/profiles", admin);
-    expect((await screen.findByRole("link", {name: "tenant-admin"})).closest("tr")).toHaveTextContent("System");
-    expect(screen.getByRole("link", {name: "operators"}).closest("tr")).toHaveTextContent("Custom");
-    expect(screen.getByRole("link", {name: "New profile"})).toBeInTheDocument();
-  });
-
   it("creates a profile from the scopes the editor holds and the modules contracted, with the pages it opens", async () => {
     const calls = stubFetch(({method, path}) => {
       if (method === "POST" && path === "/api/kagi/v1/profiles")

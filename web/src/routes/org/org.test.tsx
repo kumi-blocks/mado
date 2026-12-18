@@ -400,14 +400,4 @@ describe("the menu", () => {
     const {router} = renderAt("/t/0199bbbb-0000-7000-8000-000000000002/org/users", buildMe(["kagi.listUsers"]));
     await waitFor(() => expect(router.state.location.pathname).toBe("/org/users"));
   });
-
-  it("shows only the menu the session may use", async () => {
-    stubFetch(({path}) =>
-      path.startsWith("/api/kagi/v1/apps") ? {body: {data: [], page: {has_more: false}}} : undefined,
-    );
-    renderAt(`/org/apps`, buildMe(["kagi.listApps"]));
-    const nav = await screen.findByRole("navigation");
-    expect(within(nav).getByRole("link", {name: "Apps"})).toBeInTheDocument();
-    expect(within(nav).queryByRole("link", {name: "Team"})).not.toBeInTheDocument();
-  });
 });

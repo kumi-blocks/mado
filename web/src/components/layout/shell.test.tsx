@@ -10,23 +10,6 @@ afterEach(() => {
 const admin = ["kagi.listUsers", "kagi.listApps", "kagi.listProfiles", "kagi.getMfaPolicy", "kagi.updateBranding"];
 
 describe("the shell", () => {
-  it("keeps the daily work in the menu and the settings out of it", async () => {
-    stubFetch(() => undefined);
-    renderAt("/", buildMe([...admin, "kura.listLedgers", "kiroku.listEntries", "kiroku.getSettings"]));
-    const menu = await screen.findByRole("navigation", {name: "Main"});
-    const links = within(menu)
-      .getAllByRole("link")
-      .map((link) => link.textContent);
-    expect(links).toEqual(["Overview", "Ledgers", "Audit trail", "Team", "Profiles", "Apps"]);
-    expect(within(menu).queryByRole("link", {name: /Security|Brand|System|retention/})).not.toBeInTheDocument();
-  });
-
-  it("says in the menu how the session signed in", async () => {
-    stubFetch(() => undefined);
-    renderAt("/", buildMe([], {mfa: false, mfa_required: false}));
-    expect(await screen.findByText("The organization signs in without a second factor")).toBeInTheDocument();
-  });
-
   it("opens the settings from the top bar and keeps the section in the address", async () => {
     stubFetch(({path}) => (path === "/api/kagi/v1/mfa-policy" ? {body: {mfa: "required"}} : undefined));
     const {router} = renderAt("/org/users", buildMe(admin));

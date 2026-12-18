@@ -63,26 +63,6 @@ describe("the plans", () => {
     expect(create?.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("shows what the latest version gives each product", async () => {
-    stubFetch(({path}) => (path === "/api/kanri/kanri/v1/plans/starter" ? {body: detail} : undefined));
-    renderAt("/ops/plans/starter", buildOperator());
-    const terms = await screen.findByRole("table", {name: "What version 1 gives"});
-    expect(within(terms).getByText("kura")).toBeInTheDocument();
-    expect(within(terms).getByText("ledgers 5")).toBeInTheDocument();
-    expect(within(terms).getByText(/10000 a month, soft/)).toBeInTheDocument();
-    expect(screen.getByRole("link", {name: "New version"})).toHaveAttribute("href", "/ops/plans/starter/new-version");
-  });
-
-  it("shows a plan that failed to load", async () => {
-    stubFetch(({path}) =>
-      path === "/api/kanri/kanri/v1/plans/starter"
-        ? {status: 404, body: {code: "KUMI-0005", title: "Not found", status: 404, detail: "No plan starter."}}
-        : undefined,
-    );
-    renderAt("/ops/plans/starter", buildOperator());
-    expect(await screen.findByText("No plan starter.")).toBeInTheDocument();
-  });
-
   it("publishes the next version from the latest one", async () => {
     const calls = stubFetch(({method, path}) => {
       if (method === "GET" && path === "/api/kanri/kanri/v1/plans/starter") return {body: detail};

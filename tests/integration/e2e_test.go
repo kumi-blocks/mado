@@ -45,9 +45,10 @@ var e2eAdminScopes = []string{"kura:ledgers:read", "kura:accounts:read", "kura:a
 // the temporary password changed at the first sign-in and a TOTP enrolled on the spot; the admin manages the team and
 // the apps in the real Kagi through the console, posts a Kura transaction and creates a Nagare subscription, and signs
 // out, which revokes the session. The admin then builds a tenant profile in the console's editor and gives it to a
-// person, who sees only its pages (ADR 26, part A), and turns the organization's second factor off, after which the
-// sign-in asks no code and money asks no step-up (ADR 32). Kura, Nagare and the Kanri contract are stand-ins that
-// check the real Kagi's tokens.
+// person, who sees only its pages (ADR 26, part A). Signed out, the admin resets the password with the link Kagi emails
+// to an SMTP test server (ADR 30 phase B), then turns the organization's second factor off, after which the sign-in
+// asks no code and money asks no step-up (ADR 32). Kura, Nagare and the Kanri contract are stand-ins that check the
+// real Kagi's tokens.
 func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	ctx := context.Background()
 	source := findKagiSource(t)
@@ -222,10 +223,8 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		checkProfileMenu(t, b, madoURL, bruno, brunoPassword)
 	})
 
-	t.Run("the admin signs in again with the password and the code", func(t *testing.T) {
-		b.signIn(t, admin.readEmail(), password, codes)
-		b.waitPathPrefix(t, madoURL+"/ledger")
-		b.waitText(t, "Main")
+	t.Run("the admin resets a forgotten password with the emailed link and signs in with the new one", func(t *testing.T) {
+		password = checkPasswordReset(t, b, k, madoURL, admin, password, codes)
 	})
 
 	t.Run("with the second factor off the sign-in asks no code and money asks no step-up", func(t *testing.T) {
@@ -240,49 +239,11 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	})
 }
 
-// TestTheConsoleInABrowserResetsAForgottenPassword is the password recovery of ADR 30 phase B against the real Kagi:
-// signed out, the admin asks for the link on the sign-in screen, Kagi emails it to an SMTP test server, the admin
-// sets a new password on the console's reset page, the old password stops and the new one signs in.
-func TestTheConsoleInABrowserResetsAForgottenPassword(t *testing.T) {
-	ctx := context.Background()
-	source := findKagiSource(t)
-	if _, err := os.Stat("../../internal/platform/webui/dist/index.html"); err != nil {
-		t.Fatalf("build the console first with make web: %v", err)
-	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	madoURL := fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port)
-	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
-	products := startE2EProducts(t, k.url, []string{"kura"})
-	admin := kagiPerson{username: "carla", name: "Carla Admin"}
-	temporary, _ := k.provisionTenant(t, ids.NewV7(), []string{"kura"}, admin, e2eAdminScopes)
-	startE2EConsole(ctx, t, listener, madoURL, k, products)
-	b := startBrowser(ctx, t)
-	password := "Acme-" + ids.NewV7().String()[:18]
-	codes := &totpCodes{}
-
-	b.open(t, madoURL+"/")
-	b.waitPathPrefix(t, madoURL+"/sign-in")
-	b.fill(t, "#email", admin.readEmail())
-	b.clickButton(t, "Continue")
-	b.fill(t, "#password", temporary)
-	b.clickButton(t, "Sign in")
-	b.fill(t, "#new-password", password)
-	b.fill(t, "#confirm-password", password)
-	b.clickButton(t, "Change password")
-	b.clickButton(t, "Show the QR code")
-	codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
-	b.fill(t, "#passcode", codes.readFresh(t))
-	b.clickButton(t, "Verify")
-	b.clickButton(t, "Continue to the console")
-	b.waitText(t, "Contracted")
-	b.signOut(t)
-	b.waitText(t, "Sign in to the Kumi console")
-
-	old := password
-	password = "Reset-" + ids.NewV7().String()[:18]
+// checkPasswordReset asks for the link on the sign-in screen, sets a new password on the console's reset page, sees
+// the old password refused and signs in with the new one and the code, answering the new password.
+func checkPasswordReset(t *testing.T, b *e2eBrowser, k *realKagi, madoURL string, admin kagiPerson, old string, codes *totpCodes) string {
+	t.Helper()
+	password := "Reset-" + ids.NewV7().String()[:18]
 	b.fill(t, "#email", admin.readEmail())
 	b.clickButton(t, "Continue")
 	b.clickButton(t, "Forgot your password?")
@@ -316,6 +277,7 @@ func TestTheConsoleInABrowserResetsAForgottenPassword(t *testing.T) {
 	if name := b.readSignedInName(t); name != admin.name {
 		t.Fatalf("signed in as %q after the reset, want %q", name, admin.name)
 	}
+	return password
 }
 
 func startE2EConsole(ctx context.Context, t *testing.T, listener net.Listener, origin string, k *realKagi, products *e2eProducts) {

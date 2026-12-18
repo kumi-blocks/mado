@@ -5,6 +5,7 @@ package integration
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
@@ -29,24 +30,11 @@ func TestWithTheSecondFactorOffTheSignInAndMoneyAskForNoCode(t *testing.T) {
 	if me.MFA || me.MFARequired || !slices.Contains(me.Operations, "kura.createTransaction") {
 		t.Fatalf("me = %+v", me)
 	}
+	if slices.ContainsFunc(me.Operations, func(op string) bool { return strings.HasPrefix(op, "nagare.") }) {
+		t.Errorf("a product outside the contract is offered: %v", me.Operations)
+	}
 	if status, body, _ := b.call(call{method: http.MethodPost, path: createTransaction, body: `{}`}); status != http.StatusCreated {
 		t.Fatalf("money with the second factor off = %d %v", status, body)
-	}
-}
-
-// A tenant that keeps the second factor on still asks for the step-up before money, and says so in /bff/me.
-func TestTheSecondFactorStaysOnByDefault(t *testing.T) {
-	h := newHarness(t)
-	tenant := ids.NewV7()
-	setContract(tenant, "kura")
-	b := h.newBrowser()
-	b.signIn(h.addPerson(tenant, "user-4"), "")
-	me, _ := b.readMe()
-	if !me.MFA || !me.MFARequired || me.TimeZone != "America/Sao_Paulo" {
-		t.Fatalf("me = %+v", me)
-	}
-	if !slices.Contains(me.Scopes, "kura:transactions:write") || !slices.Contains(me.Scopes, "kagi:users:read") {
-		t.Fatalf("scopes = %v", me.Scopes)
 	}
 }
 

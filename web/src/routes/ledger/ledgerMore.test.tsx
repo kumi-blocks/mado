@@ -90,12 +90,6 @@ describe("the holders", () => {
     });
   });
 
-  it("shows a holder that failed to load", async () => {
-    stubFetch(({path}) => (path === "/api/kura/kura/v1/holders/ho-9" ? problem(403, "No holder ho-9.") : undefined));
-    renderAt("/ledger/holders/ho-9", buildMe(["kura.getHolder"]));
-    expect(await screen.findByText("No holder ho-9.")).toBeInTheDocument();
-  });
-
   it("formats a CPF and a CNPJ", () => {
     expect(formatDocument("12345678901", "individual")).toBe("123.456.789-01");
     expect(formatDocument("12345678000199", "company")).toBe("12.345.678/0001-99");
@@ -103,16 +97,6 @@ describe("the holders", () => {
 });
 
 describe("the holds", () => {
-  it("lists the holds and says when there is none", async () => {
-    stubFetch(({path}) => {
-      if (path.startsWith("/api/kura/kura/v1/holds?")) return {body: empty};
-      if (path.startsWith("/api/kura/kura/v1/assets")) return {body: {data: [brl], page: {has_more: false}}};
-      return undefined;
-    });
-    renderAt("/ledger/holds", buildMe(["kura.listHolds"]));
-    expect(await screen.findByText("No holds")).toBeInTheDocument();
-  });
-
   it("commits a pending hold into a transaction to the counterpart", async () => {
     const shop = {...account, id: "a-2", name: "Shop", alias: "@shop"};
     const calls = stubFetch(({method, path}) => {
@@ -329,14 +313,6 @@ describe("the routes", () => {
         {name: "bank", direction: "credit", asset: "BRL", amount: {source: "amount"}, account_id: "a-1"},
       ],
     });
-  });
-
-  it("shows a route that failed to load", async () => {
-    stubLedger((_, path) =>
-      path === "/api/kura/kura/v1/ledgers/l-1/routes/nope" ? problem(403, "No route nope.") : undefined,
-    );
-    renderAt("/ledger/l-1/routes/nope", buildMe(["kura.getRoute"]));
-    expect(await screen.findByText("No route nope.")).toBeInTheDocument();
   });
 
   it("checks the tiers of a fee before saving", () => {

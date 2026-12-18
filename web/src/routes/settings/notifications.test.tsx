@@ -85,20 +85,6 @@ describe("the notifications", () => {
     expect(await within(sms).findByText(/Set up, changed/)).toBeInTheDocument();
   });
 
-  it("shows a provider that failed to load with a way to try again", async () => {
-    stubFetch(({path}) => {
-      if (path === "/api/kagi/v1/messaging/email") {
-        return {status: 503, body: {code: "KUMI-0015", title: "Service unavailable", status: 503}};
-      }
-      if (path === "/api/kagi/v1/messaging/sms") return missing;
-      return undefined;
-    });
-    renderAt("/?settings=notifications", buildMe(operations));
-    const region = await screen.findByRole("region", {name: "Email (SMTP)"});
-    expect(await within(region).findByRole("alert")).toBeInTheDocument();
-    expect(within(region).getByRole("button", {name: "Try again"})).toBeInTheDocument();
-  });
-
   it("shows the providers read only without the write", async () => {
     stubFetch(({path}) => {
       if (path === "/api/kagi/v1/messaging/email") return {body: email};

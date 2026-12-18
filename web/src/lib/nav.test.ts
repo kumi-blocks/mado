@@ -28,15 +28,9 @@ describe("the menu", () => {
     expect(keys).toEqual(["overview", "profiles"]);
   });
 
-  it("shows the ledger alone when only Kura is contracted", () => {
+  it("follows the contract: the ledger with Kura, the events with Nagare, both with both", () => {
     expect(sectionsOf(["kagi.listUsers", ...kura])).toEqual(["home", "ledger", "access"]);
-  });
-
-  it("shows the events alone when only Nagare is contracted", () => {
     expect(sectionsOf(["kagi.listUsers", ...nagare])).toEqual(["home", "events", "access"]);
-  });
-
-  it("shows both when both are contracted", () => {
     expect(sectionsOf([...kura, ...nagare])).toEqual(["home", "ledger", "events"]);
   });
 

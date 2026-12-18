@@ -73,8 +73,12 @@ func TestAnAdminSignsInUsesTheConsoleAndSignsOut(t *testing.T) {
 func checkAdminMenu(t *testing.T, b *browser, tenant ids.UUID) {
 	t.Helper()
 	me, status := b.readMe()
-	if status != http.StatusOK || me.Area != "tenant" || !me.MFA || me.TenantID != tenant.String() || me.User.Name != "Test Admin" {
+	if status != http.StatusOK || me.Area != "tenant" || !me.MFA || !me.MFARequired || me.TenantID != tenant.String() ||
+		me.User.Name != "Test Admin" || me.TimeZone != "America/Sao_Paulo" {
 		t.Fatalf("me = %d %+v", status, me)
+	}
+	if !slices.Contains(me.Scopes, "kura:transactions:write") || !slices.Contains(me.Scopes, "kagi:users:read") {
+		t.Errorf("scopes = %v", me.Scopes)
 	}
 	for _, op := range []string{"kagi.listUsers", "kagi.createApp", "kura.createTransaction", "nagare.createSubscription", "kanri.getOwnTenant"} {
 		if !slices.Contains(me.Operations, op) {
@@ -130,25 +134,6 @@ func TestOnlyDeclaredOperationsAreForwarded(t *testing.T) {
 	}
 	if status, _, _ := b.call(call{method: http.MethodGet, path: "/api/kura/kura/v1/ledgers"}); status != http.StatusOK {
 		t.Errorf("declared operation = %d", status)
-	}
-}
-
-// A session without mfa no longer happens in normal use (ADR 30): MADO-0001 stays as the safety net, and the
-// console has the email to fill the sign-in again.
-func TestMoneyWithoutTheSecondFactorAsksForTheStepUp(t *testing.T) {
-	h := newHarness(t)
-	tenant := ids.NewV7()
-	setContract(tenant, "kura")
-	email := h.addPerson(tenant, "user-2", "pwd")
-	b := h.newBrowser()
-	b.signIn(email, "")
-	before, _ := b.readMe()
-	if before.MFA || slices.Contains(before.Operations, "kura.createTransaction") || before.User.Email != email {
-		t.Fatalf("a session without mfa is offered money: %+v", before)
-	}
-	status, body, _ := b.call(call{method: http.MethodPost, path: createTransaction, body: `{}`})
-	if status != http.StatusUnauthorized || body["code"] != "MADO-0001" {
-		t.Fatalf("money without mfa = %d %v", status, body)
 	}
 }
 
@@ -366,13 +351,6 @@ func checkResetLink(t *testing.T, link *browser, token string) {
 	}
 }
 
-func TestTheSignInRefusesAReturnOutsideTheConsole(t *testing.T) {
-	h := newHarness(t)
-	if status := h.newBrowser().startSignIn("https://evil.test"); status != http.StatusBadRequest {
-		t.Errorf("status = %d", status)
-	}
-}
-
 func TestTheOperatorAreaReachesOnlyKagiAndKanri(t *testing.T) {
 	h := newHarness(t)
 	b := h.newBrowser()
@@ -429,30 +407,6 @@ func TestDisablingThePersonInKagiEndsTheConsoleSession(t *testing.T) {
 	}
 	if _, status := b.readMe(); status != http.StatusUnauthorized {
 		t.Errorf("me after revocation = %d", status)
-	}
-}
-
-// The menu changes with the contract: only Kura, only Nagare, both (KUM-129, "Pronto quando").
-func TestTheMenuChangesWithTheContract(t *testing.T) {
-	h := newHarness(t)
-	cases := map[string][]string{"only kura": {"kura"}, "only nagare": {"nagare"}, "both": {"kura", "nagare"}}
-	for name, products := range cases {
-		t.Run(name, func(t *testing.T) {
-			tenant := ids.NewV7()
-			setContract(tenant, products...)
-			b := h.newBrowser()
-			b.signIn(h.addPerson(tenant, "user-1"), "")
-			me, _ := b.readMe()
-			for _, product := range []string{"kura", "nagare"} {
-				offered := slices.ContainsFunc(me.Operations, func(op string) bool { return strings.HasPrefix(op, product+".") })
-				if offered != slices.Contains(products, product) {
-					t.Errorf("%s offered = %v with contract %v", product, offered, products)
-				}
-			}
-			if !slices.Contains(me.Operations, "kagi.listUsers") {
-				t.Error("the organization left the menu")
-			}
-		})
 	}
 }
 

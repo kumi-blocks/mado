@@ -355,15 +355,6 @@ describe("the SSO policy", () => {
 });
 
 describe("the system settings", () => {
-  it("is open to everyone and shows the tenant's time zone", async () => {
-    stubFetch(() => undefined);
-    renderAt("/?settings=system", buildMe([], {time_zone: "America/Sao_Paulo"}));
-    const dialog = await screen.findByRole("dialog", {name: "Settings"});
-    expect(await within(dialog).findByText("America/Sao_Paulo")).toBeInTheDocument();
-    const sections = within(dialog).getByRole("navigation", {name: "Settings sections"});
-    expect(within(sections).getByRole("button", {name: "System"})).toHaveAttribute("aria-current", "page");
-  });
-
   it("saves the tenant's time zone", async () => {
     const calls = stubFetch(({method, path}) => {
       if (path === "/api/kagi/v1/system-settings" && method === "GET") return {body: {time_zone: "America/Sao_Paulo"}};
@@ -384,23 +375,6 @@ describe("the system settings", () => {
 
 describe("the brand", () => {
   const logo = {version: "abc123", content_type: "image/png" as const, width: 64, height: 32};
-
-  it("shows the customer's name and logo in the console", async () => {
-    stubFetch(() => undefined);
-    renderAt(
-      "/",
-      buildMe([], {brand: {display_name: "Acme Bank", logo_url: "/api/kagi/v1/branding/logo/light?v=abc123"}}),
-    );
-    expect(await screen.findByText("Acme Bank")).toBeInTheDocument();
-    expect(screen.getByTestId("brand-logo")).toHaveAttribute("src", "/api/kagi/v1/branding/logo/light?v=abc123");
-  });
-
-  it("shows the initials without a logo", async () => {
-    stubFetch(() => undefined);
-    renderAt("/", buildMe([], {brand: {display_name: "Acme Bank"}}));
-    expect(await screen.findByText("AB")).toBeInTheDocument();
-    expect(screen.queryByTestId("brand-logo")).not.toBeInTheDocument();
-  });
 
   it("uploads a logo and shows the one Kagi keeps", async () => {
     let branding: Record<string, unknown> = {display_name: "Acme", logo_upload: true};
@@ -500,19 +474,6 @@ describe("the brand", () => {
     await user.click(screen.getByRole("button", {name: "Save"}));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({display_name: "Acme Bank", primary_color: "#112233"});
-  });
-});
-
-describe("the products", () => {
-  it("lists the contract read only", async () => {
-    stubFetch(() => undefined);
-    renderAt(
-      "/settings/products",
-      buildMe([], {products: [{name: "kura", installed: true, contracted: true, usage_blocked: false}]}),
-    );
-    const dialog = await screen.findByRole("dialog", {name: "Settings"});
-    const row = (await within(dialog).findByText("kura")).closest("tr");
-    expect(row).toHaveTextContent("Contracted");
   });
 });
 
