@@ -111,13 +111,16 @@ func (b *e2eBrowser) shot(t *testing.T, name string) {
 	writeTestFile(t, filepath.Join(b.shots, name+".png"), png)
 }
 
-// stepUp signs in again through Kagi with the second factor, from the console button that asks for it.
-func (b *e2eBrowser) stepUp(t *testing.T, button, username, password, secret string) {
+// signIn walks the console's own sign-in for a person who already enrolled the TOTP: the email, the password and a
+// fresh code. The email is already there when the console asked for the second factor again.
+func (b *e2eBrowser) signIn(t *testing.T, email, password string, codes *totpCodes) {
 	t.Helper()
-	b.clickButton(t, button)
-	b.signInToKagi(t, username, password)
-	b.passMFA(t, secret)
-	b.waitText(t, "Signed in with a second factor")
+	b.fill(t, "#email", email)
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", password)
+	b.clickButton(t, "Sign in")
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
 }
 
 func (b *e2eBrowser) readText(t *testing.T) string {
@@ -224,39 +227,22 @@ func (b *e2eBrowser) readValue(t *testing.T, selector string) string {
 	return value
 }
 
-// signInToKagi fills Kagi's login page.
-func (b *e2eBrowser) signInToKagi(t *testing.T, username, password string) {
-	t.Helper()
-	b.fill(t, "#username", username)
-	b.fill(t, "#password", password)
-	b.run(t, chromedp.Click(`button[type="submit"]`, chromedp.ByQuery))
+// totpCodes answers TOTP codes of the secret never twice in the same period: Kagi refuses a code used before.
+type totpCodes struct {
+	secret string
+	used   string
 }
 
-// passMFA answers Kagi's second-factor page.
-func (b *e2eBrowser) passMFA(t *testing.T, secret string) {
+func (c *totpCodes) readFresh(t *testing.T) string {
 	t.Helper()
-	b.run(t, chromedp.WaitVisible(`input.verification-code-box`, chromedp.ByQuery), chromedp.Sleep(700*time.Millisecond))
-	b.typeCode(t, readTOTP(t, secret))
-	var onPage bool
-	b.run(t, chromedp.Sleep(500*time.Millisecond), chromedp.Evaluate(`!!document.querySelector("input.verification-code-box")`, &onPage))
-	if onPage {
-		b.clickButton(t, "Verify Code")
+	for {
+		code := readTOTP(t, c.secret)
+		if code != c.used {
+			c.used = code
+			return code
+		}
+		time.Sleep(time.Second)
 	}
-}
-
-// setUpMFA enrolls the TOTP Kagi requires on the first sign-in and answers its secret.
-func (b *e2eBrowser) setUpMFA(t *testing.T) string {
-	t.Helper()
-	secret := b.readValue(t, `input[readonly].font-mono`)
-	b.typeCode(t, readTOTP(t, secret))
-	b.run(t, chromedp.Sleep(700*time.Millisecond))
-	b.clickButton(t, "Enable")
-	return secret
-}
-
-func (b *e2eBrowser) typeCode(t *testing.T, code string) {
-	t.Helper()
-	b.fill(t, `input.verification-code-box`, code)
 }
 
 func readTOTP(t *testing.T, secret string) string {

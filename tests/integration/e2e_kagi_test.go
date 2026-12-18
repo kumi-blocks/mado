@@ -58,21 +58,8 @@ func findKagiSource(t *testing.T) string {
 	return dir
 }
 
-// buildKagiWeb builds Kagi's login pages with the repository's own dependencies, into a directory of the test.
-func buildKagiWeb(t *testing.T, source string) string {
+func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, consoleJWKS string) *realKagi {
 	t.Helper()
-	out := t.TempDir()
-	cmd := exec.Command("bun", "node_modules/.bin/vite", "build", "--config", "vite.kumi.config.ts", "--outDir", out, "--emptyOutDir")
-	cmd.Dir = filepath.Join(source, "web")
-	if raw, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build Kagi's login pages (install web/node_modules of Kagi first): %v\n%s", err, tail(string(raw), 3000))
-	}
-	return out
-}
-
-func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirects []string, consoleJWKS string) *realKagi {
-	t.Helper()
-	web := buildKagiWeb(t, source)
 	broker, err := kafkatest.Start(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -105,12 +92,6 @@ func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirect
 	}
 	writeTestFile(t, filepath.Join(dir, "conf", "app.conf"),
 		[]byte(strings.Replace(string(conf), "httpport = 8000", fmt.Sprintf("httpport = %d", port), 1)))
-	if err = os.MkdirAll(filepath.Join(dir, "web"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err = os.Symlink(web, filepath.Join(dir, "web", "build")); err != nil {
-		t.Fatal(err)
-	}
 	keysDir := writeKagiKeys(t, dir)
 
 	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log")}
@@ -132,7 +113,7 @@ func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirect
 		"DATABASE_SCHEMA=kumi",
 		"KAFKA_BROKERS="+strings.Join(broker.Seeds, ","),
 		"KAGI_PLATFORM_ADMIN_SECRET="+kagiPlatformToken,
-		"KAGI_CONSOLE_REDIRECT_URIS="+strings.Join(consoleRedirects, ","),
+		"KAGI_CONSOLE_REDIRECT_URIS="+consoleRedirect,
 		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
 		"KAGI_MESSAGING_PRIVATE_HOSTS=true",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
@@ -214,13 +195,14 @@ func (k *realKagi) callAPI(t *testing.T, token, method, path, body string, want 
 
 type kagiPerson struct {
 	username string
-	password string
 	name     string
 }
 
+func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
+
 // provisionTenant does what the Kanri does for a new tenant, then gives it a first admin who may use every product
-// the console shows.
-func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) {
+// the console shows, without a password: Kagi answers a temporary one, which the first sign-in changes.
+func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) string {
 	t.Helper()
 	platformToken := k.issueToken(t, k.platform.String()+".admin", kagiPlatformToken, "kagi:tenants:write")
 	productsJSON := toJSON(t, products)
@@ -236,8 +218,15 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 		http.StatusCreated, &app)
 	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret, "kagi:users:write")
 	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
-		"email": admin.username + "@acme.test", "password": admin.password, "profiles": []string{"tenant-admin"}, "scopes": scopes})
-	k.callAPI(t, tenantToken, http.MethodPost, "/v1/users", person, http.StatusCreated, nil)
+		"email": admin.readEmail(), "profiles": []string{"tenant-admin"}, "scopes": scopes})
+	var created struct {
+		TemporaryPassword string `json:"temporary_password"`
+	}
+	k.callAPI(t, tenantToken, http.MethodPost, "/v1/users", person, http.StatusCreated, &created)
+	if created.TemporaryPassword == "" {
+		t.Fatal("Kagi created the admin without a temporary password")
+	}
+	return created.TemporaryPassword
 }
 
 func writeKagiKeys(t *testing.T, dir string) string {

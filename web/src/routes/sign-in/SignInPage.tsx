@@ -29,6 +29,15 @@ const SIGN_IN_EXPIRED = "MADO-0011";
 
 type Stage = "email" | "password" | SignInStep["next"];
 
+const stageTitles = {
+  email: "title",
+  password: "title",
+  password_change: "passwordChange.title",
+  mfa_setup: "mfaSetup.title",
+  mfa: "mfa.title",
+  done: "recovery.title",
+} as const;
+
 // SignInPage is the console's own sign-in, the same address for every organization: the email, the password, the
 // change of a temporary password, the enrollment of the TOTP and the second factor (ADR 30). Kagi finds the
 // organization from the email; the browser only ever holds the login cookie.
@@ -101,7 +110,7 @@ export function SignInPage() {
       <KumiMark />
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>{t("title")}</CardTitle>
+          <CardTitle>{t(stageTitles[stage])}</CardTitle>
           {stage === "email" && <CardDescription>{t("subtitle")}</CardDescription>}
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -120,7 +129,7 @@ export function SignInPage() {
 function KumiMark() {
   return (
     <div className="flex items-center gap-2 text-lg font-semibold tracking-tight" aria-hidden="true">
-      <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">組</span>
+      <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground">K</span>
       Kumi
     </div>
   );
@@ -354,7 +363,6 @@ function RecoveryCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   const {t} = useTranslation("signIn");
   return (
     <div className="grid gap-4">
-      <p className="text-sm font-medium">{t("recovery.title")}</p>
       <Alert>
         <AlertDescription>{t("recovery.hint")}</AlertDescription>
       </Alert>

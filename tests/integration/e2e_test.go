@@ -34,11 +34,11 @@ var e2eAdminScopes = []string{"kanri:tenant:read", "kura:ledgers:read", "kura:ac
 	"kura:transactions:read", "kura:transactions:write", "kura:balances:read", "kura:statements:read",
 	"nagare:subscriptions:read", "nagare:subscriptions:write"}
 
-// TestTheConsoleInABrowserAgainstKagi is the e2e of the console (ADR 24, section 10): the real Kagi, built from its
-// repository, signs the customer admin in through its own pages with a password and a TOTP enrolled on the spot; the
-// admin manages the team and the apps in the real Kagi through the console, posts a Kura transaction and creates a
-// Nagare subscription, and signs out through Kagi. Kura, Nagare and the Kanri contract are stand-ins that check the
-// real Kagi's tokens.
+// TestTheConsoleInABrowserAgainstKagi is the e2e of the console (ADR 24, section 10, and ADR 30): the real Kagi,
+// built from its repository, signs the customer admin in on the console's own screen through its sign-in API, with
+// the temporary password changed at the first sign-in and a TOTP enrolled on the spot; the admin manages the team and
+// the apps in the real Kagi through the console, posts a Kura transaction and creates a Nagare subscription, and signs
+// out, which revokes the session. Kura, Nagare and the Kanri contract are stand-ins that check the real Kagi's tokens.
 func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	ctx := context.Background()
 	source := findKagiSource(t)
@@ -51,31 +51,43 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		t.Fatal(err)
 	}
 	madoURL := fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port)
-	k := startKagi(ctx, t, source, []string{madoURL + "/bff/callback", madoURL + "/"}, madoURL+"/bff/jwks")
+	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
 	products := startE2EProducts(t, k.url, []string{"kura", "nagare"})
 
 	tenant := ids.NewV7()
-	admin := kagiPerson{username: "ana", password: "Acme-" + ids.NewV7().String()[:18], name: "Ana Admin"}
-	k.provisionTenant(t, tenant, []string{"kura", "nagare"}, admin, e2eAdminScopes)
+	admin := kagiPerson{username: "ana", name: "Ana Admin"}
+	temporary := k.provisionTenant(t, tenant, []string{"kura", "nagare"}, admin, e2eAdminScopes)
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 
 	b := startBrowser(ctx, t)
-	console := madoURL + "/t/" + tenant.String()
-	var secret string
+	password := "Acme-" + ids.NewV7().String()[:18]
+	codes := &totpCodes{}
 
-	t.Run("the admin signs in through Kagi with a second factor", func(t *testing.T) {
+	t.Run("the admin changes the temporary password and enrolls the second factor on the console's screen", func(t *testing.T) {
 		b.open(t, madoURL+"/")
-		b.fill(t, "#tenant", tenant.String())
+		b.waitPathPrefix(t, madoURL+"/sign-in")
+		b.shot(t, "01-console-sign-in")
+		b.fill(t, "#email", admin.readEmail())
 		b.clickButton(t, "Continue")
-		b.waitPathPrefix(t, k.url+"/login/")
-		b.shot(t, "01-kagi-login")
-		b.signInToKagi(t, admin.username, admin.password)
-		b.waitPathPrefix(t, "/mfa/setup")
-		b.shot(t, "02-kagi-mfa-setup")
-		secret = b.setUpMFA(t)
-		b.waitPathPrefix(t, console)
+		b.fill(t, "#password", temporary)
+		b.clickButton(t, "Sign in")
+		b.fill(t, "#new-password", password)
+		b.fill(t, "#confirm-password", password)
+		b.shot(t, "02-password-change")
+		b.clickButton(t, "Change password")
+		b.clickButton(t, "Show the QR code")
+		codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
+		b.shot(t, "03-mfa-setup")
+		b.fill(t, "#passcode", codes.readFresh(t))
+		b.clickButton(t, "Verify")
+		b.waitText(t, "Save your recovery codes")
+		b.shot(t, "04-recovery-codes")
+		b.clickButton(t, "Continue to the console")
 		b.waitText(t, "Contracted")
-		b.shot(t, "03-console-overview")
+		b.shot(t, "05-console-overview")
+		if location := b.readLocation(t); location != madoURL+"/" {
+			t.Errorf("after the sign-in the browser is at %s", location)
+		}
 		if name := b.readSignedInName(t); name != admin.name {
 			t.Fatalf("the console's ID token names the admin %q, want %q", name, admin.name)
 		}
@@ -91,7 +103,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.fill(t, "#password", "Bruno-"+ids.NewV7().String()[:18])
 		b.clickDialogButton(t, "Create")
 		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="bruno"]`, chromedp.BySearch))
-		b.shot(t, "04-team")
+		b.shot(t, "06-team")
 
 		b.clickLink(t, "Apps")
 		b.clickButton(t, "Create app")
@@ -101,7 +113,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		if appSecret := b.readValue(t, `input[aria-label="Client secret"]`); appSecret == "" {
 			t.Fatal("the app's secret was not shown")
 		}
-		b.shot(t, "05-app-secret")
+		b.shot(t, "07-app-secret")
 		b.clickDialogButton(t, "Back")
 		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="billing"]`, chromedp.BySearch))
 	})
@@ -111,8 +123,9 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.clickLink(t, "Main")
 		b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)
 		if !strings.Contains(b.readText(t), "Signed in with a second factor") {
-			b.stepUp(t, "Sign in with a second factor to post", admin.username, admin.password, secret)
-			b.waitPathPrefix(t, console+"/ledger/")
+			b.clickButton(t, "Sign in with a second factor to post")
+			b.signIn(t, admin.readEmail(), password, codes)
+			b.waitPathPrefix(t, madoURL+"/ledger/")
 			b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)
 		}
 		b.clickButton(t, "New transaction")
@@ -123,11 +136,11 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.pick(t, "leg-1-account", "Customer (customer:1)")
 		b.pick(t, "leg-1-asset", "BRL")
 		b.fill(t, "#leg-1-amount", "10.50")
-		b.shot(t, "06-transaction-form")
+		b.shot(t, "08-transaction-form")
 		b.clickDialogButton(t, "New transaction")
-		b.waitPathPrefix(t, console+"/ledger/transactions/")
+		b.waitPathPrefix(t, madoURL+"/ledger/transactions/")
 		b.waitText(t, "Top up")
-		b.shot(t, "07-transaction")
+		b.shot(t, "09-transaction")
 		checkPostedTransaction(t, products)
 	})
 
@@ -141,7 +154,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		if secret := b.readValue(t, `input[aria-label="Signing secret"]`); secret != "whsec_e2e" {
 			t.Errorf("secret shown = %q", secret)
 		}
-		b.shot(t, "08-subscription-secret")
+		b.shot(t, "10-subscription-secret")
 		b.clickDialogButton(t, "Close")
 		b.waitText(t, "https://hooks.example.com/kumi")
 		if subs := products.readSubscriptions(); len(subs) != 1 || fmt.Sprint(subs[0]["event_types"]) != "[kura.transaction.posted]" {
@@ -149,15 +162,21 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		}
 	})
 
-	t.Run("the admin signs out through Kagi", func(t *testing.T) {
+	t.Run("the admin signs out and the session is gone", func(t *testing.T) {
 		b.clickButton(t, "Sign out")
 		b.waitText(t, "Sign in to the Kumi console")
-		if location := b.readLocation(t); !strings.HasPrefix(location, madoURL+"/") || strings.Contains(location, "/t/") {
+		if location := b.readLocation(t); location != madoURL+"/sign-in" {
 			t.Errorf("after sign-out the browser is at %s", location)
 		}
-		b.open(t, console)
-		b.waitPathPrefix(t, k.url+"/login/")
-		b.shot(t, "09-signed-out")
+		b.open(t, madoURL+"/ledger")
+		b.waitPathPrefix(t, madoURL+"/sign-in?return_to=")
+		b.shot(t, "11-signed-out")
+	})
+
+	t.Run("the admin signs in again with the password and the code", func(t *testing.T) {
+		b.signIn(t, admin.readEmail(), password, codes)
+		b.waitPathPrefix(t, madoURL+"/ledger")
+		b.waitText(t, "Main")
 	})
 }
 
