@@ -48,8 +48,8 @@
     "expired": "The export expired."
   },
   "settings": {
-    "title": "Audit settings",
-    "subtitle": "What the trail records and how long it keeps it.",
+    "title": "Audit retention",
+    "subtitle": "What the audit trail records and how long it keeps it. Every change here is itself recorded.",
     "accessReads": "Record reads",
     "sensitive": "Only sensitive reads",
     "all": "Every read",
@@ -60,7 +60,11 @@
     "accessHotDaysHint": "From 1 to 395",
     "archiveYears": "Years in the archive",
     "archiveYearsHint": "From 1 to 10",
-    "saved": "Settings saved. Products follow them within seconds."
+    "saved": "Settings saved. Products follow them within seconds.",
+    "recording": "What is recorded",
+    "recordingHint": "Changes are always recorded. Reads can be too.",
+    "retention": "How long it is kept",
+    "retentionHint": "Entries stay searchable for these days, then move to the archive."
   },
   "actions": {
     "plan_created": "Plan created",

@@ -7,7 +7,7 @@ import {Button} from "@/components/ui/button";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {formatDate} from "@/components/Field";
 import {EmptyRow, LoadMore} from "@/components/LoadMore";
 import {ProblemAlert} from "@/components/ProblemAlert";

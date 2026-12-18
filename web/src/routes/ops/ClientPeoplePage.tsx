@@ -12,7 +12,7 @@ import {ConfirmAction} from "@/components/ConfirmAction";
 import {CopyField} from "@/components/CopyField";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {EmptyRow, LoadMore} from "@/components/LoadMore";
 import {SearchSelect} from "@/components/Picker";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";

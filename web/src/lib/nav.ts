@@ -1,26 +1,57 @@
+import type {LucideIcon} from "lucide-react";
+import {
+  AppWindow,
+  Archive,
+  BookOpenCheck,
+  Building2,
+  Coins,
+  FileClock,
+  IdCard,
+  LayoutDashboard,
+  Library,
+  Package,
+  Palette,
+  Radio,
+  Settings2,
+  ShieldCheck,
+  UserRound,
+  Users,
+  UsersRound,
+  Webhook,
+} from "lucide-react";
 import type {Me} from "@/api/session";
 import {canCall} from "@/api/session";
 
-export interface NavItem {
-  key: string;
-  label: string;
-  to: string;
-  // operation shows the item when the session may call it; anyOf, when it may call one of them; neither, always.
+// A page or a settings section shows when the session may call its operation; anyOf, when it may call one of
+// them; neither, always. area limits it to the tenant's or the platform's console.
+interface Offer {
   operation?: string;
   anyOf?: string[];
   area?: Me["area"];
 }
 
-export type NavGroup = "main" | "settings";
+export interface NavItem extends Offer {
+  key: string;
+  label: string;
+  to: string;
+  icon: LucideIcon;
+}
 
 export interface NavSection {
   key: string;
   label: string;
-  group: NavGroup;
   items: NavItem[];
 }
 
-// securityOperations are the cards of Access Manager > Security; the page shows with any of them (ADR 32, point 1).
+export type SettingsSectionKey = "account" | "system" | "brand" | "security" | "products" | "audit";
+
+export interface SettingsSection extends Offer {
+  key: SettingsSectionKey;
+  label: string;
+  icon: LucideIcon;
+}
+
+// securityOperations are the parts of Settings > Security; the section shows with any of them (ADR 32, point 1).
 export const securityOperations = [
   "kagi.getMfaPolicy",
   "kagi.getIpAllowlist",
@@ -29,90 +60,82 @@ export const securityOperations = [
   "kagi.listIdentityProviders",
 ];
 
-// The whole menu of the console: the products in the main menu and the administration under Settings, as in the
-// Lerian console (ADR 32, point 1). An item shows when the session may call its operation, and the operations come
-// from contract ∩ installed ∩ scopes (ADR 24, section 8).
+// The main menu holds the daily work: the products, the access to them and, for Kumi's operators, the tenants.
+// What is configured once and rarely changed lives in the Settings dialog (DESIGN.md, shell and navigation).
+// The operations come from contract ∩ installed ∩ scopes (ADR 24, section 8).
 const sections: NavSection[] = [
   {
     key: "home",
     label: "nav.overview",
-    group: "main",
-    items: [{key: "overview", label: "nav.overview", to: "/"}],
+    items: [{key: "overview", label: "nav.overview", to: "/", icon: LayoutDashboard}],
   },
   {
     key: "ledger",
     label: "nav.ledger",
-    group: "main",
     items: [
-      {key: "ledgers", label: "nav.ledgers", to: "/ledger", operation: "kura.listLedgers"},
-      {key: "assets", label: "nav.assets", to: "/ledger/assets", operation: "kura.listAssets"},
+      {key: "ledgers", label: "nav.ledgers", to: "/ledger", icon: Library, operation: "kura.listLedgers"},
+      {key: "assets", label: "nav.assets", to: "/ledger/assets", icon: Coins, operation: "kura.listAssets"},
     ],
   },
   {
     key: "events",
     label: "nav.events",
-    group: "main",
     items: [
       {
         key: "subscriptions",
         label: "nav.subscriptions",
         to: "/events/subscriptions",
+        icon: Webhook,
         operation: "nagare.listSubscriptions",
       },
-      {key: "stream", label: "nav.stream", to: "/events", operation: "nagare.listEvents"},
+      {key: "stream", label: "nav.stream", to: "/events", icon: Radio, operation: "nagare.listEvents"},
     ],
   },
   {
     key: "audit",
     label: "nav.audit",
-    group: "main",
+    items: [{key: "trail", label: "nav.trail", to: "/audit", icon: FileClock, operation: "kiroku.listEntries"}],
+  },
+  {
+    key: "access",
+    label: "nav.access",
     items: [
-      {key: "trail", label: "nav.trail", to: "/audit", operation: "kiroku.listEntries"},
-      {
-        key: "auditSettings",
-        label: "nav.auditSettings",
-        to: "/audit/settings",
-        operation: "kiroku.getSettings",
-      },
+      {key: "team", label: "nav.team", to: "/org/users", icon: Users, operation: "kagi.listUsers"},
+      {key: "profiles", label: "nav.profiles", to: "/org/profiles", icon: IdCard, operation: "kagi.listProfiles"},
+      {key: "apps", label: "nav.apps", to: "/org/apps", icon: AppWindow, operation: "kagi.listApps"},
     ],
   },
   {
     key: "operations",
     label: "nav.operations",
-    group: "main",
     items: [
-      {key: "tenants", label: "nav.tenants", to: "/ops/tenants", operation: "kanri.listTenants"},
-      {key: "plans", label: "nav.plans", to: "/ops/plans", operation: "kanri.listPlans"},
-      {key: "people", label: "nav.clientPeople", to: "/ops/people", operation: "kagi.listOnboardings"},
-    ],
-  },
-  {
-    key: "accessManager",
-    label: "nav.accessManager",
-    group: "settings",
-    items: [
-      {key: "team", label: "nav.team", to: "/org/users", operation: "kagi.listUsers"},
-      {key: "profiles", label: "nav.profiles", to: "/org/profiles", operation: "kagi.listProfiles"},
-      {key: "apps", label: "nav.apps", to: "/org/apps", operation: "kagi.listApps"},
-      {key: "security", label: "nav.security", to: "/org/security", anyOf: securityOperations},
-      {key: "brand", label: "nav.brand", to: "/org/brand", operation: "kagi.updateBranding"},
-    ],
-  },
-  {
-    key: "system",
-    label: "nav.systemArea",
-    group: "settings",
-    items: [
-      {key: "products", label: "nav.products", to: "/settings/products", area: "tenant"},
-      {key: "systemSettings", label: "nav.system", to: "/settings/system"},
+      {key: "tenants", label: "nav.tenants", to: "/ops/tenants", icon: Building2, operation: "kanri.listTenants"},
+      {key: "plans", label: "nav.plans", to: "/ops/plans", icon: BookOpenCheck, operation: "kanri.listPlans"},
+      {
+        key: "people",
+        label: "nav.clientPeople",
+        to: "/ops/people",
+        icon: UsersRound,
+        operation: "kagi.listOnboardings",
+      },
     ],
   },
 ];
 
-function isOffered(me: Me, item: NavItem): boolean {
-  if (item.area !== undefined && item.area !== me.area) return false;
-  if (item.anyOf !== undefined) return item.anyOf.some((operation) => canCall(me, operation));
-  return item.operation === undefined || canCall(me, item.operation);
+// The sections of the Settings dialog, in the order the dialog lists them (ADR 32, point 1).
+export const settingsSections: SettingsSection[] = [
+  {key: "account", label: "settings.account", icon: UserRound},
+  {key: "system", label: "settings.system", icon: Settings2},
+  {key: "brand", label: "settings.brand", icon: Palette, operation: "kagi.updateBranding"},
+  {key: "security", label: "settings.security", icon: ShieldCheck, anyOf: securityOperations},
+  {key: "products", label: "settings.products", icon: Package, area: "tenant"},
+  {key: "audit", label: "settings.audit", icon: Archive, operation: "kiroku.getSettings"},
+];
+
+function isOffered(me: Me, offer: Offer): boolean {
+  if (offer.area !== undefined && offer.area !== me.area) return false;
+  if (offer.anyOf !== undefined) return offer.anyOf.some((operation) => canCall(me, operation));
+  return offer.operation === undefined || canCall(me, offer.operation);
 }
 
 export function buildMenu(me: Me): NavSection[] {
@@ -121,9 +144,24 @@ export function buildMenu(me: Me): NavSection[] {
     .filter((section) => section.items.length > 0);
 }
 
-// listPages is every page of the menu that has an operation, for the preview of a profile.
-export function listPages(): NavItem[] {
-  return sections
-    .flatMap((section) => section.items)
-    .filter((item) => item.operation !== undefined || item.anyOf !== undefined);
+export function buildSettingsMenu(me: Me): SettingsSection[] {
+  return settingsSections.filter((section) => isOffered(me, section));
+}
+
+export function isSettingsSection(value: unknown): value is SettingsSectionKey {
+  return settingsSections.some((section) => section.key === value);
+}
+
+export interface PageEntry {
+  key: string;
+  label: string;
+  operation?: string;
+  anyOf?: string[];
+}
+
+// listPages is every page and settings section that has an operation, for the preview of a profile.
+export function listPages(): PageEntry[] {
+  const pages: PageEntry[] = sections.flatMap((section) => section.items);
+  const settings: PageEntry[] = settingsSections.map((section) => ({...section, label: `${section.label}Page`}));
+  return [...pages, ...settings].filter((page) => page.operation !== undefined || page.anyOf !== undefined);
 }

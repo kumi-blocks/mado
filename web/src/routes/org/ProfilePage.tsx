@@ -10,7 +10,7 @@ import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";

@@ -1,57 +1,100 @@
+import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
+import {ChevronRight} from "lucide-react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
-import {Badge} from "@/components/ui/badge";
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
-import {PageHeader} from "@/components/layout/Shell";
-import {readTenantLabel, useMe} from "@/api/session";
+import {Button} from "@/components/ui/button";
 import {CopyField} from "@/components/CopyField";
+import {Section} from "@/components/data/Section";
+import {PageHeader} from "@/components/layout/PageHeader";
+import {useOpenSettings} from "@/components/layout/settingsLink";
+import {readTenantLabel, useMe} from "@/api/session";
+import {buildMenu} from "@/lib/nav";
+import {ProductState} from "@/routes/settings/ProductsSection";
 
+// OverviewPage is where the console opens: the organization's contract and the address its people sign in at,
+// and for Kumi's operators the places their work starts.
 export function OverviewPage() {
   const {t} = useTranslation();
   const me = useMe();
+  const openSettings = useOpenSettings();
   const products = me.products ?? [];
+  const shortcuts = buildMenu(me)
+    .flatMap((section) => section.items)
+    .filter((item) => ["tenants", "plans", "people", "team"].includes(item.key));
+
   return (
     <>
-      <PageHeader title={readTenantLabel(me, t("platformName"))} subtitle={t("overview.title")} />
-      {me.area === "tenant" && (
-        <Card className="mb-4">
-          <CardHeader>
-            <CardTitle className="text-base">{t("overview.link")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2 text-sm text-muted-foreground">
-            <p>{t("overview.linkHint")}</p>
-            <CopyField value={window.location.origin} label={t("overview.link")} />
-          </CardContent>
-        </Card>
-      )}
-      {me.contract_unavailable && (
-        <Alert className="mb-4">
-          <AlertDescription>{t("overview.contractUnavailable")}</AlertDescription>
-        </Alert>
-      )}
-      {products.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("overview.products")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2">
-            {products.map((product) => (
-              <div key={product.name} className="flex items-center justify-between text-sm">
-                <span className="font-medium capitalize">{product.name}</span>
-                <span className="flex gap-1">
-                  {!product.installed && <Badge variant="secondary">{t("overview.notInstalled")}</Badge>}
-                  {product.contracted ? (
-                    <Badge variant="secondary">{t("overview.contracted")}</Badge>
-                  ) : (
-                    <Badge variant="outline">{t("overview.notContracted")}</Badge>
-                  )}
-                  {product.usage_blocked && <Badge variant="destructive">{t("overview.usageBlocked")}</Badge>}
-                </span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+      <PageHeader
+        title={readTenantLabel(me, t("platformName"))}
+        subtitle={me.area === "platform" ? t("overview.subtitlePlatform") : t("overview.subtitle")}
+      />
+      <div className="grid gap-8">
+        {me.contract_unavailable && (
+          <Alert>
+            <AlertDescription>{t("overview.contractUnavailable")}</AlertDescription>
+          </Alert>
+        )}
+        {products.length > 0 && (
+          <Section
+            title={t("overview.products")}
+            description={t("overview.productsHint")}
+            actions={
+              me.area === "tenant" && (
+                <Button variant="ghost" size="sm" onClick={() => openSettings("products")}>
+                  {t("settings.products")}
+                  <ChevronRight />
+                </Button>
+              )
+            }
+          >
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {products.map((product) => (
+                <li key={product.name} className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold capitalize">{product.name}</span>
+                    <ProductState product={product} />
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {t(`overview.descriptions.${product.name}`, {defaultValue: ""})}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {shortcuts.length > 0 && (
+          <Section title={t("overview.start")}>
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {shortcuts.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.key}>
+                    <Link
+                      to={item.to}
+                      className="group flex h-full items-start gap-3 rounded-lg border bg-card p-4 hover:border-primary/40 hover:bg-accent/40"
+                    >
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                        <Icon className="size-4" aria-hidden />
+                      </span>
+                      <span className="grid gap-0.5">
+                        <span className="font-medium group-hover:text-primary">{t(item.label)}</span>
+                        <span className="text-sm text-muted-foreground">{t(`overview.shortcuts.${item.key}`)}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        )}
+        {me.area === "tenant" && (
+          <Section title={t("overview.link")} description={t("overview.linkHint")}>
+            <div className="max-w-xl">
+              <CopyField value={window.location.origin} label={t("overview.link")} />
+            </div>
+          </Section>
+        )}
+      </div>
     </>
   );
 }

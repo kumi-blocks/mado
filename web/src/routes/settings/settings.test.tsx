@@ -26,7 +26,7 @@ afterEach(() => {
 describe("the security", () => {
   it("turns the second factor off after warning what it gives up", async () => {
     const calls = stubFetch(({method, path}) => answerSecurity(method, path));
-    renderAt("/org/security", buildMe(securityOperations));
+    renderAt("/?settings=security", buildMe(securityOperations));
     expect(await screen.findByText("Required for everyone")).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", {name: "Turn off the second factor"}));
@@ -39,14 +39,14 @@ describe("the security", () => {
 
   it("keeps the second factor of the platform tenant", async () => {
     stubFetch(({method, path}) => answerSecurity(method, path));
-    renderAt("/org/security", buildMe(securityOperations, {area: "platform"}));
+    renderAt("/?settings=security", buildMe(securityOperations, {area: "platform"}));
     expect(await screen.findByText(/The Kumi operators always sign in with a second factor/)).toBeInTheDocument();
     expect(screen.queryByRole("button", {name: "Turn off the second factor"})).not.toBeInTheDocument();
   });
 
   it("does not save a console allowlist that leaves the editor out", async () => {
     const calls = stubFetch(({method, path}) => answerSecurity(method, path));
-    renderAt("/org/security", buildMe(securityOperations));
+    renderAt("/?settings=security", buildMe(securityOperations));
     const user = userEvent.setup();
     await user.click(await screen.findByRole("tab", {name: "IP allowlist"}));
     const consoleList = await screen.findByRole("region", {name: "Console"});
@@ -79,10 +79,11 @@ describe("the security", () => {
 describe("the system settings", () => {
   it("is open to everyone and shows the tenant's time zone", async () => {
     stubFetch(() => undefined);
-    renderAt("/settings/system", buildMe([], {time_zone: "America/Sao_Paulo"}));
-    expect(await screen.findByText("America/Sao_Paulo")).toBeInTheDocument();
-    const nav = screen.getByRole("navigation");
-    expect(within(nav).getByRole("link", {name: "System"})).toBeInTheDocument();
+    renderAt("/?settings=system", buildMe([], {time_zone: "America/Sao_Paulo"}));
+    const dialog = await screen.findByRole("dialog", {name: "Settings"});
+    expect(await within(dialog).findByText("America/Sao_Paulo")).toBeInTheDocument();
+    const sections = within(dialog).getByRole("navigation", {name: "Settings sections"});
+    expect(within(sections).getByRole("button", {name: "System"})).toHaveAttribute("aria-current", "page");
   });
 
   it("saves the tenant's time zone", async () => {
@@ -106,17 +107,18 @@ describe("the system settings", () => {
 describe("the brand", () => {
   it("shows the customer's name and logo in the console", async () => {
     stubFetch(() => undefined);
-    renderAt("/settings/system", buildMe([], {brand: {display_name: "Acme Bank"}}));
+    renderAt("/", buildMe([], {brand: {display_name: "Acme Bank"}}));
     expect(await screen.findByText("Acme Bank")).toBeInTheDocument();
   });
 
   it("refuses a logo that is not served over https", async () => {
     stubFetch(({path}) => (path === "/api/kagi/v1/branding" ? {body: {display_name: "Acme"}} : undefined));
-    renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding"]));
+    const {router} = renderAt("/org/brand", buildMe(["kagi.getBranding", "kagi.updateBranding"]));
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Logo URL"), "http://acme.test/logo.png");
     expect(screen.getByText("Use an https address")).toBeInTheDocument();
     expect(screen.getByRole("button", {name: "Save"})).toBeDisabled();
+    expect(router.state.location.search).toEqual({settings: "brand"});
   });
 });
 
@@ -127,7 +129,23 @@ describe("the products", () => {
       "/settings/products",
       buildMe([], {products: [{name: "kura", installed: true, contracted: true, usage_blocked: false}]}),
     );
-    const row = (await screen.findByText("kura")).closest("tr");
+    const dialog = await screen.findByRole("dialog", {name: "Settings"});
+    const row = (await within(dialog).findByText("kura")).closest("tr");
     expect(row).toHaveTextContent("Contracted");
+  });
+});
+
+describe("the audit retention", () => {
+  it("moved from the audit menu into the settings", async () => {
+    stubFetch(({path}) =>
+      path === "/api/kiroku/kiroku/v1/settings"
+        ? {body: {access_reads: "sensitive", change_hot_days: 395, access_hot_days: 90, archive_years: 5, version: 1}}
+        : undefined,
+    );
+    const {router} = renderAt("/audit/settings", buildMe(["kiroku.getSettings", "kiroku.listEntries"]));
+    const dialog = await screen.findByRole("dialog", {name: "Settings"});
+    expect(await within(dialog).findByLabelText("Days changes stay searchable")).toHaveValue(395);
+    expect(router.state.location.pathname).toBe("/audit");
+    expect(screen.queryByRole("link", {name: "Audit retention"})).not.toBeInTheDocument();
   });
 });

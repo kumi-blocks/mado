@@ -8,7 +8,7 @@ import {Button} from "@/components/ui/button";
 import {PendingButton} from "@/components/PendingButton";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Skeleton} from "@/components/ui/skeleton";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {formatDate} from "@/components/Field";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";

@@ -1,16 +1,17 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {Pencil} from "lucide-react";
+import {KeySquare, Pencil} from "lucide-react";
 import {toast} from "sonner";
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {Input} from "@/components/ui/input";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
+import {DataTable} from "@/components/data/DataTable";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Section} from "@/components/data/Section";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {kagi} from "@/api/client";
 import {readData, sendCommand} from "@/api/problem";
@@ -32,87 +33,83 @@ function buildEmpty(): ProviderRequest {
   };
 }
 
-// ProvidersCard is the tenant's single sign-on: its OIDC identity providers, through Kagi's provider API. Signing
-// in to the console with them is phase C of ADR 30; this card keeps them (ADR 32, point 1).
-export function ProvidersCard() {
+// buildProviderColumns are the columns of the providers' table; editing and deleting need the write operation.
+function buildProviderColumns(
+  t: TFunction<"settings">,
+  tc: TFunction,
+  editable: boolean,
+  remove: (provider: Provider) => Promise<void>,
+): ColumnDef<Provider>[] {
+  return [
+    {
+      id: "name",
+      accessorFn: (provider) => provider.display_name || provider.name,
+      header: t("sso.name"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <span className="grid">
+          <span className="font-medium">{row.original.display_name || row.original.name}</span>
+          <span className="font-mono text-xs text-muted-foreground">{row.original.name}</span>
+        </span>
+      ),
+    },
+    {accessorKey: "issuer", header: t("sso.issuer"), meta: {className: "max-w-64 truncate"}},
+    {accessorKey: "client_id", header: t("sso.client_id"), meta: {mono: true}},
+    {
+      id: "actions",
+      header: tc("table.actions"),
+      meta: {align: "right"},
+      cell: ({row}) =>
+        editable && (
+          <div className="flex justify-end gap-1">
+            <ProviderDialog provider={row.original} />
+            <ConfirmAction
+              destructive
+              size="sm"
+              variant="ghost"
+              label={tc("actions.delete")}
+              title={t("sso.deleteTitle", {name: row.original.name})}
+              description={t("sso.deleteConfirm")}
+              onConfirm={() => remove(row.original)}
+            />
+          </div>
+        ),
+    },
+  ];
+}
+
+// ProvidersPanel is the tenant's single sign-on: its OIDC identity providers, through Kagi's provider API. Signing
+// in to the console with them is phase C of ADR 30; this panel keeps them (ADR 32, point 1).
+export function ProvidersPanel() {
   const {t} = useTranslation("settings");
   const {t: tc} = useTranslation();
   const me = useMe();
   const queryClient = useQueryClient();
-  const {data, error, isPending} = useQuery(providersQuery);
+  const {data, error, isPending, refetch} = useQuery(providersQuery);
   const editable = canCall(me, "kagi.createIdentityProvider");
   const providers = data?.data ?? [];
-  const remove = (provider: Provider) =>
-    sendCommand(
+  const remove = async (provider: Provider) => {
+    await sendCommand(
       kagi.DELETE("/v1/identity-providers/{provider_name}", {params: {path: {provider_name: provider.name}}}),
-    ).then(
-      async () => {
-        await queryClient.invalidateQueries({queryKey: providersQuery.queryKey});
-        toast.success(t("sso.deleted", {name: provider.name}));
-      },
-      (failure: unknown) => {
-        notifyProblem(failure, tc);
-        throw failure;
-      },
     );
-
+    await queryClient.invalidateQueries({queryKey: providersQuery.queryKey});
+    toast.success(t("sso.deleted", {name: provider.name}));
+  };
+  const columns = buildProviderColumns(t, tc, editable, remove);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("sso.title")}</CardTitle>
-        <CardDescription>{t("sso.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {error && <ProblemAlert error={error} />}
-        {isPending ? (
-          <Skeleton className="h-24 w-full" />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("sso.name")}</TableHead>
-                <TableHead>{t("sso.issuer")}</TableHead>
-                <TableHead>{t("sso.client_id")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {providers.map((provider) => (
-                <TableRow key={provider.name}>
-                  <TableCell className="font-medium">{provider.display_name || provider.name}</TableCell>
-                  <TableCell className="text-xs">{provider.issuer}</TableCell>
-                  <TableCell className="font-mono text-xs">{provider.client_id}</TableCell>
-                  <TableCell className="flex justify-end gap-2">
-                    {editable && <ProviderDialog provider={provider} />}
-                    {editable && (
-                      <ConfirmAction
-                        destructive
-                        label={tc("actions.delete")}
-                        description={t("sso.deleteConfirm", {name: provider.name})}
-                        onConfirm={() => remove(provider)}
-                      />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {providers.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-sm text-muted-foreground">
-                    {t("sso.empty")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        )}
-        {editable && (
-          <div className="flex flex-col items-start gap-3">
-            <StepUpNotice operation="kagi.createIdentityProvider" />
-            <ProviderDialog />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <Section title={t("sso.title")} description={t("sso.description")} actions={editable && <ProviderDialog />}>
+      {editable && <StepUpNotice operation="kagi.createIdentityProvider" />}
+      <DataTable
+        label={t("sso.title")}
+        columns={columns}
+        data={providers}
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        getRowId={(provider) => provider.name}
+        empty={<EmptyState icon={KeySquare} title={t("sso.empty")} description={t("sso.emptyHint")} />}
+      />
+    </Section>
   );
 }
 
@@ -142,7 +139,6 @@ function ProviderDialog({provider}: {provider?: Provider}) {
       setOpen(false);
       if (!provider) setForm(buildEmpty());
     },
-    onError: (failure) => notifyProblem(failure, tc),
   });
   const required: (keyof ProviderRequest)[] = [
     "name",
@@ -156,12 +152,17 @@ function ProviderDialog({provider}: {provider?: Provider}) {
   return (
     <FormDialog
       wide
-      label={provider ? tc("actions.edit") : t("sso.new")}
+      label={provider ? t("sso.edit", {name: provider.display_name || provider.name}) : t("sso.new")}
       icon={provider ? <Pencil /> : undefined}
-      triggerVariant={provider ? "outline" : "default"}
+      triggerVariant={provider ? "ghost" : "default"}
+      triggerSize={provider ? "sm" : "default"}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) save.reset();
+      }}
       pending={save.isPending}
+      error={save.error}
       submitLabel={tc("actions.save")}
       onSubmit={(event) => {
         event.preventDefault();

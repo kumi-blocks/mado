@@ -6,7 +6,7 @@ import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {canCall, useMe} from "@/api/session";
 import {profilesQuery, type TenantProfile} from "./queries";

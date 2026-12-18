@@ -22,7 +22,7 @@ import {
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {Field, formatDate} from "@/components/Field";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {kagi} from "@/api/client";

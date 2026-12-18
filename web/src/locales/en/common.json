@@ -1,42 +1,43 @@
 {
   "product": "Kumi console",
   "nav": {
+    "main": "Main",
     "overview": "Overview",
-    "organization": "Organization",
-    "team": "Team",
-    "apps": "Apps",
     "ledger": "Ledger",
     "ledgers": "Ledgers",
     "assets": "Assets",
-    "events": "Events",
-    "subscriptions": "Subscriptions",
-    "stream": "Events",
+    "events": "Events and webhooks",
+    "subscriptions": "Webhooks",
+    "stream": "Event stream",
+    "audit": "Audit",
+    "trail": "Audit trail",
+    "access": "Access",
+    "team": "Team",
+    "profiles": "Profiles",
+    "apps": "Apps",
     "operations": "Operations",
     "tenants": "Tenants",
     "plans": "Plans",
-    "audit": "Audit",
-    "trail": "Trail",
-    "auditSettings": "Settings",
-    "clientPeople": "Customer people",
-    "profiles": "Profiles",
-    "security": "Security",
-    "brand": "Brand",
-    "accessManager": "Access Manager",
-    "systemArea": "System",
-    "system": "System",
-    "products": "Products",
-    "settings": "Settings"
+    "clientPeople": "Customer people"
   },
   "area": {
     "tenant": "Organization",
-    "platform": "Kumi operations"
+    "platform": "Operations"
   },
   "session": {
     "signOut": "Sign out",
     "mfa": "Signed in with a second factor",
     "noMfa": "Signed in without a second factor",
     "someone": "Signed in",
-    "mfaOff": "The organization signs in without a second factor"
+    "mfaOff": "The organization signs in without a second factor",
+    "menu": "Account menu",
+    "theme": "Theme",
+    "themes": {
+      "system": "Match the system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "expires": "Session ends {{date}}"
   },
   "overview": {
     "title": "Overview",
@@ -47,7 +48,25 @@
     "usageBlocked": "Usage blocked",
     "contractUnavailable": "The contract could not be read, so only the organization is shown.",
     "link": "Address of the console",
-    "linkHint": "Send this address to the people of the organization: they sign in with their email, and the console finds the organization."
+    "linkHint": "Send this address to the people of the organization: they sign in with their email, and the console finds the organization.",
+    "subtitle": "Your organization at a glance.",
+    "subtitlePlatform": "Kumi's operations at a glance.",
+    "productsHint": "What your contract includes. Changing it goes through Kumi.",
+    "linkCopyHint": "People sign in here with their email; the console finds the organization.",
+    "start": "Start here",
+    "descriptions": {
+      "kura": "Ledgers, accounts, balances and transactions.",
+      "nagare": "Webhooks and the stream of events.",
+      "kiroku": "The audit trail of the organization.",
+      "kagi": "People, apps and sign-in.",
+      "kanri": "Tenants, plans and contracts."
+    },
+    "shortcuts": {
+      "tenants": "Create tenants, change contracts and suspend or close them.",
+      "plans": "See what each plan version gives the tenants that point to it.",
+      "people": "Onboard the first people of a customer organization.",
+      "team": "People who sign in to the console and the apps."
+    }
   },
   "actions": {
     "save": "Save",
@@ -60,12 +79,18 @@
     "back": "Back",
     "retry": "Try again",
     "edit": "Edit",
-    "close": "Close"
+    "close": "Close",
+    "more": "More actions",
+    "open": "Open",
+    "dismiss": "Dismiss"
   },
   "states": {
     "loading": "Loading…",
     "empty": "Nothing here yet.",
-    "notFound": "This page does not exist."
+    "notFound": "This page does not exist.",
+    "notFoundHint": "The address may be old, or the page may need a permission you do not have.",
+    "goHome": "Go to the overview",
+    "loadFailed": "This could not be loaded."
   },
   "problem": {
     "trace": "Trace ID",
@@ -74,5 +99,52 @@
   "platformName": "Kumi",
   "stepUp": {
     "notice": "Saving asks for your second factor. What you typed is kept while you confirm it."
+  },
+  "settings": {
+    "title": "Settings",
+    "open": "Settings",
+    "description": "Settings of your account and of the organization.",
+    "descriptionPlatform": "Settings of your account and of Kumi's operations.",
+    "sections": "Settings sections",
+    "account": "Account",
+    "accountPage": "Settings: account",
+    "system": "System",
+    "systemPage": "Settings: system",
+    "brand": "Brand",
+    "brandPage": "Settings: brand",
+    "security": "Security",
+    "securityPage": "Settings: security",
+    "products": "Products and contract",
+    "productsPage": "Settings: products and contract",
+    "audit": "Audit retention",
+    "auditPage": "Settings: audit retention"
+  },
+  "shell": {
+    "skip": "Skip to content",
+    "toggleSidebar": "Show or hide the menu",
+    "goTo": "Go to…",
+    "goToPlaceholder": "Type a page or a setting",
+    "goToEmpty": "No page or setting matches.",
+    "pages": "Pages",
+    "settings": "Settings"
+  },
+  "table": {
+    "search": "Search",
+    "searchPlaceholder": "Search {{what}}",
+    "sortAscending": "Sort ascending",
+    "sortDescending": "Sort descending",
+    "sortBy": "Sort by {{column}}",
+    "showing": "{{from}}–{{to}} of {{total}}",
+    "showingMore": "{{from}}–{{to}} of {{total}} loaded, more on the server",
+    "previous": "Previous page",
+    "next": "Next page",
+    "rowsPerPage": "Rows per page",
+    "noResults": "No results for “{{query}}”.",
+    "noResultsHint": "Check the spelling or clear the search.",
+    "noMatches": "No rows match these filters.",
+    "clear": "Clear filters",
+    "all": "All",
+    "filter": "Filter by {{column}}",
+    "actions": "Actions"
   }
 }

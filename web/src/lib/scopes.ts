@@ -1,7 +1,7 @@
 import type {components as KagiSchemas} from "@/api/schema/kagi";
 import type {components as MadoSchemas} from "@/api/schema/mado";
 import type {Me} from "@/api/session";
-import {listPages, type NavItem} from "./nav";
+import {listPages, type PageEntry} from "./nav";
 
 export type ScopeModule = KagiSchemas["schemas"]["ModuleBody"];
 export type ScopeEntry = KagiSchemas["schemas"]["ScopeBody"];
@@ -93,7 +93,7 @@ function rankAction(action: string): number {
 
 // previewPages answers the pages of the console a person with these scopes would see: a page shows when its
 // operation asks for a scope they have, or for none (ADR 24, section 8).
-export function previewPages(scopes: string[], catalog: ConsoleCatalog | undefined): NavItem[] {
+export function previewPages(scopes: string[], catalog: ConsoleCatalog | undefined): PageEntry[] {
   const scopeOf = new Map((catalog?.operations ?? []).map((op) => [op.name, op.scope]));
   const granted = new Set(scopes);
   const reaches = (operation: string) => {

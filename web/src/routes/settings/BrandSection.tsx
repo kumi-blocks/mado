@@ -2,13 +2,13 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
-import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
-import {PageHeader} from "@/components/layout/Shell";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
+import {Section} from "@/components/data/Section";
+import {SettingsHeading} from "@/components/layout/SettingsHeading";
 import {kagi} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, meQuery, useMe} from "@/api/session";
@@ -16,19 +16,20 @@ import {type Branding, brandingQuery} from "./queries";
 
 const fields = ["display_name", "logo_url", "logo_dark_url"] as const;
 
-// BrandPage is Access Manager > Brand: the customer's name and logo inside the console, after the sign-in. The
+// BrandSection is Settings > Brand: the customer's name and logo inside the console, after the sign-in. The
 // sign-in screen stays Kumi's, since it does not know the tenant before the email (ADR 32, answers).
-export function BrandPage() {
+export function BrandSection() {
   const {t} = useTranslation("settings");
-  const {data, error, isPending} = useQuery(brandingQuery);
+  const {data, error, isPending, refetch} = useQuery(brandingQuery);
   return (
     <>
-      <PageHeader title={t("brand.title")} subtitle={t("brand.subtitle")} />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
+      <SettingsHeading title={t("brand.title")} description={t("brand.subtitle")} />
+      {error ? (
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      ) : isPending ? (
+        <Skeleton className="h-56 w-full" />
       ) : (
-        data && <BrandForm key={JSON.stringify(data)} branding={data} />
+        <BrandForm key={JSON.stringify(data)} branding={data} />
       )}
     </>
   );
@@ -58,38 +59,59 @@ function BrandForm({branding}: {branding: Branding}) {
       await queryClient.invalidateQueries({queryKey: meQuery.queryKey});
       toast.success(t("brand.saved"));
     },
-    onError: (failure) => notifyProblem(failure, tc),
   });
+  const preview = isImageURL(draft.logo_url ?? "") ? draft.logo_url : "";
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle className="text-base">{t("brand.title")}</CardTitle>
-        <CardDescription>{t("brand.hint")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {fields.map((field) => (
-          <Field
-            key={field}
-            id={`brand-${field}`}
-            label={t(`brand.${field}`)}
-            error={field !== "display_name" && !isImageURL(draft[field] ?? "") ? t("brand.httpsOnly") : undefined}
-          >
-            <Input
+    <form
+      className="grid gap-6"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!invalid) save.mutate(draft);
+      }}
+    >
+      <Section framed title={t("brand.identity")} description={t("brand.hint")}>
+        <div className="grid gap-4">
+          {fields.map((field) => (
+            <Field
+              key={field}
               id={`brand-${field}`}
-              value={draft[field] ?? ""}
-              disabled={!editable}
-              onChange={(event) => setDraft({...draft, [field]: event.target.value})}
-            />
-          </Field>
-        ))}
-        {editable && (
-          <div>
-            <PendingButton pending={save.isPending} disabled={invalid} onClick={() => save.mutate(draft)}>
-              {tc("actions.save")}
-            </PendingButton>
+              label={t(`brand.${field}`)}
+              hint={field === "display_name" ? t("brand.displayNameHint") : t("brand.logoHint")}
+              error={field !== "display_name" && !isImageURL(draft[field] ?? "") ? t("brand.httpsOnly") : undefined}
+            >
+              <Input
+                id={`brand-${field}`}
+                value={draft[field] ?? ""}
+                disabled={!editable}
+                placeholder={field === "display_name" ? "" : "https://"}
+                onChange={(event) => setDraft({...draft, [field]: event.target.value})}
+              />
+            </Field>
+          ))}
+          <div className="flex items-center gap-3 rounded-md border border-dashed p-3">
+            <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-background">
+              {preview ? (
+                <img src={preview} alt="" className="size-8 object-contain" referrerPolicy="no-referrer" />
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
+              )}
+            </span>
+            <div className="grid text-sm leading-tight">
+              <span className="font-medium">{draft.display_name || t("brand.previewName")}</span>
+              <span className="text-xs text-muted-foreground">{t("brand.preview")}</span>
+            </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      </Section>
+      <ProblemAlert error={save.error} />
+      {editable && (
+        <div>
+          <PendingButton type="submit" pending={save.isPending} disabled={invalid}>
+            {tc("actions.save")}
+          </PendingButton>
+        </div>
+      )}
+    </form>
   );
 }

@@ -2,27 +2,35 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
-import {Card, CardContent} from "@/components/ui/card";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
-import {PageHeader} from "@/components/layout/Shell";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
+import {StepUpNotice} from "@/components/StepUpNotice";
+import {Section} from "@/components/data/Section";
+import {SettingsHeading} from "@/components/layout/SettingsHeading";
 import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
-import {type Settings, settingsQuery} from "./queries";
+import {type Settings, settingsQuery} from "@/routes/audit/queries";
 
-export function SettingsPage() {
+// AuditRetentionSection is Settings > Audit retention: what Kiroku's trail records and how long it keeps it. The
+// change is itself an entry of the trail, with before and after (ADR 23).
+export function AuditRetentionSection() {
   const {t} = useTranslation("audit");
-  const {data, error, isPending} = useQuery(settingsQuery);
+  const {data, error, isPending, refetch} = useQuery(settingsQuery);
   return (
     <>
-      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? <Skeleton className="h-64 w-full" /> : data && <SettingsForm key={data.version} settings={data} />}
+      <SettingsHeading title={t("settings.title")} description={t("settings.subtitle")} />
+      {error ? (
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      ) : isPending ? (
+        <Skeleton className="h-64 w-full" />
+      ) : (
+        <SettingsForm key={data.version} settings={data} />
+      )}
     </>
   );
 }
@@ -55,19 +63,25 @@ function SettingsForm({settings}: {settings: Settings}) {
       queryClient.setQueryData(settingsQuery.queryKey, updated);
       toast.success(t("settings.saved"));
     },
-    onError: (error) => notifyProblem(error, tc),
   });
 
   return (
-    <Card className="max-w-xl">
-      <CardContent className="grid gap-4 pt-6">
+    <form
+      className="grid gap-8"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <Section framed title={t("settings.recording")} description={t("settings.recordingHint")}>
         <Field id="settings-reads" label={t("settings.accessReads")}>
           <Select
             value={reads}
             disabled={!editable}
             onValueChange={(value) => setReads(accessReads.find((r) => r === value) ?? "sensitive")}
           >
-            <SelectTrigger id="settings-reads" className="w-full">
+            <SelectTrigger id="settings-reads" className="w-full sm:w-72">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -79,46 +93,52 @@ function SettingsForm({settings}: {settings: Settings}) {
             </SelectContent>
           </Select>
         </Field>
-        <Field id="settings-change-days" label={t("settings.changeHotDays")} hint={t("settings.changeHotDaysHint")}>
-          <Input
-            id="settings-change-days"
-            type="number"
-            min={30}
-            disabled={!editable}
-            value={changeDays}
-            onChange={(event) => setChangeDays(event.target.value)}
-          />
-        </Field>
-        <Field id="settings-access-days" label={t("settings.accessHotDays")} hint={t("settings.accessHotDaysHint")}>
-          <Input
-            id="settings-access-days"
-            type="number"
-            min={1}
-            max={395}
-            disabled={!editable}
-            value={accessDays}
-            onChange={(event) => setAccessDays(event.target.value)}
-          />
-        </Field>
-        <Field id="settings-archive-years" label={t("settings.archiveYears")} hint={t("settings.archiveYearsHint")}>
-          <Input
-            id="settings-archive-years"
-            type="number"
-            min={1}
-            max={10}
-            disabled={!editable}
-            value={archiveYears}
-            onChange={(event) => setArchiveYears(event.target.value)}
-          />
-        </Field>
-        {editable && (
-          <div>
-            <PendingButton pending={save.isPending} onClick={() => save.mutate()}>
-              {tc("actions.save")}
-            </PendingButton>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      </Section>
+      <Section framed title={t("settings.retention")} description={t("settings.retentionHint")}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field id="settings-change-days" label={t("settings.changeHotDays")} hint={t("settings.changeHotDaysHint")}>
+            <Input
+              id="settings-change-days"
+              type="number"
+              min={30}
+              disabled={!editable}
+              value={changeDays}
+              onChange={(event) => setChangeDays(event.target.value)}
+            />
+          </Field>
+          <Field id="settings-access-days" label={t("settings.accessHotDays")} hint={t("settings.accessHotDaysHint")}>
+            <Input
+              id="settings-access-days"
+              type="number"
+              min={1}
+              max={395}
+              disabled={!editable}
+              value={accessDays}
+              onChange={(event) => setAccessDays(event.target.value)}
+            />
+          </Field>
+          <Field id="settings-archive-years" label={t("settings.archiveYears")} hint={t("settings.archiveYearsHint")}>
+            <Input
+              id="settings-archive-years"
+              type="number"
+              min={1}
+              max={10}
+              disabled={!editable}
+              value={archiveYears}
+              onChange={(event) => setArchiveYears(event.target.value)}
+            />
+          </Field>
+        </div>
+      </Section>
+      <ProblemAlert error={save.error} />
+      {editable && (
+        <div className="flex flex-col items-start gap-3">
+          <StepUpNotice operation="kiroku.updateSettings" />
+          <PendingButton type="submit" pending={save.isPending}>
+            {tc("actions.save")}
+          </PendingButton>
+        </div>
+      )}
+    </form>
   );
 }

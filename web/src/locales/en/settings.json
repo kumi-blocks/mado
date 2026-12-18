@@ -1,7 +1,7 @@
 {
   "security": {
     "title": "Security",
-    "subtitle": "How people of the organization sign in to the console and where from.",
+    "subtitle": "How people of the organization sign in, and from where.",
     "tabs": {
       "mfa": "Second factor",
       "allowlist": "IP allowlist",
@@ -20,11 +20,13 @@
     "turnOnNote": "Everyone is asked for the second factor at their next sign-in, and people without one set it up then.",
     "platformLocked": "The Kumi operators always sign in with a second factor; this cannot be changed.",
     "turnedOn": "The second factor is required",
-    "turnedOff": "The second factor is off for the organization"
+    "turnedOff": "The second factor is off for the organization",
+    "turnOffTitle": "Turn off the second factor for everyone?",
+    "turnOnTitle": "Require the second factor for everyone?"
   },
   "allowlist": {
     "title": "IP allowlist",
-    "description": "Only these addresses reach the console and the API. An empty list allows any address. You are at {{address}}.",
+    "description": "Only these addresses reach the console and the API. An empty list allows any address.",
     "keys": {
       "console": "Console",
       "api": "API"
@@ -39,14 +41,21 @@
     "addMine": "Add my address ({{address}})",
     "myAddress": "My address",
     "remove": "Remove {{cidr}}",
-    "empty": "Any address",
+    "empty": "No range: any address is allowed.",
     "invalid": "Write a range such as 198.51.100.0/24",
     "tooWide": "The range is too wide: at least /8 for IPv4 and /32 for IPv6",
     "duplicate": "This range is already on the list",
     "locksOut": "This list leaves out your address ({{address}}). Add it before saving, or you lose the console.",
     "confirmFirst": "The first range closes the console to every other address, at once.",
     "confirmApi": "Changing the API list can stop apps that call from other addresses.",
-    "saved": "IP allowlist saved"
+    "saved": "IP allowlist saved",
+    "youAreAt": "You are at",
+    "discard": "Discard changes",
+    "confirmTitle": "Save the IP allowlist?",
+    "actions": "Actions",
+    "open": "Any address",
+    "restricted_one": "{{count}} range",
+    "restricted_other": "{{count}} ranges"
   },
   "password": {
     "title": "Password policy",
@@ -61,7 +70,10 @@
     "recoveryHint": "Lets people reset a forgotten password by email.",
     "recoveryOn": "On",
     "recoveryOff": "Off",
-    "recoverySaved": "Password recovery saved"
+    "recoverySaved": "Password recovery saved",
+    "description": "What a new password must have, and when it expires.",
+    "minLengthHint": "At least 8",
+    "mustHave": "A password must have"
   },
   "sso": {
     "title": "Single sign-on",
@@ -77,10 +89,13 @@
     "secretKept": "Leave empty to keep the current secret",
     "required": "Required",
     "new": "New identity provider",
-    "empty": "No identity provider yet.",
+    "empty": "No identity provider yet",
     "saved": "Identity provider {{name}} saved",
     "deleted": "Identity provider {{name}} deleted",
-    "deleteConfirm": "Delete the identity provider {{name}}? People who sign in with it lose that way in."
+    "deleteConfirm": "People who sign in with it lose that way in. This cannot be undone.",
+    "edit": "Edit {{name}}",
+    "deleteTitle": "Delete the identity provider {{name}}?",
+    "emptyHint": "Add the organization's OpenID Connect provider to let people sign in with it."
   },
   "brand": {
     "title": "Brand",
@@ -90,24 +105,52 @@
     "logo_url": "Logo URL",
     "logo_dark_url": "Logo URL for dark mode",
     "httpsOnly": "Use an https address",
-    "saved": "Brand saved"
+    "saved": "Brand saved",
+    "identity": "Name and logo",
+    "displayNameHint": "Shown at the top of the menu, in place of the organization's registered name.",
+    "logoHint": "An image served over https, square, at least 64 pixels.",
+    "preview": "How the menu shows it",
+    "previewName": "Your organization"
   },
   "system": {
     "title": "System",
-    "subtitle": "How the console shows things for your organization.",
+    "subtitle": "Language, theme and the time zone dates are shown in.",
     "language": "Language",
     "languageHint": "The console is in English for now.",
     "timeZone": "Time zone",
     "timeZoneHint": "Every date in the console is shown in this zone.",
     "timeZoneSearch": "Search a zone",
-    "saved": "Dates now show in {{zone}}"
+    "saved": "Dates now show in {{zone}}",
+    "thisBrowser": "This browser",
+    "thisBrowserHint": "Kept in this browser only.",
+    "timeZoneScope": "For everyone in the organization."
   },
   "products": {
-    "title": "Products",
+    "title": "Products and contract",
     "subtitle": "The products of your contract. Changing it goes through Kumi.",
     "name": "Product",
     "contract": "Contract",
     "installation": "Installation",
-    "installed": "Installed"
+    "installed": "Installed",
+    "contractOf": "Contract of {{name}}.",
+    "what": "What it does",
+    "state": "State",
+    "empty": "No product in the contract."
+  },
+  "account": {
+    "title": "Account",
+    "subtitle": "Who is signed in, and how.",
+    "you": "You",
+    "name": "Name",
+    "email": "Email",
+    "organization": "Organization",
+    "area": "Console",
+    "subject": "Person ID",
+    "session": "This session",
+    "sessionHint": "The session ends at the time below, or when you sign out.",
+    "secondFactor": "Second factor",
+    "address": "Your address",
+    "expires": "Ends",
+    "selfService": "To change your password or your second factor, ask an administrator of your organization to reset it."
   }
 }

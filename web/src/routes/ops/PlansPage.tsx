@@ -2,7 +2,7 @@ import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {formatDate} from "@/components/Field";
 import {EmptyRow} from "@/components/LoadMore";
 import {ProblemAlert} from "@/components/ProblemAlert";

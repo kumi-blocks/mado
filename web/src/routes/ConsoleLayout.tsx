@@ -1,11 +1,11 @@
 import {Outlet} from "@tanstack/react-router";
-import {Shell} from "@/components/layout/Shell";
+import {AppShell} from "@/components/layout/AppShell";
 
 // ConsoleLayout opens the console of the session's tenant.
 export function ConsoleLayout() {
   return (
-    <Shell>
+    <AppShell>
       <Outlet />
-    </Shell>
+    </AppShell>
   );
 }

@@ -1,4 +1,5 @@
-import {createRootRouteWithContext, createRoute, createRouter, Outlet, redirect} from "@tanstack/react-router";
+import {createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect} from "@tanstack/react-router";
+import {MapPinOff} from "lucide-react";
 import type {QueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {Toaster} from "@/components/ui/sonner";
@@ -24,15 +25,13 @@ import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
 import {TenantPage} from "@/routes/ops/TenantPage";
 import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
-import {SettingsPage} from "@/routes/audit/SettingsPage";
 import {TrailPage} from "@/routes/audit/TrailPage";
 import {NewProfilePage, ProfilePage} from "@/routes/org/ProfilePage";
 import {ProfilesPage} from "@/routes/org/ProfilesPage";
-import {BrandPage} from "@/routes/settings/BrandPage";
-import {ProductsPage} from "@/routes/settings/ProductsPage";
-import {SecurityPage} from "@/routes/settings/SecurityPage";
-import {SystemPage} from "@/routes/settings/SystemPage";
 import {ProblemAlert} from "@/components/ProblemAlert";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Button} from "@/components/ui/button";
+import {isSettingsSection, type SettingsSectionKey} from "@/lib/nav";
 
 interface RouterContext {
   queryClient: QueryClient;
@@ -40,7 +39,18 @@ interface RouterContext {
 
 function NotFound() {
   const {t} = useTranslation();
-  return <p className="p-8 text-sm text-muted-foreground">{t("states.notFound")}</p>;
+  return (
+    <EmptyState
+      icon={MapPinOff}
+      title={t("states.notFound")}
+      description={t("states.notFoundHint")}
+      action={
+        <Button asChild variant="outline">
+          <Link to="/">{t("states.goHome")}</Link>
+        </Button>
+      }
+    />
+  );
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
@@ -71,10 +81,12 @@ const legacyTenantRoute = createRoute({
 });
 
 // The console needs the session first: without one the browser goes to the sign-in and comes back to the same page.
-// The tenant is the session's, from /bff/me.
+// The tenant is the session's, from /bff/me. ?settings=<section> opens the Settings dialog on any page.
 const consoleRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "console",
+  validateSearch: (search: Record<string, unknown>): {settings?: SettingsSectionKey} =>
+    isSettingsSection(search.settings) ? {settings: search.settings} : {},
   beforeLoad: async ({context, location}) => {
     try {
       await context.queryClient.ensureQueryData(meQuery);
@@ -86,9 +98,9 @@ const consoleRoute = createRoute({
     }
   },
   component: ConsoleLayout,
-  errorComponent: ({error}) => (
-    <div className="p-8">
-      <ProblemAlert error={error} />
+  errorComponent: ({error, reset}) => (
+    <div className="mx-auto max-w-2xl p-8">
+      <ProblemAlert error={error} onRetry={reset} />
     </div>
   ),
 });
@@ -109,14 +121,23 @@ const profileRoute = createRoute({
   path: "/org/profiles/$name",
   component: ProfilePage,
 });
-const securityRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/security", component: SecurityPage});
-const brandRoute = createRoute({getParentRoute: () => consoleRoute, path: "/org/brand", component: BrandPage});
-const systemRoute = createRoute({getParentRoute: () => consoleRoute, path: "/settings/system", component: SystemPage});
-const productsRoute = createRoute({
-  getParentRoute: () => consoleRoute,
-  path: "/settings/products",
-  component: ProductsPage,
-});
+// The pages that became sections of the Settings dialog keep their addresses: they open the dialog.
+function buildSettingsRedirect(path: string, to: "/" | "/audit", section: SettingsSectionKey) {
+  return createRoute({
+    getParentRoute: () => consoleRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({to, search: {settings: section}, replace: true});
+    },
+  });
+}
+const settingsRedirects = [
+  buildSettingsRedirect("/org/security", "/", "security"),
+  buildSettingsRedirect("/org/brand", "/", "brand"),
+  buildSettingsRedirect("/settings/system", "/", "system"),
+  buildSettingsRedirect("/settings/products", "/", "products"),
+  buildSettingsRedirect("/audit/settings", "/audit", "audit"),
+];
 
 const ledgersRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger", component: LedgersPage});
 const assetsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ledger/assets", component: AssetsPage});
@@ -163,12 +184,6 @@ const entryRoute = createRoute({
   path: "/audit/entries/$entryId",
   component: EntryPage,
 });
-const auditSettingsRoute = createRoute({
-  getParentRoute: () => consoleRoute,
-  path: "/audit/settings",
-  component: SettingsPage,
-});
-
 export const routeTree = rootRoute.addChildren([
   signInRoute,
   legacyTenantRoute,
@@ -181,10 +196,6 @@ export const routeTree = rootRoute.addChildren([
     profilesRoute,
     newProfileRoute,
     profileRoute,
-    securityRoute,
-    brandRoute,
-    systemRoute,
-    productsRoute,
     ledgersRoute,
     assetsRoute,
     accountRoute,
@@ -199,7 +210,7 @@ export const routeTree = rootRoute.addChildren([
     plansRoute,
     trailRoute,
     entryRoute,
-    auditSettingsRoute,
+    ...settingsRedirects,
   ]),
 ]);
 
