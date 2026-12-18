@@ -59,6 +59,7 @@ export const securityOperations = [
   "kagi.getPasswordRecovery",
   "kagi.listIdentityProviders",
   "kagi.listIdentityDomains",
+  "kagi.getSignInPolicy",
 ];
 
 // The main menu holds the daily work: the products, the access to them and, for Kumi's operators, the tenants.

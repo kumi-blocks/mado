@@ -82,3 +82,10 @@ export const identityDomainsQuery = queryOptions({
   queryKey: ["kagi", "identity-domains"],
   queryFn: () => readData(kagi.GET("/v1/identity-domains")),
 });
+
+export type SignInPolicy = components["schemas"]["SignInPolicyOutputBody"];
+
+export const signInPolicyQuery = queryOptions({
+  queryKey: ["kagi", "sign-in-policy"],
+  queryFn: () => readData(kagi.GET("/v1/sign-in-policy")),
+});

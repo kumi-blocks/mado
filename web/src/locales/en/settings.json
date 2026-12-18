@@ -7,7 +7,8 @@
       "allowlist": "IP allowlist",
       "password": "Password",
       "sso": "Single sign-on",
-      "domains": "Domains"
+      "domains": "Domains",
+      "policy": "SSO policy"
     }
   },
   "mfa": {
@@ -192,5 +193,30 @@
     "address": "Your address",
     "expires": "Ends",
     "selfService": "To change your password or your second factor, ask an administrator of your organization to reset it."
+  },
+  "policy": {
+    "title": "Require single sign-on",
+    "description": "Required, people sign in to the console only through the organization's identity provider. The emergency access keeps a password, always with the second factor.",
+    "on": "Required for everyone",
+    "off": "Optional: people may also sign in with a password",
+    "require": "Require single sign-on",
+    "requireTitle": "Require single sign-on?",
+    "requireWarning_one": "Saving makes {{count}} password unusable: the person without the emergency access mark. Going back to optional later needs a reset link or a new temporary password for them.",
+    "requireWarning_other": "Saving makes {{count}} passwords unusable: everyone without the emergency access mark. Going back to optional later needs a reset link or a new temporary password for each of them.",
+    "makeOptional": "Stop requiring single sign-on",
+    "makeOptionalTitle": "Stop requiring single sign-on?",
+    "makeOptionalNote": "People may sign in with a password again, but the passwords cleared when SSO became required stay unusable: each person needs a reset link or a new temporary password.",
+    "required": "Single sign-on is required",
+    "optional": "Single sign-on is optional",
+    "breakGlassTitle": "Emergency access",
+    "breakGlassHint": "The people who keep a password while single sign-on is required, for the day the provider fails. Requiring SSO needs at least one active tenant-admin here with the second factor.",
+    "person": "Person",
+    "secondFactor": "Second factor",
+    "breakGlass": "Emergency access",
+    "mfaEnrolled": "Enrolled",
+    "mfaMissing": "Not enrolled",
+    "markLabel": "Emergency access of {{username}}",
+    "marked": "{{username}} is an emergency access",
+    "unmarked": "{{username}} is no longer an emergency access"
   }
 }

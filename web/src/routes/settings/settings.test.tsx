@@ -279,6 +279,81 @@ describe("the email domains", () => {
   });
 });
 
+describe("the SSO policy", () => {
+  const policyOperations = [
+    "kagi.getSignInPolicy",
+    "kagi.updateSignInPolicy",
+    "kagi.listUsers",
+    "kagi.updateUserBreakGlass",
+  ];
+  const root = {
+    user_id: "u-root",
+    username: "root",
+    display_name: "Root",
+    email: "root@acme.test",
+    enabled: true,
+    locked: false,
+    mfa_enrolled: true,
+    federated: false,
+    break_glass: false,
+    profiles: ["tenant-admin"],
+    scopes: [],
+    effective_scopes: [],
+    created_at: "2026-12-01T10:00:00Z",
+  };
+
+  it("says how many passwords requiring SSO clears and shows Kagi's refusal in the console's words", async () => {
+    let people = [root];
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/sign-in-policy" && method === "GET")
+        return {
+          body: {
+            sso: "optional",
+            break_glass: people.filter((p) => p.break_glass).map((p) => p.user_id),
+            passwords_to_clear: 3,
+          },
+        };
+      if (path === "/api/kagi/v1/sign-in-policy" && method === "PUT") {
+        if (!people.some((p) => p.break_glass))
+          return {status: 409, body: {code: "KAGI-0045", title: "SSO policy locked", status: 409}};
+        return {body: {sso: "required", break_glass: ["u-root"], passwords_to_clear: 2}};
+      }
+      if (path.startsWith("/api/kagi/v1/users") && method === "GET")
+        return {body: {data: people, page: {has_more: false}}};
+      if (path === "/api/kagi/v1/users/u-root/break-glass" && method === "PUT") {
+        people = [{...root, break_glass: true}];
+        return {body: people[0]};
+      }
+      return answerSecurity(method, path);
+    });
+    renderAt("/?settings=security", buildMe(policyOperations));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", {name: "SSO policy"}));
+    expect(await screen.findByText("Optional: people may also sign in with a password")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", {name: "Require single sign-on"}));
+    const dialog = await screen.findByRole("alertdialog", {name: "Require single sign-on?"});
+    expect(dialog).toHaveTextContent("Saving makes 3 passwords unusable");
+    await user.click(within(dialog).getByRole("button", {name: "Require single sign-on"}));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "SSO can be required only with a provider on the console",
+    );
+    await user.click(within(dialog).getByRole("button", {name: "Cancel"}));
+
+    await user.click(await screen.findByRole("switch", {name: "Emergency access of root"}));
+    expect(await screen.findByText("root is an emergency access")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Require single sign-on"}));
+    const again = await screen.findByRole("alertdialog", {name: "Require single sign-on?"});
+    await user.click(within(again).getByRole("button", {name: "Require single sign-on"}));
+    expect(await screen.findByText("Required for everyone")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "PUT").map((c) => [c.path, c.body])).toEqual([
+      ["/api/kagi/v1/sign-in-policy", {sso: "required"}],
+      ["/api/kagi/v1/users/u-root/break-glass", {break_glass: true}],
+      ["/api/kagi/v1/sign-in-policy", {sso: "required"}],
+    ]);
+  });
+});
+
 describe("the system settings", () => {
   it("is open to everyone and shows the tenant's time zone", async () => {
     stubFetch(() => undefined);
