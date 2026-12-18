@@ -45,6 +45,8 @@ type realKagi struct {
 	log      string
 	// mailAPI is the API of the SMTP test server Kagi sends the reset links to, Kumi's own provider of the SaaS.
 	mailAPI string
+	// dns is the DNS Kagi reads the TXT records of the email domains from (ADR 34, point 6).
+	dns *testDNS
 }
 
 // findKagiSource answers the Kagi repository the e2e builds, next to this one unless MADO_E2E_KAGI_DIR says otherwise.
@@ -113,7 +115,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 	keysDir := writeKagiKeys(t, dir)
 
 	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log"),
-		mailAPI: mailAPI}
+		mailAPI: mailAPI, dns: startTestDNS(t)}
 	consoleOrigin := strings.TrimSuffix(consoleRedirect, "/bff/callback")
 	cmd := exec.Command(binary)
 	cmd.Dir = dir
@@ -149,7 +151,8 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"TENANCY_TENANT_ID="+k.platform.String(),
 		fmt.Sprintf("ADMIN_ADDR=127.0.0.1:%d", findFreePort(t)),
 		"KAGI_BRANDING_BUCKET="+kagiBrandingBucket,
-		fmt.Sprintf("KAGI_DNS_SERVER=127.0.0.1:%d", findFreePort(t)),
+		"KAGI_DNS_SERVER="+k.dns.addr,
+		"KAGI_IDP_PRIVATE_HOSTS=true",
 		"STORAGE_PROVIDER=s3",
 		"STORAGE_S3_ENDPOINT="+storage.Endpoint,
 		"STORAGE_S3_REGION="+miniotest.Region,
@@ -314,8 +317,8 @@ func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 
 // provisionTenant does what the Kanri does for a new tenant, then gives it a first admin who may use every product
 // the console shows, without a password: Kagi answers a temporary one, which the first sign-in changes. The tenant
-// lets its people reset a forgotten password.
-func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) string {
+// lets its people reset a forgotten password. It also answers the token of the tenant's admin app.
+func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) (string, string) {
 	t.Helper()
 	platformToken := k.issueToken(t, k.platform.String()+".admin", kagiPlatformToken, "kagi:tenants:write")
 	productsJSON := toJSON(t, products)
@@ -329,7 +332,8 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 	}
 	k.callAPI(t, platformToken, http.MethodPost, "/v1/tenants/"+tenant.String()+"/admin-apps", `{"name":"first admin"}`,
 		http.StatusCreated, &app)
-	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret, "kagi:users:write kagi:policies:write")
+	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret,
+		"kagi:users:read kagi:users:write kagi:policies:read kagi:policies:write kagi:idps:read kagi:idps:write")
 	k.callAPI(t, tenantToken, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
 	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
 		"email": admin.readEmail(), "profiles": []string{"tenant-admin"}, "scopes": scopes})
@@ -340,7 +344,7 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 	if created.TemporaryPassword == "" {
 		t.Fatal("Kagi created the admin without a temporary password")
 	}
-	return created.TemporaryPassword
+	return created.TemporaryPassword, tenantToken
 }
 
 func writeKagiKeys(t *testing.T, dir string) string {

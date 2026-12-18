@@ -64,7 +64,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 
 	tenant := ids.NewV7()
 	admin := kagiPerson{username: "ana", name: "Ana Admin"}
-	temporary := k.provisionTenant(t, tenant, []string{"kura", "nagare"}, admin, e2eAdminScopes)
+	temporary, _ := k.provisionTenant(t, tenant, []string{"kura", "nagare"}, admin, e2eAdminScopes)
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 
 	b := startBrowser(ctx, t)
@@ -245,7 +245,7 @@ func TestTheConsoleInABrowserResetsAForgottenPassword(t *testing.T) {
 	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
 	products := startE2EProducts(t, k.url, []string{"kura"})
 	admin := kagiPerson{username: "carla", name: "Carla Admin"}
-	temporary := k.provisionTenant(t, ids.NewV7(), []string{"kura"}, admin, e2eAdminScopes)
+	temporary, _ := k.provisionTenant(t, ids.NewV7(), []string{"kura"}, admin, e2eAdminScopes)
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 	b := startBrowser(ctx, t)
 	password := "Acme-" + ids.NewV7().String()[:18]
