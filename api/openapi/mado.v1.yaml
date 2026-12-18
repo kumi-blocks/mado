@@ -145,6 +145,9 @@ components:
         brand:
           $ref: "#/components/schemas/BrandBody"
           description: The customer's brand inside the console; the sign-in screen stays Kumi's
+        client_ip:
+          description: The address the console sees the browser at, so the IP allowlist never locks its editor out
+          type: string
         contract_unavailable:
           description: The contract could not be read; only the organization is shown
           type: boolean
@@ -207,6 +210,7 @@ components:
         - contract_unavailable
         - time_zone
         - brand
+        - client_ip
       type: object
     PageLabelBody:
       additionalProperties: false

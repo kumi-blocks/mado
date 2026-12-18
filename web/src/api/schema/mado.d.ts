@@ -272,6 +272,8 @@ export interface components {
             area: "tenant" | "platform";
             /** @description The customer's brand inside the console; the sign-in screen stays Kumi's */
             brand: components["schemas"]["BrandBody"];
+            /** @description The address the console sees the browser at, so the IP allowlist never locks its editor out */
+            client_ip: string;
             /** @description The contract could not be read; only the organization is shown */
             contract_unavailable: boolean;
             /** @description Send it in X-Mado-CSRF with every write */

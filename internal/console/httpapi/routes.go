@@ -71,6 +71,7 @@ type MeBody struct {
 	ContractUnavailable bool          `json:"contract_unavailable" doc:"The contract could not be read; only the organization is shown"`
 	TimeZone            string        `json:"time_zone" doc:"IANA time zone the screens show dates in; America/Sao_Paulo until the tenant picks one"`
 	Brand               BrandBody     `json:"brand" doc:"The customer's brand inside the console; the sign-in screen stays Kumi's"`
+	ClientIP            string        `json:"client_ip" doc:"The address the console sees the browser at, so the IP allowlist never locks its editor out"`
 }
 
 type MeOutput struct {
@@ -143,7 +144,8 @@ func (h Handlers) readMe(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 	return &MeOutput{CacheControl: "no-store", Body: MeBody{TenantID: s.TenantID.String(), TenantName: me.TenantName, Area: string(s.Area),
 		User: UserBody{Subject: s.Subject, Name: s.DisplayName, Email: s.Email}, MFA: s.HasMFA(), MFARequired: me.MFARequired, Scopes: nonNil(me.Scopes), CSRFToken: s.CSRFToken, ExpiresAt: s.ExpiresAt,
 		Products: products, Operations: me.Capabilities.Operations, ContractUnavailable: me.ContractUnavailable, TimeZone: me.TimeZone,
-		Brand: BrandBody{DisplayName: me.Brand.DisplayName, LogoURL: me.Brand.LogoURL, LogoDarkURL: me.Brand.LogoDarkURL}}}, nil
+		Brand:    BrandBody{DisplayName: me.Brand.DisplayName, LogoURL: me.Brand.LogoURL, LogoDarkURL: me.Brand.LogoDarkURL},
+		ClientIP: domain.ReadClient(ctx).IP}}, nil
 }
 
 func (h Handlers) readCatalog(ctx context.Context, _ *struct{}) (*CatalogOutput, error) {
