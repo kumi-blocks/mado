@@ -327,10 +327,7 @@ export interface paths {
          */
         put: operations["saveEmailProvider"];
         post?: never;
-        /**
-         * Remove the email provider
-         * @description Refused while password recovery is on and this is the tenant's last provider.
-         */
+        /** Remove the email provider */
         delete: operations["deleteEmailProvider"];
         options?: never;
         head?: never;
@@ -369,10 +366,7 @@ export interface paths {
          */
         put: operations["saveSmsProvider"];
         post?: never;
-        /**
-         * Remove the SMS provider
-         * @description Refused while password recovery is on and this is the tenant's last provider.
-         */
+        /** Remove the SMS provider */
         delete: operations["deleteSmsProvider"];
         options?: never;
         head?: never;
@@ -445,11 +439,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the password recovery of the login pages */
+        /** Get the password recovery of the console */
         get: operations["getPasswordRecovery"];
         /**
          * Turn the password recovery on or off
-         * @description Turning it on needs an email or SMS provider.
+         * @description Turning it on needs the installation's email provider (KAGI_PASSWORD_RESET_EMAIL); a tenant's own provider does not send reset links.
          */
         put: operations["updatePasswordRecovery"];
         post?: never;
@@ -642,6 +636,46 @@ export interface paths {
          * @description Only when the flow is at password_change, before the second factor. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
          */
         post: operations["changeSignInPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sign-in/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a password reset link
+         * @description Always 202, for a known email or not: the installation's email provider sends the link to the one active person with the email when the tenant's recovery is on. The link opens the console's /reset-password and works once. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sign-in/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a reset link
+         * @description Uses the link up and ends the person's tokens; a password the policy refuses keeps the link. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         */
+        post: operations["confirmPasswordReset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1029,6 +1063,11 @@ export interface components {
             flow_token: string;
             passcode: string;
         };
+        ConfirmPasswordResetInputBody: {
+            new_password: string;
+            /** @description The token of the reset link */
+            reset_token: string;
+        };
         CreateAdminAppInputBody: {
             name: string;
         };
@@ -1075,6 +1114,8 @@ export interface components {
             passkey: boolean;
             /** @description Always true for now */
             password: boolean;
+            /** @description The installation sends reset links: the console shows "Forgot password" */
+            password_reset: boolean;
             /** @description The SSO of the email's verified domain; always null until the SSO exists */
             sso?: components["schemas"]["SignInProviderBody"];
         };
@@ -1210,7 +1251,7 @@ export interface components {
             require_special: boolean;
         };
         PasswordRecoveryBody: {
-            /** @description Shows "Forgot password?" on the login page; the code goes by the channel of what the user types */
+            /** @description Lets the tenant's people ask the console for a reset link, which the installation's email provider sends */
             enabled: boolean;
         };
         Problem: {
@@ -1318,6 +1359,10 @@ export interface components {
         };
         ReplaceAppScopesInputBody: {
             scopes: string[] | null;
+        };
+        RequestPasswordResetInputBody: {
+            /** Format: email */
+            email: string;
         };
         RotationOutputBody: {
             /** @description The new version; it signs after the activation delay */
@@ -4432,18 +4477,6 @@ export interface operations {
                     };
                 };
             };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @enum {string} */
-                        code?: "KAGI-0006";
-                    };
-                };
-            };
             /** @description Too Many Requests */
             429: {
                 headers: {
@@ -4861,18 +4894,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
                         code?: "KUMI-0005";
-                    };
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        /** @enum {string} */
-                        code?: "KAGI-0006";
                     };
                 };
             };
@@ -6886,6 +6907,218 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
                         code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPasswordResetInputBody"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0016" | "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPasswordResetInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0004" | "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0031" | "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0016" | "KUMI-0012";
                     };
                 };
             };

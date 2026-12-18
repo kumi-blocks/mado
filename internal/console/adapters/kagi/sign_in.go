@@ -31,6 +31,8 @@ const (
 	pathMFASetup       = "/v1/sign-in/mfa/setup"
 	pathMFAConfirm     = "/v1/sign-in/mfa/confirm"
 	pathMFAVerify      = "/v1/sign-in/mfa/verify"
+	pathPasswordReset  = "/v1/sign-in/password-reset"
+	pathResetConfirm   = "/v1/sign-in/password-reset/confirm"
 )
 
 // signInErrors is how Kagi's codes read in the console. A refused assertion (KUMI-0002) and the ceiling of calls of
@@ -47,6 +49,7 @@ var signInErrors = map[string]errs.Definition{
 	"KAGI-0018": domain.ErrSignInExpired,
 	"KAGI-0019": domain.ErrTenantUnavailable,
 	"KAGI-0024": domain.ErrAddressNotAllowed,
+	"KAGI-0031": domain.ErrResetLinkExpired,
 }
 
 type discoverRequest struct {
@@ -59,7 +62,17 @@ type discoverResponse struct {
 		ID          string `json:"id"`
 		DisplayName string `json:"display_name"`
 	} `json:"sso"`
-	Passkey bool `json:"passkey"`
+	Passkey       bool `json:"passkey"`
+	PasswordReset bool `json:"password_reset"`
+}
+
+type passwordResetRequest struct {
+	Email string `json:"email"`
+}
+
+type resetConfirmRequest struct {
+	ResetToken  string `json:"reset_token"`
+	NewPassword string `json:"new_password"`
 }
 
 // passwordRequest carries an S256 challenge: Kagi's sign-in takes no other method.
@@ -105,7 +118,7 @@ func (c *Client) DiscoverSignIn(ctx context.Context, client domain.SignInClient,
 	if err := c.sendSignIn(ctx, client, pathDiscover, discoverRequest{Email: email}, &out); err != nil {
 		return domain.SignInMethods{}, err
 	}
-	methods := domain.SignInMethods{Password: out.Password, Passkey: out.Passkey}
+	methods := domain.SignInMethods{Password: out.Password, Passkey: out.Passkey, PasswordReset: out.PasswordReset}
 	if out.SSO != nil {
 		methods.SSO = &domain.SSOProvider{ID: out.SSO.ID, DisplayName: out.SSO.DisplayName}
 	}
@@ -141,6 +154,14 @@ func (c *Client) VerifySignInMFA(ctx context.Context, r domain.FlowStep) (domain
 		RecoveryCode: r.RecoveryCode})
 }
 
+func (c *Client) RequestPasswordReset(ctx context.Context, client domain.SignInClient, email string) error {
+	return c.sendSignIn(ctx, client, pathPasswordReset, passwordResetRequest{Email: email}, nil)
+}
+
+func (c *Client) ConfirmPasswordReset(ctx context.Context, r domain.PasswordReset) error {
+	return c.sendSignIn(ctx, r.Client, pathResetConfirm, resetConfirmRequest{ResetToken: r.Token, NewPassword: r.NewPassword}, nil)
+}
+
 func (c *Client) sendStep(ctx context.Context, client domain.SignInClient, path string, body any) (domain.SignInStep, error) {
 	var out stepResponse
 	if err := c.sendSignIn(ctx, client, path, body, &out); err != nil {
@@ -170,7 +191,8 @@ func parseClientID(clientID string) (ids.UUID, error) {
 }
 
 // sendSignIn calls the sign-in API as the platform's console client, with the browser's IP and user agent inside
-// the signed assertion, so nothing on the network between the console and Kagi can change them.
+// the signed assertion, so nothing on the network between the console and Kagi can change them. A nil out takes an
+// answer without a body.
 func (c *Client) sendSignIn(ctx context.Context, client domain.SignInClient, path string, body, out any) error {
 	d, err := c.discover(ctx)
 	if err != nil {
@@ -204,6 +226,9 @@ func (c *Client) sendSignIn(ctx context.Context, client domain.SignInClient, pat
 	}
 	if resp.StatusCode >= 300 {
 		return readSignInRefusal(resp.StatusCode, path, answer)
+	}
+	if out == nil {
+		return nil
 	}
 	if err = json.Unmarshal(answer, out); err != nil {
 		return errors.Join(errs.New(domain.ErrProductUnavailable, "Kagi's sign-in answered no JSON"), err)

@@ -45,6 +45,8 @@ type SignInMethods struct {
 	Password bool
 	SSO      *SSOProvider
 	Passkey  bool
+	// PasswordReset says the installation sends reset links, the same for every email (ADR 30 phase B).
+	PasswordReset bool
 }
 
 type SSOProvider struct {
@@ -81,6 +83,13 @@ type SignInStep struct {
 }
 
 func (s SignInStep) IsDone() bool { return s.Code != "" }
+
+// PasswordReset sets a new password with the token of a reset link, which the browser read from the link.
+type PasswordReset struct {
+	Client      SignInClient
+	Token       string
+	NewPassword string
+}
 
 // MFASetup is the TOTP being enrolled: the browser draws the QR code from the otpauth URL.
 type MFASetup struct {

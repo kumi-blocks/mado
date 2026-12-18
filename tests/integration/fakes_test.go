@@ -65,6 +65,8 @@ type fakeKagi struct {
 	mfaOff     map[ids.UUID]bool
 	allowlists map[ids.UUID][]netip.Prefix
 	tokenIPs   []string
+	// resets are the reset links Kagi sent, by token, to the email they reset.
+	resets map[string]string
 }
 
 func startFakeKagi(t *testing.T) *fakeKagi {
@@ -73,7 +75,7 @@ func startFakeKagi(t *testing.T) *fakeKagi {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &fakeKagi{t: t, idKey: key, people: map[string]*fakePerson{}, flows: map[string]*fakeFlow{}, codes: map[string]grant{},
+	k := &fakeKagi{t: t, idKey: key, people: map[string]*fakePerson{}, flows: map[string]*fakeFlow{}, codes: map[string]grant{}, resets: map[string]string{},
 		refreshes: map[string]grant{}, refreshes200: map[string]int{}, mfaOff: map[ids.UUID]bool{},
 		allowlists: map[ids.UUID][]netip.Prefix{}}
 	mux := http.NewServeMux()

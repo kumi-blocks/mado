@@ -27,6 +27,8 @@ import (
 	"github.com/kumi-blocks/libs/kumi-testkit/go/kafkatest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/miniotest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/pgtest"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 const (
@@ -34,12 +36,15 @@ const (
 	kagiPlatformToken = "platform-admin-secret-for-the-e2e"
 	kagiRootUser      = "root"
 	kagiRootPassword  = "correct horse battery staple"
+	mailpitImage      = "axllent/mailpit:v1.27"
 )
 
 type realKagi struct {
 	url      string
 	platform ids.UUID
 	log      string
+	// mailAPI is the API of the SMTP test server Kagi sends the reset links to, Kumi's own provider of the SaaS.
+	mailAPI string
 }
 
 // findKagiSource answers the Kagi repository the e2e builds, next to this one unless MADO_E2E_KAGI_DIR says otherwise.
@@ -64,6 +69,7 @@ const kagiBrandingBucket = "kagi-branding"
 
 func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, consoleJWKS string) *realKagi {
 	t.Helper()
+	smtpAddr, mailAPI := startMailpit(ctx, t)
 	broker, err := kafkatest.Start(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +112,9 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		[]byte(strings.Replace(string(conf), "httpport = 8000", fmt.Sprintf("httpport = %d", port), 1)))
 	keysDir := writeKagiKeys(t, dir)
 
-	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log")}
+	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log"),
+		mailAPI: mailAPI}
+	consoleOrigin := strings.TrimSuffix(consoleRedirect, "/bff/callback")
 	cmd := exec.Command(binary)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(),
@@ -128,6 +136,11 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"KAGI_CONSOLE_REDIRECT_URIS="+consoleRedirect,
 		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
 		"KAGI_MESSAGING_PRIVATE_HOSTS=true",
+		"KAGI_PASSWORD_RESET_EMAIL=env",
+		"KAGI_CONSOLE_URL="+consoleOrigin,
+		"KAGI_PASSWORD_RESET_SMTP_HOST="+smtpAddr.Hostname(),
+		"KAGI_PASSWORD_RESET_SMTP_PORT="+smtpAddr.Port(),
+		"KAGI_PASSWORD_RESET_FROM_ADDRESS=no-reply@kumi.test",
 		"trustedProxies=127.0.0.1,::1",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
 		"KAGI_BOOTSTRAP_ADMIN_EMAIL=root@example.com",
@@ -164,6 +177,82 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		}
 	})
 	return k
+}
+
+// startMailpit starts the SMTP test server and answers its SMTP address and the URL of its API.
+func startMailpit(ctx context.Context, t *testing.T) (*url.URL, string) {
+	t.Helper()
+	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+		ContainerRequest: testcontainers.ContainerRequest{
+			Image:        mailpitImage,
+			ExposedPorts: []string{"1025/tcp", "8025/tcp"},
+			WaitingFor:   wait.ForHTTP("/livez").WithPort("8025/tcp").WithStartupTimeout(time.Minute),
+		},
+		Started: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = testcontainers.TerminateContainer(c) })
+	host, err := c.Host(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	smtpPort, err := c.MappedPort(ctx, "1025/tcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	apiPort, err := c.MappedPort(ctx, "8025/tcp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &url.URL{Host: net.JoinHostPort(host, smtpPort.Port())}, "http://" + net.JoinHostPort(host, apiPort.Port())
+}
+
+// readResetLink waits for the reset email to the address and answers the console link of its text part.
+func (k *realKagi) readResetLink(t *testing.T, to, consoleOrigin string) string {
+	t.Helper()
+	prefix := consoleOrigin + "/reset-password#token="
+	deadline := time.Now().Add(time.Minute)
+	for {
+		var found struct {
+			Messages []struct {
+				ID string `json:"ID"`
+			} `json:"messages"`
+		}
+		readMailpit(t, k.mailAPI+"/api/v1/search?query="+url.QueryEscape("to:"+to), &found)
+		if len(found.Messages) > 0 {
+			var msg struct {
+				Text string `json:"Text"`
+				HTML string `json:"HTML"`
+			}
+			readMailpit(t, k.mailAPI+"/api/v1/message/"+found.Messages[0].ID, &msg)
+			_, token, ok := strings.Cut(msg.Text, prefix)
+			if !ok || !strings.Contains(msg.HTML, prefix) {
+				t.Fatalf("the reset email has no console link: %+v", msg)
+			}
+			return prefix + strings.Fields(token)[0]
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no reset email to %s", to)
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
+func readMailpit(t *testing.T, target string, out any) {
+	t.Helper()
+	resp, err := http.Get(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s = %d", target, resp.StatusCode)
+	}
+	if err = json.NewDecoder(resp.Body).Decode(out); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // issueToken waits for Kagi to answer, since the first token is also the sign that it started.
@@ -224,7 +313,8 @@ type kagiPerson struct {
 func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 
 // provisionTenant does what the Kanri does for a new tenant, then gives it a first admin who may use every product
-// the console shows, without a password: Kagi answers a temporary one, which the first sign-in changes.
+// the console shows, without a password: Kagi answers a temporary one, which the first sign-in changes. The tenant
+// lets its people reset a forgotten password.
 func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) string {
 	t.Helper()
 	platformToken := k.issueToken(t, k.platform.String()+".admin", kagiPlatformToken, "kagi:tenants:write")
@@ -239,7 +329,8 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 	}
 	k.callAPI(t, platformToken, http.MethodPost, "/v1/tenants/"+tenant.String()+"/admin-apps", `{"name":"first admin"}`,
 		http.StatusCreated, &app)
-	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret, "kagi:users:write")
+	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret, "kagi:users:write kagi:policies:write")
+	k.callAPI(t, tenantToken, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
 	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
 		"email": admin.readEmail(), "profiles": []string{"tenant-admin"}, "scopes": scopes})
 	var created struct {

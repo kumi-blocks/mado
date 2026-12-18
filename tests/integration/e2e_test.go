@@ -228,6 +228,84 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	})
 }
 
+// TestTheConsoleInABrowserResetsAForgottenPassword is the password recovery of ADR 30 phase B against the real Kagi:
+// signed out, the admin asks for the link on the sign-in screen, Kagi emails it to an SMTP test server, the admin
+// sets a new password on the console's reset page, the old password stops and the new one signs in.
+func TestTheConsoleInABrowserResetsAForgottenPassword(t *testing.T) {
+	ctx := context.Background()
+	source := findKagiSource(t)
+	if _, err := os.Stat("../../internal/platform/webui/dist/index.html"); err != nil {
+		t.Fatalf("build the console first with make web: %v", err)
+	}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	madoURL := fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port)
+	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
+	products := startE2EProducts(t, k.url, []string{"kura"})
+	admin := kagiPerson{username: "carla", name: "Carla Admin"}
+	temporary := k.provisionTenant(t, ids.NewV7(), []string{"kura"}, admin, e2eAdminScopes)
+	startE2EConsole(ctx, t, listener, madoURL, k, products)
+	b := startBrowser(ctx, t)
+	password := "Acme-" + ids.NewV7().String()[:18]
+	codes := &totpCodes{}
+
+	b.open(t, madoURL+"/")
+	b.waitPathPrefix(t, madoURL+"/sign-in")
+	b.fill(t, "#email", admin.readEmail())
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", temporary)
+	b.clickButton(t, "Sign in")
+	b.fill(t, "#new-password", password)
+	b.fill(t, "#confirm-password", password)
+	b.clickButton(t, "Change password")
+	b.clickButton(t, "Show the QR code")
+	codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
+	b.clickButton(t, "Continue to the console")
+	b.waitText(t, "Contracted")
+	b.signOut(t)
+	b.waitText(t, "Sign in to the Kumi console")
+
+	old := password
+	password = "Reset-" + ids.NewV7().String()[:18]
+	b.fill(t, "#email", admin.readEmail())
+	b.clickButton(t, "Continue")
+	b.clickButton(t, "Forgot your password?")
+	b.shot(t, "20-forgot-password")
+	b.clickButton(t, "Email me the link")
+	b.waitText(t, "Check your email")
+	b.shot(t, "21-reset-link-sent")
+	b.open(t, k.readResetLink(t, admin.readEmail(), madoURL))
+	b.waitText(t, "Choose a new password")
+	if location := b.readLocation(t); location != madoURL+"/reset-password" {
+		t.Errorf("the token stayed in the address: %s", location)
+	}
+	b.fill(t, "#new-password", password)
+	b.fill(t, "#confirm-password", password)
+	b.shot(t, "22-reset-password")
+	b.clickButton(t, "Set the new password")
+	b.waitText(t, "Your new password is set. Sign in with it.")
+	b.clickButton(t, "Go to the sign-in")
+	b.waitPathPrefix(t, madoURL+"/sign-in")
+
+	b.fill(t, "#email", admin.readEmail())
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", old)
+	b.clickButton(t, "Sign in")
+	b.waitText(t, "Check the email and the password and try again.")
+	b.fill(t, "#password", password)
+	b.clickButton(t, "Sign in")
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
+	b.waitText(t, "Contracted")
+	if name := b.readSignedInName(t); name != admin.name {
+		t.Fatalf("signed in as %q after the reset, want %q", name, admin.name)
+	}
+}
+
 func startE2EConsole(ctx context.Context, t *testing.T, listener net.Listener, origin string, k *realKagi, products *e2eProducts) {
 	t.Helper()
 	db, err := postgresServer.CreateDatabase(ctx, "mado_"+strings.ReplaceAll(ids.NewV7().String(), "-", ""))

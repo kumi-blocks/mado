@@ -3,7 +3,7 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useSearch} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {QRCodeSVG} from "qrcode.react";
-import {Check, Copy, RotateCcw, ShieldAlert, Smartphone} from "lucide-react";
+import {Check, Copy, MailCheck, RotateCcw, ShieldAlert, Smartphone} from "lucide-react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -18,6 +18,8 @@ import {
   confirmMFASetup,
   discoverSignIn,
   type MFASetup,
+  requestPasswordReset,
+  type SignInMethods,
   type SignInStep,
   startMFASetup,
   startSignInQuery,
@@ -25,13 +27,15 @@ import {
   verifyMFA,
 } from "./steps";
 
-const SIGN_IN_EXPIRED = "MADO-0011";
+export const SIGN_IN_EXPIRED = "MADO-0011";
 
-type Stage = "email" | "password" | SignInStep["next"];
+type Stage = "email" | "password" | "forgot" | "forgot_sent" | SignInStep["next"];
 
 const stageTexts = {
   email: {title: "title", description: "subtitle"},
   password: {title: "passwordTitle", description: undefined},
+  forgot: {title: "forgot.title", description: "forgot.hint"},
+  forgot_sent: {title: "forgot.sentTitle", description: undefined},
   password_change: {title: "passwordChange.title", description: "passwordChange.hint"},
   mfa_setup: {title: "mfaSetup.title", description: "mfaSetup.hint"},
   mfa: {title: "mfa.title", description: undefined},
@@ -49,6 +53,7 @@ export function SignInPage() {
   const started = useQuery(startSignInQuery(returnTo));
   const [stage, setStage] = useState<Stage>("email");
   const [email, setEmail] = useState(readPrefilledEmail);
+  const [canReset, setCanReset] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [restarted, setRestarted] = useState(false);
 
@@ -86,15 +91,35 @@ export function SignInPage() {
         email={email}
         ready={started.isSuccess}
         onError={onError}
-        onDone={(typed) => {
+        onDone={(typed, methods) => {
           setEmail(typed);
+          setCanReset(methods.password_reset);
           setRestarted(false);
           setStage("password");
         }}
       />
     );
   } else if (stage === "password") {
-    body = <PasswordStep email={email} onDone={advance} onError={onError} onBack={() => setStage("email")} />;
+    body = (
+      <PasswordStep
+        email={email}
+        onDone={advance}
+        onError={onError}
+        onBack={() => setStage("email")}
+        onForgot={canReset ? () => setStage("forgot") : undefined}
+      />
+    );
+  } else if (stage === "forgot") {
+    body = (
+      <ForgotStep
+        email={email}
+        onSent={() => setStage("forgot_sent")}
+        onError={onError}
+        onBack={() => setStage("password")}
+      />
+    );
+  } else if (stage === "forgot_sent") {
+    body = <ForgotSent email={email} onBack={() => setStage("password")} />;
   } else if (stage === "password_change") {
     body = <PasswordChangeStep onDone={advance} onError={onError} />;
   } else if (stage === "mfa_setup") {
@@ -107,6 +132,37 @@ export function SignInPage() {
 
   const texts = stageTexts[stage];
   return (
+    <SignInCard
+      title={t(texts.title)}
+      description={texts.description && t(texts.description)}
+      notice={
+        restarted && (
+          <Alert>
+            <RotateCcw />
+            <AlertDescription>{t("restarted")}</AlertDescription>
+          </Alert>
+        )
+      }
+    >
+      {body}
+    </SignInCard>
+  );
+}
+
+// SignInCard is the card every screen before the session shows: the seal, the title and the step.
+export function SignInCard({
+  title,
+  description,
+  notice,
+  children,
+}: {
+  title: string;
+  description?: string;
+  notice?: ReactNode;
+  children: ReactNode;
+}) {
+  const {t} = useTranslation("signIn");
+  return (
     <div className="flex min-h-svh flex-col bg-background">
       <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 sm:py-16">
         <KumiSeal />
@@ -116,17 +172,12 @@ export function SignInPage() {
         >
           <header className="grid gap-1.5">
             <h1 id="sign-in-title" className="text-xl leading-7 font-semibold tracking-tight">
-              {t(texts.title)}
+              {title}
             </h1>
-            {texts.description && <p className="text-sm text-muted-foreground">{t(texts.description)}</p>}
+            {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </header>
-          {restarted && (
-            <Alert>
-              <RotateCcw />
-              <AlertDescription>{t("restarted")}</AlertDescription>
-            </Alert>
-          )}
-          {body}
+          {notice}
+          {children}
         </section>
         <p className="max-w-sm text-center text-xs text-muted-foreground">{t("help")}</p>
       </main>
@@ -175,12 +226,16 @@ function EmailStep({
 }: {
   email: string;
   ready: boolean;
-  onDone: (email: string) => void;
+  onDone: (email: string, methods: SignInMethods) => void;
   onError: (error: unknown) => void;
 }) {
   const {t} = useTranslation("signIn");
   const [typed, setTyped] = useState(email);
-  const discover = useMutation({mutationFn: discoverSignIn, onSuccess: () => onDone(typed.trim()), onError});
+  const discover = useMutation({
+    mutationFn: discoverSignIn,
+    onSuccess: (methods) => onDone(typed.trim(), methods),
+    onError,
+  });
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => discover.mutate(typed.trim()))}>
       <ProblemAlert error={discover.error} />
@@ -202,7 +257,12 @@ function EmailStep({
   );
 }
 
-function PasswordStep({email, onBack, ...props}: StepProps & {email: string; onBack: () => void}) {
+function PasswordStep({
+  email,
+  onBack,
+  onForgot,
+  ...props
+}: StepProps & {email: string; onBack: () => void; onForgot?: () => void}) {
   const {t} = useTranslation("signIn");
   const [password, setPassword] = useState("");
   const step = useStep(submitPassword, props);
@@ -231,19 +291,93 @@ function PasswordStep({email, onBack, ...props}: StepProps & {email: string; onB
       <PendingButton type="submit" className="w-full" pending={step.isPending} disabled={!password}>
         {t("signIn")}
       </PendingButton>
+      {onForgot && (
+        <Button type="button" variant="link" size="sm" className="justify-self-center" onClick={onForgot}>
+          {t("forgot.link")}
+        </Button>
+      )}
     </form>
+  );
+}
+
+// ForgotStep asks for the reset link of the email the person typed; the answer never says whether it has an account.
+function ForgotStep({
+  email,
+  onSent,
+  onError,
+  onBack,
+}: {
+  email: string;
+  onSent: () => void;
+  onError: (error: unknown) => void;
+  onBack: () => void;
+}) {
+  const {t} = useTranslation("signIn");
+  const send = useMutation({mutationFn: requestPasswordReset, onSuccess: onSent, onError});
+  return (
+    <form className="grid gap-4" onSubmit={(e) => submit(e, () => send.mutate(email))}>
+      <div className="grid min-w-0 rounded-md border bg-muted/50 px-3 py-2">
+        <span className="text-xs text-muted-foreground">{t("forgot.to")}</span>
+        <span className="truncate text-sm font-medium">{email}</span>
+      </div>
+      <ProblemAlert error={send.error} />
+      <PendingButton type="submit" className="w-full" pending={send.isPending}>
+        {t("forgot.submit")}
+      </PendingButton>
+      <Button type="button" variant="link" size="sm" className="justify-self-center" onClick={onBack}>
+        {t("forgot.back")}
+      </Button>
+    </form>
+  );
+}
+
+function ForgotSent({email, onBack}: {email: string; onBack: () => void}) {
+  const {t} = useTranslation("signIn");
+  return (
+    <div className="grid gap-4">
+      <Alert>
+        <MailCheck />
+        <AlertDescription className="text-foreground">{t("forgot.sent", {email})}</AlertDescription>
+      </Alert>
+      <Button type="button" variant="outline" className="w-full" onClick={onBack}>
+        {t("forgot.back")}
+      </Button>
+    </div>
   );
 }
 
 function PasswordChangeStep(props: StepProps) {
   const {t} = useTranslation("signIn");
+  const step = useStep(changePassword, props);
+  return (
+    <NewPasswordForm
+      pending={step.isPending}
+      error={step.error}
+      submitLabel={t("passwordChange.submit")}
+      onSubmit={(password) => step.mutate(password)}
+    />
+  );
+}
+
+// NewPasswordForm asks for a new password twice and sends it once both are the same.
+export function NewPasswordForm({
+  pending,
+  error,
+  submitLabel,
+  onSubmit,
+}: {
+  pending: boolean;
+  error: unknown;
+  submitLabel: string;
+  onSubmit: (password: string) => void;
+}) {
+  const {t} = useTranslation("signIn");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
-  const step = useStep(changePassword, props);
   const mismatch = again !== "" && again !== password;
   return (
-    <form className="grid gap-4" onSubmit={(e) => submit(e, () => !mismatch && step.mutate(password))}>
-      <ProblemAlert error={step.error} />
+    <form className="grid gap-4" onSubmit={(e) => submit(e, () => !mismatch && onSubmit(password))}>
+      <ProblemAlert error={error} />
       <Field id="new-password" label={t("passwordChange.new")} hint={t("passwordChange.newHint")}>
         <Input
           id="new-password"
@@ -271,13 +405,8 @@ function PasswordChangeStep(props: StepProps) {
           onChange={(e) => setAgain(e.target.value)}
         />
       </Field>
-      <PendingButton
-        type="submit"
-        className="w-full"
-        pending={step.isPending}
-        disabled={!password || again !== password}
-      >
-        {t("passwordChange.submit")}
+      <PendingButton type="submit" className="w-full" pending={pending} disabled={!password || again !== password}>
+        {submitLabel}
       </PendingButton>
     </form>
   );

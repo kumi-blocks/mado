@@ -130,6 +130,8 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 				MFASetup:       command.NewSetUpMFA(login),
 				MFAConfirm:     command.NewConfirmMFA(login),
 				MFAVerify:      command.NewVerifyMFA(login),
+				PasswordReset:  command.NewRequestPasswordReset(login),
+				ResetConfirm:   command.NewConfirmPasswordReset(login),
 			},
 			Logout: command.NewLogout(login),
 			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Settings: settings, Tokens: caller, Catalog: catalog, Installed: installed,

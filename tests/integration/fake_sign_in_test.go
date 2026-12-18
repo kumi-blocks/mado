@@ -49,6 +49,19 @@ func (k *fakeKagi) addPerson(email string, p *fakePerson) {
 	k.people[email] = p
 }
 
+// readResetTokens answers the tokens of the reset links sent to the email.
+func (k *fakeKagi) readResetTokens(email string) []string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var tokens []string
+	for token, to := range k.resets {
+		if to == email {
+			tokens = append(tokens, token)
+		}
+	}
+	return tokens
+}
+
 func (k *fakeKagi) readClientIPs() []string {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -59,7 +72,26 @@ func (k *fakeKagi) readClientIPs() []string {
 // enrollment, then the code (ADR 30, point 1).
 func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/sign-in/discover", k.withConsoleClient(func(w http.ResponseWriter, _ map[string]string) {
-		writeJSON(w, http.StatusOK, map[string]any{"password": true, "sso": nil, "passkey": false})
+		writeJSON(w, http.StatusOK, map[string]any{"password": true, "sso": nil, "passkey": false, "password_reset": true})
+	}))
+	mux.HandleFunc("POST /v1/sign-in/password-reset", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
+		if _, ok := k.people[body["email"]]; ok {
+			k.resets[ids.NewV7().String()] = body["email"]
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	mux.HandleFunc("POST /v1/sign-in/password-reset/confirm", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
+		email, ok := k.resets[body["reset_token"]]
+		switch {
+		case !ok:
+			writeProblem(w, http.StatusUnauthorized, "KAGI-0031")
+		case len(body["new_password"]) < 8:
+			writeProblem(w, http.StatusBadRequest, "KAGI-0004")
+		default:
+			delete(k.resets, body["reset_token"])
+			k.people[email].password = body["new_password"]
+			w.WriteHeader(http.StatusNoContent)
+		}
 	}))
 	mux.HandleFunc("POST /v1/sign-in/password", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		p, ok := k.people[body["email"]]

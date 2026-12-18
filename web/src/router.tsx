@@ -7,6 +7,7 @@ import {isApiError, SESSION_REQUIRED} from "@/api/problem";
 import {meQuery} from "@/api/session";
 import {OverviewPage} from "@/routes/OverviewPage";
 import {ConsoleLayout} from "@/routes/ConsoleLayout";
+import {ResetPasswordPage} from "@/routes/sign-in/ResetPasswordPage";
 import {SignInPage} from "@/routes/sign-in/SignInPage";
 import {AppPage} from "@/routes/org/AppPage";
 import {AppsPage} from "@/routes/org/AppsPage";
@@ -69,6 +70,13 @@ const signInRoute = createRoute({
   component: SignInPage,
   validateSearch: (search: Record<string, unknown>): {return_to?: string} =>
     typeof search.return_to === "string" ? {return_to: search.return_to} : {},
+});
+
+// The reset link of the email carries its token in the fragment, which the page reads (ADR 30 phase B).
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  component: ResetPasswordPage,
 });
 
 // Links of the time the tenant was in the URL go to the same page without it (ADR 30, point 5).
@@ -186,6 +194,7 @@ const entryRoute = createRoute({
 });
 export const routeTree = rootRoute.addChildren([
   signInRoute,
+  resetPasswordRoute,
   legacyTenantRoute,
   consoleRoute.addChildren([
     overviewRoute,
