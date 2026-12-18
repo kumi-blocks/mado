@@ -1,7 +1,7 @@
 import {useState} from "react";
-import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
+import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
-import {Controller, useForm} from "react-hook-form";
+import {Controller, useForm, useWatch} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
 import type {ColumnDef} from "@tanstack/react-table";
@@ -10,6 +10,8 @@ import {useTranslation} from "react-i18next";
 import {Users} from "lucide-react";
 import {toast} from "sonner";
 import {Input} from "@/components/ui/input";
+import {Label} from "@/components/ui/label";
+import {RadioGroup, RadioGroupItem} from "@/components/ui/radio-group";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge} from "@/components/data/StatusBadge";
@@ -20,6 +22,7 @@ import {kagi} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ProfilePicker} from "./AccessPicker";
+import {providersQuery} from "@/routes/settings/queries";
 import {type User, usersQuery} from "./queries";
 
 type UserState = "enabled" | "disabled" | "locked";
@@ -168,30 +171,54 @@ export function UsersPage() {
 }
 
 function buildUserSchema(t: TFunction<"org">) {
-  return z.object({
-    username: z
-      .string()
-      .min(1, t("validation.required"))
-      .regex(/^[A-Za-z0-9._-]+$/, t("validation.usernameFormat")),
-    display_name: z.string(),
-    email: z.email(t("validation.email")),
-    password: z.string().min(12, t("validation.passwordLength")),
-    profiles: z.array(z.string()),
-  });
+  return z
+    .object({
+      username: z
+        .string()
+        .min(1, t("validation.required"))
+        .regex(/^[A-Za-z0-9._-]+$/, t("validation.usernameFormat")),
+      display_name: z.string(),
+      email: z.email(t("validation.email")),
+      credential: z.enum(["password", "sso"]),
+      password: z.string(),
+      profiles: z.array(z.string()),
+    })
+    .refine((user) => user.credential === "sso" || user.password.length >= 12, {
+      path: ["password"],
+      message: t("validation.passwordLength"),
+    });
 }
 
 type UserForm = z.infer<ReturnType<typeof buildUserSchema>>;
 
-const emptyUser: UserForm = {username: "", display_name: "", email: "", password: "", profiles: []};
+const emptyUser: UserForm = {
+  username: "",
+  display_name: "",
+  email: "",
+  credential: "password",
+  password: "",
+  profiles: [],
+};
+
+// buildUserBody sends a password or, for single sign-on, initial_credential sso, which leaves the person without one.
+function buildUserBody({credential, password, ...user}: UserForm) {
+  const display_name = user.display_name || undefined;
+  return credential === "sso"
+    ? {...user, display_name, initial_credential: "sso" as const}
+    : {...user, display_name, password};
+}
 
 function CreateUserDialog() {
   const {t} = useTranslation("org");
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
+  const me = useMe();
+  const providers = useQuery({...providersQuery, enabled: canCall(me, "kagi.listIdentityProviders")});
+  const hasSSO = (providers.data?.data?.length ?? 0) > 0;
   const form = useForm<UserForm>({resolver: zodResolver(buildUserSchema(t)), defaultValues: emptyUser});
+  const credential = useWatch({control: form.control, name: "credential"});
   const create = useMutation({
-    mutationFn: (body: UserForm) =>
-      readData(kagi.POST("/v1/users", {body: {...body, display_name: body.display_name || undefined}})),
+    mutationFn: (body: UserForm) => readData(kagi.POST("/v1/users", {body: buildUserBody(body)})),
     onSuccess: async (user) => {
       toast.success(t("team.created", {username: user.username}));
       setOpen(false);
@@ -223,9 +250,37 @@ function CreateUserDialog() {
       <Field id="email" label={t("team.email")} error={errors.email?.message}>
         <Input id="email" type="email" autoComplete="off" {...form.register("email")} />
       </Field>
-      <Field id="password" label={t("team.password")} hint={t("team.passwordHint")} error={errors.password?.message}>
-        <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
-      </Field>
+      {hasSSO && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-[13px] font-medium">{t("team.credential")}</legend>
+          <Controller
+            control={form.control}
+            name="credential"
+            render={({field}) => (
+              <RadioGroup value={field.value} onValueChange={field.onChange} className="gap-3">
+                {(["password", "sso"] as const).map((value) => (
+                  <Label key={value} htmlFor={`credential-${value}`} className="items-start gap-2.5 font-normal">
+                    <RadioGroupItem id={`credential-${value}`} value={value} className="mt-0.5" />
+                    <span className="grid gap-0.5">
+                      <span className="font-medium">
+                        {t(value === "sso" ? "team.credentialSSO" : "team.credentialPassword")}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {t(value === "sso" ? "team.credentialSSOHint" : "team.credentialPasswordHint")}
+                      </span>
+                    </span>
+                  </Label>
+                ))}
+              </RadioGroup>
+            )}
+          />
+        </fieldset>
+      )}
+      {(!hasSSO || credential === "password") && (
+        <Field id="password" label={t("team.password")} hint={t("team.passwordHint")} error={errors.password?.message}>
+          <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
+        </Field>
+      )}
       <Field id="profiles" label={t("team.profiles")} hint={t("team.profilesHint")}>
         <Controller
           control={form.control}

@@ -2,8 +2,9 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {KeyRound, LockOpen, ShieldCheck, UserCheck, UserX} from "lucide-react";
+import {KeyRound, Link2, LockOpen, ShieldCheck, Siren, Unlink, UserCheck, UserX} from "lucide-react";
 import {toast} from "sonner";
+import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {DetailList} from "@/components/data/DetailList";
@@ -17,10 +18,10 @@ import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {kagi} from "@/api/client";
-import {readData} from "@/api/problem";
+import {readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ProfilePicker, ScopePicker} from "./AccessPicker";
-import {type User, userQuery} from "./queries";
+import {type FederatedIdentity, federatedIdentitiesQuery, type User, userQuery} from "./queries";
 import {ScopeChips} from "./ScopeChips";
 import {SecondFactorStatus, UserStatus} from "./UsersPage";
 
@@ -100,6 +101,7 @@ export function UserPage() {
                 onConfirm={() => runAction("/v1/users/{user_id}/mfa/reset", "team.mfaReset")}
               />
             )}
+            {canCall(me, "kagi.updateUserBreakGlass") && <BreakGlassAction user={user} onSaved={store} />}
             {canCall(me, "kagi.enableUser") && !user.enabled && (
               <ConfirmAction
                 icon={<UserCheck />}
@@ -136,6 +138,14 @@ export function UserPage() {
                 t("team.passwordSignIn")
               ),
             },
+            {
+              label: t("team.breakGlass"),
+              value: user.break_glass ? (
+                <StatusBadge tone="warning">{t("team.breakGlassOn")}</StatusBadge>
+              ) : (
+                t("team.breakGlassOff")
+              ),
+            },
             {label: t("team.createdAt"), value: formatDate(user.created_at)},
             {label: t("team.userId"), value: user.user_id, copy: user.user_id},
           ]}
@@ -163,6 +173,9 @@ export function UserPage() {
             <ScopeChips scopes={effective} />
           )}
         </Section>
+        {canCall(me, "kagi.listFederatedIdentities") && (
+          <FederatedIdentitiesSection user={user} unlinkable={canCall(me, "kagi.unlinkFederatedIdentity")} />
+        )}
         <AccessSection
           key={JSON.stringify([user.profiles, user.scopes])}
           user={user}
@@ -171,6 +184,110 @@ export function UserPage() {
         />
       </div>
     </>
+  );
+}
+
+// BreakGlassAction marks the person as the emergency access, which keeps a password when the organization requires
+// SSO and always asks the second factor; Kagi refuses to take the mark from the last one (ADR 34, point 4).
+function BreakGlassAction({user, onSaved}: {user: User; onSaved: (user: User) => Promise<void>}) {
+  const {t} = useTranslation("org");
+  const username = user.username;
+  const mark = !user.break_glass;
+  return (
+    <ConfirmAction
+      key={mark ? "mark" : "unmark"}
+      icon={<Siren />}
+      destructive={!mark}
+      label={mark ? t("team.breakGlassMark") : t("team.breakGlassUnmark")}
+      title={mark ? t("team.breakGlassMarkTitle", {username}) : t("team.breakGlassUnmarkTitle", {username})}
+      description={mark ? t("team.breakGlassMarkConfirm", {username}) : t("team.breakGlassUnmarkConfirm", {username})}
+      onConfirm={async () => {
+        const updated = await readData(
+          kagi.PUT("/v1/users/{user_id}/break-glass", {
+            // oxlint-disable-next-line no-unsafe-type-assertion -- Kagi's contract leaves user_id out of this operation's parameters.
+            params: {path: {user_id: user.user_id}} as unknown as {path?: never},
+            body: {break_glass: mark},
+          }),
+        );
+        await onSaved(updated);
+        toast.success(mark ? t("team.breakGlassMarked", {username}) : t("team.breakGlassUnmarked", {username}));
+      }}
+    />
+  );
+}
+
+function isSameEmail(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+// FederatedIdentitiesSection lists the person's accounts at the organization's identity providers. Kagi never
+// changes the person's email by what the provider says, so a different email at the last sign-in shows as a notice.
+// Unlinking lets the next sign-in link another account by the rules of the first one (ADR 34, point 2).
+function FederatedIdentitiesSection({user, unlinkable}: {user: User; unlinkable: boolean}) {
+  const {t} = useTranslation("org");
+  const queryClient = useQueryClient();
+  const query = federatedIdentitiesQuery(user.user_id);
+  const {data, error, isPending, refetch} = useQuery(query);
+  const unlink = async (link: FederatedIdentity) => {
+    await sendCommand(
+      kagi.DELETE("/v1/users/{user_id}/federated-identities/{provider_name}", {
+        params: {path: {user_id: user.user_id, provider_name: link.provider}},
+      }),
+    );
+    await queryClient.invalidateQueries({queryKey: query.queryKey});
+    toast.success(t("team.unlinked", {provider: link.provider}));
+  };
+
+  let body;
+  if (isPending) body = <Skeleton className="h-16 w-full" />;
+  else if (error) body = <ProblemAlert error={error} onRetry={() => void refetch()} />;
+  else if (!data.items?.length)
+    body = <EmptyState icon={Link2} title={t("team.ssoEmpty")} description={t("team.ssoEmptyHint")} className="py-6" />;
+  else
+    body = (
+      <ul className="grid gap-4 divide-y [&>li:not(:first-child)]:pt-4">
+        {data.items.map((link) => (
+          <li key={link.provider} className="grid gap-3">
+            <DetailList
+              items={[
+                {label: t("team.ssoProvider"), value: link.provider, mono: true},
+                {label: t("team.ssoEmailAtLink"), value: link.email_at_link},
+                {label: t("team.ssoLastEmail"), value: link.last_email},
+                {label: t("team.ssoLinkedAt"), value: formatDate(link.linked_at)},
+                {label: t("team.ssoLastSeen"), value: formatDate(link.last_seen_at)},
+              ]}
+            />
+            {user.email && link.last_email && !isSameEmail(link.last_email, user.email) && (
+              <Alert>
+                <AlertDescription>
+                  {t("team.ssoEmailChanged", {provider: link.provider, email: link.last_email, current: user.email})}
+                </AlertDescription>
+              </Alert>
+            )}
+            {unlinkable && (
+              <div>
+                <ConfirmAction
+                  destructive
+                  size="sm"
+                  icon={<Unlink />}
+                  label={t("team.unlink")}
+                  title={t("team.unlinkTitle", {provider: link.provider, username: user.username})}
+                  description={t("team.unlinkConfirm", {username: user.username})}
+                  onConfirm={() => unlink(link)}
+                />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <Section title={t("team.sso")} description={t("team.ssoHint")} framed>
+      <div className="grid gap-4">
+        {unlinkable && !!data?.items?.length && <StepUpNotice operation="kagi.unlinkFederatedIdentity" />}
+        {body}
+      </div>
+    </Section>
   );
 }
 

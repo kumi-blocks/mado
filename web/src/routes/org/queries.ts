@@ -24,6 +24,15 @@ export function userQuery(userId: string) {
   });
 }
 
+export type FederatedIdentity = components["schemas"]["FederatedIdentityBody"];
+
+export function federatedIdentitiesQuery(userId: string) {
+  return queryOptions({
+    queryKey: ["kagi", "users", userId, "federated-identities"],
+    queryFn: () => readData(kagi.GET("/v1/users/{user_id}/federated-identities", {params: {path: {user_id: userId}}})),
+  });
+}
+
 export const appsQuery = infiniteQueryOptions({
   queryKey: ["kagi", "apps"],
   queryFn: ({pageParam}) =>

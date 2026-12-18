@@ -239,6 +239,103 @@ describe("a person", () => {
   });
 });
 
+describe("a person who signs in through the organization's provider", () => {
+  const link = {
+    provider: "corp-sso",
+    issuer: "https://idp.acme.test",
+    subject: "sub-ana",
+    email_at_link: "ana@acme.test",
+    last_email: "ana.renamed@acme.test",
+    linked_at: "2026-12-10T10:00:00Z",
+    last_seen_at: "2026-12-18T10:00:00Z",
+  };
+  const ssoOperations = [
+    ...personOperations,
+    "kagi.listFederatedIdentities",
+    "kagi.unlinkFederatedIdentity",
+    "kagi.updateUserBreakGlass",
+  ];
+
+  it("lists the provider's account with the email it answers now, and unlinks it", async () => {
+    let links = [link];
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/users/u-1/federated-identities" && method === "GET") return {body: {items: links}};
+      if (path === "/api/kagi/v1/users/u-1/federated-identities/corp-sso" && method === "DELETE") {
+        links = [];
+        return {status: 204};
+      }
+      return answerPerson(path);
+    });
+    renderAt(`/org/users/u-1`, buildMe(ssoOperations));
+    expect(await screen.findByText("ana.renamed@acme.test")).toBeInTheDocument();
+    expect(
+      screen.getByText(/corp-sso now answers ana.renamed@acme.test for this person, not ana@acme.test/),
+    ).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Unlink"}));
+    const dialog = await screen.findByRole("alertdialog", {name: "Unlink the corp-sso account of ana?"});
+    await user.click(within(dialog).getByRole("button", {name: "Unlink"}));
+    expect(await screen.findByText("No linked account")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "DELETE")?.headers.get("X-Mado-CSRF")).toBe("csrf-1");
+  });
+
+  it("marks the emergency access and shows Kagi's refusal to take the last one", async () => {
+    let breakGlass = false;
+    const calls = stubFetch(({method, path, body}) => {
+      if (path === "/api/kagi/v1/users/u-1/federated-identities") return {body: {items: []}};
+      if (path === "/api/kagi/v1/users/u-1" && method === "GET") return {body: {...ana, break_glass: breakGlass}};
+      if (path === "/api/kagi/v1/users/u-1/break-glass" && method === "PUT") {
+        if (JSON.stringify(body) === JSON.stringify({break_glass: false}))
+          return {status: 409, body: {code: "KAGI-0046", title: "Last break glass", status: 409}};
+        breakGlass = true;
+        return {body: {...ana, break_glass: true}};
+      }
+      return answerPerson(path);
+    });
+    renderAt(`/org/users/u-1`, buildMe(ssoOperations));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Mark as emergency access"}));
+    const mark = await screen.findByRole("alertdialog", {name: "Make ana an emergency access?"});
+    await user.click(within(mark).getByRole("button", {name: "Mark as emergency access"}));
+    expect(await screen.findByText("ana is an emergency access")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({break_glass: true});
+
+    await user.click(await screen.findByRole("button", {name: "Remove emergency access"}));
+    const unmark = await screen.findByRole("alertdialog", {name: "Remove the emergency access of ana?"});
+    await user.click(within(unmark).getByRole("button", {name: "Remove emergency access"}));
+    expect(await within(unmark).findByRole("alert")).toHaveTextContent("This is the last emergency access");
+  });
+
+  it("adds a person who signs in with SSO, without a password", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kagi/v1/users"))
+        return {body: {data: [ana], page: {has_more: false}}};
+      if (method === "GET" && path.startsWith("/api/kagi/v1/identity-providers"))
+        return {body: {data: [{name: "corp-sso", type: "oidc"}], page: {has_more: false}}};
+      if (method === "GET" && path === "/api/kagi/v1/profiles") return {body: {data: []}};
+      if (method === "POST" && path === "/api/kagi/v1/users")
+        return {status: 201, body: {...ana, user_id: "u-2", username: "bia"}};
+      return undefined;
+    });
+    renderAt(`/org/users`, buildMe(["kagi.listUsers", "kagi.createUser", "kagi.listIdentityProviders"]));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Add person"}));
+    const dialog = await screen.findByRole("dialog", {name: "Add person"});
+    await user.type(within(dialog).getByLabelText("Username"), "bia");
+    await user.type(within(dialog).getByLabelText("Email"), "bia@acme.test");
+    await user.click(await within(dialog).findByRole("radio", {name: /Sign in with SSO/}));
+    expect(within(dialog).queryByLabelText("Initial password")).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", {name: "Add person"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      username: "bia",
+      email: "bia@acme.test",
+      initial_credential: "sso",
+      profiles: [],
+    });
+  });
+});
+
 describe("the apps", () => {
   it("shows the client secret once after creating an app", async () => {
     const calls = stubFetch(({method, path}) => {

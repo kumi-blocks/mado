@@ -36,5 +36,7 @@
   "KAGI-0040": "Another organization already verified this domain. Ask Kumi support if it is yours.",
   "KAGI-0041": "This is a public email domain or a public suffix; add the organization's own domain.",
   "KAGI-0042": "The TXT record is not in the domain's DNS yet. Publish it, wait for the DNS to update and verify again.",
-  "MADO-0019": "This email's domain does not sign in through single sign-on now. Use your password, or ask your administrator."
+  "MADO-0019": "This email's domain does not sign in through single sign-on now. Use your password, or ask your administrator.",
+  "KAGI-0046": "This is the last emergency access of an organization that requires single sign-on. Mark someone else first, or stop requiring SSO.",
+  "KAGI-0045": "SSO can be required only with a provider on the console, a verified domain and an active tenant-admin marked as emergency access, with the second factor enrolled."
 }
