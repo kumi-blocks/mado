@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {PendingButton} from "@/components/PendingButton";
+import {ProblemAlert} from "@/components/ProblemAlert";
 
 interface FormDialogProps {
   label: string;
@@ -20,13 +21,20 @@ interface FormDialogProps {
   onOpenChange: (open: boolean) => void;
   pending: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  // submitLabel names what the button does; without it, the dialog's own label.
   submitLabel?: string;
+  // error is the problem of the last submit, shown at the top of the form.
+  error?: unknown;
   wide?: boolean;
   icon?: ReactNode;
-  triggerVariant?: "default" | "outline" | "destructive";
+  triggerVariant?: "default" | "outline" | "ghost";
+  triggerSize?: "default" | "sm";
+  hideTrigger?: boolean;
   children: ReactNode;
 }
 
+// FormDialog is every create and short edit form: fields stacked, the request's problem on top, Cancel and the
+// action named for what it does (DESIGN.md, part 3).
 export function FormDialog({
   label,
   description,
@@ -35,33 +43,39 @@ export function FormDialog({
   pending,
   onSubmit,
   submitLabel,
+  error,
   wide,
   icon = <PlusIcon />,
   triggerVariant = "default",
+  triggerSize = "default",
+  hideTrigger,
   children,
 }: FormDialogProps) {
   const {t} = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant={triggerVariant} size={triggerVariant === "default" ? "default" : "sm"}>
-          {icon}
-          {label}
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <Button variant={triggerVariant} size={triggerSize}>
+            {icon}
+            {label}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className={wide ? "sm:max-w-3xl" : "sm:max-w-lg"}>
         <DialogHeader>
           <DialogTitle>{label}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <form className="grid gap-4" onSubmit={onSubmit} noValidate>
+          <ProblemAlert error={error} />
           {children}
-          <DialogFooter>
+          <DialogFooter className="pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("actions.cancel")}
             </Button>
             <PendingButton type="submit" pending={pending}>
-              {submitLabel ?? t("actions.create")}
+              {submitLabel ?? label}
             </PendingButton>
           </DialogFooter>
         </form>

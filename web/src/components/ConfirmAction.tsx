@@ -1,5 +1,6 @@
 import {type ReactNode, useState} from "react";
 import {useTranslation} from "react-i18next";
+import {cn} from "cn";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -12,46 +13,79 @@ import {
 } from "@/components/ui/alert-dialog";
 import {Button} from "@/components/ui/button";
 import {PendingButton} from "@/components/PendingButton";
+import {ProblemAlert} from "@/components/ProblemAlert";
+import {leaveForLogin} from "@/queryClient";
 
 interface ConfirmActionProps {
+  // label names the action, on the button that opens the confirmation and on the one that confirms it.
   label: string;
-  description: string;
+  // title is the question the confirmation asks; without it, the label.
+  title?: string;
+  description: ReactNode;
   onConfirm: () => Promise<unknown>;
   destructive?: boolean;
   icon?: ReactNode;
+  size?: "default" | "sm";
+  variant?: "outline" | "ghost" | "default";
+  disabled?: boolean;
 }
 
-// ConfirmAction asks before an action that cannot be undone from the console.
-export function ConfirmAction({label, description, onConfirm, destructive, icon}: ConfirmActionProps) {
+// ConfirmAction asks before an action that cannot be undone, or that changes access or money. The question says
+// what happens; a failure shows inside and the confirmation stays open (DESIGN.md, part 3).
+export function ConfirmAction({
+  label,
+  title,
+  description,
+  onConfirm,
+  destructive,
+  icon,
+  size = "default",
+  variant = "outline",
+  disabled,
+}: ConfirmActionProps) {
   const {t} = useTranslation();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
 
   const confirm = async () => {
     setBusy(true);
+    setError(null);
     try {
       await onConfirm();
       setOpen(false);
-    } catch {
-      setOpen(false);
+    } catch (failure) {
+      if (!leaveForLogin(failure)) setError(failure);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setError(null);
+      }}
+    >
       <AlertDialogTrigger asChild>
-        <Button variant={destructive ? "destructive" : "outline"} size="sm">
+        <Button
+          variant={variant}
+          size={size}
+          disabled={disabled}
+          className={cn(destructive && variant !== "default" && "text-destructive hover:text-destructive")}
+        >
           {icon}
           {label}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{label}</AlertDialogTitle>
+          <AlertDialogTitle>{title ?? label}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        <ProblemAlert error={error} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{t("actions.cancel")}</AlertDialogCancel>
           <PendingButton

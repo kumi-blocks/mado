@@ -1,22 +1,33 @@
 import {type ReactNode} from "react";
+import {CircleAlert} from "lucide-react";
 import {Label} from "@/components/ui/label";
 
 interface FieldProps {
   id: string;
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
+  optional?: string;
   children: ReactNode;
 }
 
-export function Field({id, label, error, hint, children}: FieldProps) {
+// Field is a label above its control, the help under it, and the error in place of the help.
+export function Field({id, label, error, hint, optional, children}: FieldProps) {
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="grid gap-1.5" data-invalid={error ? true : undefined}>
+      <Label htmlFor={id} className="text-[13px]">
+        {label}
+        {optional && <span className="font-normal text-muted-foreground">{optional}</span>}
+      </Label>
       {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && !error && (
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && (
-        <p id={`${id}-error`} className="text-xs text-destructive">
+        <p id={`${id}-error`} role="alert" className="flex items-center gap-1 text-xs text-destructive">
+          <CircleAlert className="size-3.5 shrink-0" aria-hidden />
           {error}
         </p>
       )}

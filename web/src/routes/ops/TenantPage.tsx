@@ -20,7 +20,7 @@ import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/c
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {Textarea} from "@/components/ui/textarea";
-import {PageHeader} from "@/components/layout/Shell";
+import {PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
@@ -368,7 +368,7 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
       description={t("tenants.requestCloseHint")}
       submitLabel={t("tenants.requestClose")}
       icon={<XCircleIcon />}
-      triggerVariant="destructive"
+      triggerVariant="outline"
       open={open}
       onOpenChange={setOpen}
       pending={request.isPending}

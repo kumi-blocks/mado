@@ -34,7 +34,12 @@ export function forgetPrefilledEmail() {
 
 // signInAgain ends the session and opens the sign-in with the same email, for an action that asks for a second
 // factor the session does not have (MADO-0001, ADR 30). The forms open on the page keep their drafts for the return.
+// A second call while the first is leaving does nothing.
+let leaving = false;
+
 export function signInAgain(returnTo: string) {
+  if (leaving) return;
+  leaving = true;
   saveDrafts(returnTo);
   if (signedInEmail) {
     window.sessionStorage.setItem(prefillKey, signedInEmail);
@@ -42,7 +47,10 @@ export function signInAgain(returnTo: string) {
   void bff
     .POST("/bff/logout")
     .catch(() => undefined)
-    .finally(() => goTo(buildSignInURL(returnTo)));
+    .finally(() => {
+      goTo(buildSignInURL(returnTo));
+      leaving = false;
+    });
 }
 
 export function goTo(url: string) {
