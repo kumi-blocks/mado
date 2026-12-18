@@ -23,7 +23,6 @@ const (
 	signInAssertionHeader = "Kumi-Client-Assertion"
 	claimClientIP         = "client_ip"
 	claimUserAgent        = "user_agent"
-	codeChallengeMethod   = "S256"
 	mfaTypeApp            = "app"
 
 	pathDiscover       = "/v1/sign-in/discover"
@@ -58,12 +57,12 @@ type discoverResponse struct {
 	Passkey bool `json:"passkey"`
 }
 
+// passwordRequest carries an S256 challenge: Kagi's sign-in takes no other method.
 type passwordRequest struct {
-	Email               string `json:"email"`
-	Password            string `json:"password"`
-	CodeChallenge       string `json:"code_challenge"`
-	CodeChallengeMethod string `json:"code_challenge_method"`
-	Nonce               string `json:"nonce"`
+	Email         string `json:"email"`
+	Password      string `json:"password"`
+	CodeChallenge string `json:"code_challenge"`
+	Nonce         string `json:"nonce"`
 }
 
 type passwordChangeRequest struct {
@@ -109,8 +108,7 @@ func (c *Client) DiscoverSignIn(ctx context.Context, client domain.SignInClient,
 }
 
 func (c *Client) SignInWithPassword(ctx context.Context, r domain.PasswordSignIn) (domain.SignInStep, error) {
-	body := passwordRequest{Email: r.Email, Password: r.Password, CodeChallenge: r.CodeChallenge,
-		CodeChallengeMethod: codeChallengeMethod, Nonce: r.Nonce}
+	body := passwordRequest{Email: r.Email, Password: r.Password, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce}
 	return c.sendStep(ctx, r.Client, pathPassword, body)
 }
 
@@ -169,7 +167,11 @@ func parseClientID(clientID string) (ids.UUID, error) {
 // sendSignIn calls the sign-in API as the platform's console client, with the browser's IP and user agent inside
 // the signed assertion, so nothing on the network between the console and Kagi can change them.
 func (c *Client) sendSignIn(ctx context.Context, client domain.SignInClient, path string, body, out any) error {
-	assertion, err := c.signAssertion(ctx, signInClientID, []string{c.issuer},
+	d, err := c.discover(ctx)
+	if err != nil {
+		return err
+	}
+	assertion, err := c.signAssertion(ctx, signInClientID, []string{d.Issuer},
 		map[string]any{claimClientIP: client.IP, claimUserAgent: client.UserAgent})
 	if err != nil {
 		return err

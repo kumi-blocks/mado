@@ -3,6 +3,7 @@ package kagi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -30,6 +31,10 @@ func startSignInAPI(t *testing.T, answer func(path string) (int, any)) (*Client,
 	var calls []signInCall
 	var client *Client
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == discoveryPath {
+			writeDiscovery(w, "http://"+r.Host)
+			return
+		}
 		call := signInCall{path: r.URL.Path}
 		_ = json.NewDecoder(r.Body).Decode(&call.body)
 		set, err := client.ListClientKeys(r.Context())
@@ -90,7 +95,7 @@ func TestTheSignInCallsKagiAsTheConsoleClientWithTheBrowserInTheAssertion(t *tes
 
 	checkSignInCalls(t, *calls, []map[string]any{
 		{"email": "ana@acme.test"},
-		{"email": "ana@acme.test", "password": "pw", "code_challenge": "challenge", "code_challenge_method": "S256", "nonce": "nonce"},
+		{"email": "ana@acme.test", "password": "pw", "code_challenge": "challenge", "nonce": "nonce"},
 		{"flow_token": "flow-1", "type": "app"},
 		{"flow_token": "flow-1", "passcode": "123456"},
 	})
@@ -103,13 +108,18 @@ func checkSignInCalls(t *testing.T, calls []signInCall, want []map[string]any) {
 			t.Errorf("%s body = %s, want %s", call.path, got, toJSON(t, want[i]))
 		}
 		c := call.claims
-		if c["iss"] != "console" || c["sub"] != "console" || c["client_ip"] != "203.0.113.9" || c["user_agent"] != "Firefox" || c["jti"] == "" {
+		if c["iss"] != "console" || c["sub"] != "console" || fmt.Sprint(c["aud"]) != "[https://kagi.test]" || c["client_ip"] != "203.0.113.9" || c["user_agent"] != "Firefox" || c["jti"] == "" {
 			t.Errorf("%s claims = %v", call.path, c)
 		}
 		if exp, iat := c["exp"].(float64), c["iat"].(float64); exp-iat > time.Minute.Seconds() {
 			t.Errorf("%s assertion lives %v s", call.path, exp-iat)
 		}
 	}
+}
+
+func writeDiscovery(w http.ResponseWriter, origin string) {
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = fmt.Fprintf(w, `{"issuer":"https://kagi.test","token_endpoint":%q,"jwks_uri":%q}`, origin+"/token", origin+"/jwks")
 }
 
 func toJSON(t *testing.T, v any) string {

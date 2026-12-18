@@ -63,7 +63,7 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("POST /v1/sign-in/password", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		p, ok := k.people[body["email"]]
-		if !ok || p.password != body["password"] || body["code_challenge_method"] != "S256" {
+		if !ok || p.password != body["password"] || len(body["code_challenge"]) != 43 {
 			writeProblem(w, http.StatusUnauthorized, "KAGI-0014")
 			return
 		}
