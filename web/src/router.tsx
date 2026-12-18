@@ -8,7 +8,7 @@ import {meQuery} from "@/api/session";
 import {OverviewPage} from "@/routes/OverviewPage";
 import {ConsoleLayout} from "@/routes/ConsoleLayout";
 import {ResetPasswordPage} from "@/routes/sign-in/ResetPasswordPage";
-import {SignInPage} from "@/routes/sign-in/SignInPage";
+import {SignInPage, type SignInSearch} from "@/routes/sign-in/SignInPage";
 import {AppPage} from "@/routes/org/AppPage";
 import {AppsPage} from "@/routes/org/AppsPage";
 import {UserPage} from "@/routes/org/UserPage";
@@ -68,8 +68,11 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
   component: SignInPage,
-  validateSearch: (search: Record<string, unknown>): {return_to?: string} =>
-    typeof search.return_to === "string" ? {return_to: search.return_to} : {},
+  validateSearch: (search: Record<string, unknown>): SignInSearch => ({
+    ...(typeof search.return_to === "string" && {return_to: search.return_to}),
+    ...(search.sso === "continue" && {sso: "continue" as const}),
+    ...(typeof search.sso_error === "string" && {sso_error: search.sso_error}),
+  }),
 });
 
 // The reset link of the email carries its token in the fragment, which the page reads (ADR 30 phase B).

@@ -195,6 +195,117 @@ describe("the sign-in of the console", () => {
   });
 });
 
+describe("the sign-in through the organization's identity provider", () => {
+  const acme = {id: "corp-sso", display_name: "Acme SSO"};
+
+  it("sends the browser to the provider from its button and keeps the password next to it", async () => {
+    const assign = stubLocation();
+    const {calls} = answerSignIn({
+      discover: {body: {password: true, sso: acme, passkey: false}},
+      "sso/start": {body: {authorize_url: "https://idp.acme.test/authorize?state=s"}},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    expect(await screen.findByRole("heading", {level: 1, name: "Continue to your organization"})).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Continue with Acme SSO"}));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://idp.acme.test/authorize?state=s"));
+    expect(readPosts(calls)).toEqual([
+      ["/bff/sign-in/discover", {email}, "login-csrf-1"],
+      ["/bff/sign-in/sso/start", undefined, "login-csrf-1"],
+    ]);
+  });
+
+  it("keeps the password behind the emergency access when the organization requires SSO", async () => {
+    stubLocation();
+    const {calls} = answerSignIn({
+      discover: {body: {password: false, sso: acme, passkey: false, password_reset: true}},
+      password: {body: {next: "mfa", methods: ["app"]}},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    expect(await screen.findByRole("button", {name: "Continue with Acme SSO"})).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Emergency access with password"}));
+    await user.type(screen.getByLabelText("Password"), "break-glass");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+    expect(await screen.findByLabelText("Code from the app")).toBeInTheDocument();
+    expect(readPosts(calls).map(([path]) => path)).toEqual(["/bff/sign-in/discover", "/bff/sign-in/password"]);
+  });
+
+  it("says why the provider's return failed without saying which check", async () => {
+    stubLocation();
+    answerSignIn({});
+    renderAt("/sign-in?sso_error=failed");
+    expect(await screen.findByText(/did not sign you in to the console/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  it("says a domain whose single sign-on is gone", async () => {
+    stubLocation();
+    answerSignIn({
+      discover: {body: {password: true, sso: acme, passkey: false}},
+      "sso/start": {
+        status: 409,
+        body: {code: "MADO-0019", title: "The email's domain has no single sign-on", status: 409},
+      },
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Continue"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.click(await screen.findByRole("button", {name: "Continue with Acme SSO"}));
+    expect(await screen.findByText(/does not sign in through single sign-on now/)).toBeInTheDocument();
+  });
+
+  it("goes on with the second factor after the provider, with the flow's CSRF token", async () => {
+    const assign = stubLocation();
+    const calls = stubFetch(({method, path}) => {
+      if (method === "GET" && path === "/bff/sign-in/flow") {
+        return {body: {stage: "mfa_setup", email, csrf_token: "resumed-csrf", return_to: "/ledger"}};
+      }
+      if (path === "/bff/sign-in/mfa/setup")
+        return {body: {secret: "S", otpauth_url: "otpauth://totp/Kumi:nova?secret=S"}};
+      if (path === "/bff/sign-in/mfa/confirm")
+        return {body: {next: "done", recovery_codes: ["rec-1"], return_to: "/ledger"}};
+      return undefined;
+    });
+    renderAt("/sign-in?sso=continue");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Show the QR code"}));
+    await user.type(await screen.findByLabelText("Code from the app"), "123456");
+    await user.click(screen.getByRole("button", {name: "Verify"}));
+    await user.click(await screen.findByRole("button", {name: "Continue to the console"}));
+    expect(assign).toHaveBeenCalledWith("/ledger");
+    expect(calls.some((c) => c.path.startsWith("/bff/sign-in?") || c.path === "/bff/sign-in")).toBe(false);
+    expect(readPosts(calls)).toEqual([
+      ["/bff/sign-in/mfa/setup", undefined, "resumed-csrf"],
+      ["/bff/sign-in/mfa/confirm", {passcode: "123456"}, "resumed-csrf"],
+    ]);
+  });
+
+  it("starts over when the sign-in the provider returned to is gone", async () => {
+    stubLocation();
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/bff/sign-in/flow") {
+        return {status: 400, body: {code: "MADO-0011", title: "Sign-in expired, start again", status: 400}};
+      }
+      if (method === "GET" && path.startsWith("/bff/sign-in")) return {body: {csrf_token: "login-csrf"}};
+      return undefined;
+    });
+    renderAt("/sign-in?sso=continue");
+    expect(await screen.findByText(/took too long or was opened in another tab/)).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((c) => c.method === "GET" && c.path === "/bff/sign-in")).toBe(true));
+  });
+});
+
 describe("the password reset of the console", () => {
   it("emails the link only when the installation sends them and says the same for every email", async () => {
     stubLocation();

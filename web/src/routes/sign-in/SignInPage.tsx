@@ -3,10 +3,12 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useSearch} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {QRCodeSVG} from "qrcode.react";
-import {Check, Copy, MailCheck, RotateCcw, ShieldAlert, Smartphone} from "lucide-react";
+import {Check, Copy, LogIn, MailCheck, RotateCcw, ShieldAlert, Smartphone} from "lucide-react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
+import {Separator} from "@/components/ui/separator";
+import {Skeleton} from "@/components/ui/skeleton";
 import {CopyField} from "@/components/CopyField";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
@@ -19,17 +21,28 @@ import {
   discoverSignIn,
   type MFASetup,
   requestPasswordReset,
+  resumeSignInQuery,
   type SignInMethods,
   type SignInStep,
+  type SSOProvider,
   startMFASetup,
   startSignInQuery,
+  startSSOSignIn,
   submitPassword,
   verifyMFA,
 } from "./steps";
 
 export const SIGN_IN_EXPIRED = "MADO-0011";
 
+export interface SignInSearch {
+  return_to?: string;
+  sso?: "continue";
+  sso_error?: string;
+}
+
 type Stage = "email" | "password" | "forgot" | "forgot_sent" | SignInStep["next"];
+
+type ResumedStage = Extract<Stage, "mfa" | "mfa_setup">;
 
 const stageTexts = {
   email: {title: "title", description: "subtitle"},
@@ -42,24 +55,59 @@ const stageTexts = {
   done: {title: "recovery.title", description: undefined},
 } as const;
 
-// SignInPage is the console's own sign-in, the same address for every organization: the email, the password, the
-// change of a temporary password, the enrollment of the TOTP and the second factor (ADR 30). Kagi finds the
-// organization from the email; the browser only ever holds the login cookie.
+const ssoErrors = new Set(["failed", "expired", "unavailable", "address", "locked"]);
+
+// SignInPage is the console's own sign-in, the same address for every organization: the email, then the
+// organization's identity provider or the password, the change of a temporary password, the enrollment of the TOTP
+// and the second factor (ADR 30, ADR 34). Kagi finds the organization from the email; the browser only ever holds
+// the login cookie. Back from the provider, the page goes on with the second factor the BFF left the sign-in at.
 export function SignInPage() {
+  const search: SignInSearch = useSearch({strict: false});
+  if (search.sso === "continue") return <ResumedSignIn />;
+  return <SignInFlow returnTo={search.return_to ?? ""} ssoError={search.sso_error} />;
+}
+
+function ResumedSignIn() {
   const {t} = useTranslation("signIn");
-  const search: {return_to?: string} = useSearch({strict: false});
-  const returnTo = search.return_to ?? "";
+  const resumed = useQuery(resumeSignInQuery);
+  if (resumed.isPending) {
+    return (
+      <SignInCard title={t("sso.resuming")}>
+        <Skeleton className="h-24 w-full" />
+      </SignInCard>
+    );
+  }
+  const flow = resumed.data;
+  if (flow && (flow.stage === "mfa" || flow.stage === "mfa_setup")) {
+    return <SignInFlow returnTo={flow.return_to} resumed={{stage: flow.stage, email: flow.email ?? ""}} />;
+  }
+  return <SignInFlow returnTo="" ssoError="expired" />;
+}
+
+function SignInFlow({
+  returnTo,
+  ssoError,
+  resumed,
+}: {
+  returnTo: string;
+  ssoError?: string;
+  resumed?: {stage: ResumedStage; email: string};
+}) {
+  const {t} = useTranslation("signIn");
   const queryClient = useQueryClient();
-  const started = useQuery(startSignInQuery(returnTo));
-  const [stage, setStage] = useState<Stage>("email");
-  const [email, setEmail] = useState(readPrefilledEmail);
-  const [canReset, setCanReset] = useState(false);
+  const [fresh, setFresh] = useState(!resumed);
+  const started = useQuery({...startSignInQuery(returnTo), enabled: fresh});
+  const [stage, setStage] = useState<Stage>(resumed?.stage ?? "email");
+  const [email, setEmail] = useState(() => resumed?.email || readPrefilledEmail());
+  const [methods, setMethods] = useState<SignInMethods | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [restarted, setRestarted] = useState(false);
+  const [providerError, setProviderError] = useState(ssoError && (ssoErrors.has(ssoError) ? ssoError : "failed"));
 
   const restart = () => {
     setStage("email");
     setRestarted(true);
+    setFresh(true);
     void queryClient.resetQueries({queryKey: startSignInQuery(returnTo).queryKey});
   };
 
@@ -91,10 +139,11 @@ export function SignInPage() {
         email={email}
         ready={started.isSuccess}
         onError={onError}
-        onDone={(typed, methods) => {
+        onDone={(typed, found) => {
           setEmail(typed);
-          setCanReset(methods.password_reset);
+          setMethods(found);
           setRestarted(false);
+          setProviderError(undefined);
           setStage("password");
         }}
       />
@@ -103,10 +152,12 @@ export function SignInPage() {
     body = (
       <PasswordStep
         email={email}
+        provider={methods?.sso ?? undefined}
+        emergencyOnly={methods?.password === false}
         onDone={advance}
         onError={onError}
         onBack={() => setStage("email")}
-        onForgot={canReset ? () => setStage("forgot") : undefined}
+        onForgot={methods?.password_reset ? () => setStage("forgot") : undefined}
       />
     );
   } else if (stage === "forgot") {
@@ -130,20 +181,26 @@ export function SignInPage() {
     body = <RecoveryCodes codes={recoveryCodes} onDone={() => goTo(returnTo || "/")} />;
   }
 
-  const texts = stageTexts[stage];
+  const texts =
+    stage === "password" && methods?.sso ? {title: "sso.title", description: "sso.hint"} : stageTexts[stage];
+  let notice: ReactNode = null;
+  if (restarted) {
+    notice = (
+      <Alert>
+        <RotateCcw />
+        <AlertDescription>{t("restarted")}</AlertDescription>
+      </Alert>
+    );
+  } else if (providerError && stage === "email") {
+    notice = (
+      <Alert variant="destructive">
+        <ShieldAlert />
+        <AlertDescription>{t(`sso.errors.${providerError}`)}</AlertDescription>
+      </Alert>
+    );
+  }
   return (
-    <SignInCard
-      title={t(texts.title)}
-      description={texts.description && t(texts.description)}
-      notice={
-        restarted && (
-          <Alert>
-            <RotateCcw />
-            <AlertDescription>{t("restarted")}</AlertDescription>
-          </Alert>
-        )
-      }
-    >
+    <SignInCard title={t(texts.title)} description={texts.description && t(texts.description)} notice={notice}>
       {body}
     </SignInCard>
   );
@@ -257,17 +314,30 @@ function EmailStep({
   );
 }
 
+// PasswordStep is the step after the email. With the organization's identity provider it shows its button first;
+// when the organization requires it, the password is the emergency access behind a discreet link, shown for every
+// email of the domain so it never tells who has the emergency access (ADR 34, point 4).
 function PasswordStep({
   email,
+  provider,
+  emergencyOnly,
   onBack,
   onForgot,
   ...props
-}: StepProps & {email: string; onBack: () => void; onForgot?: () => void}) {
+}: StepProps & {
+  email: string;
+  provider?: SSOProvider;
+  emergencyOnly: boolean;
+  onBack: () => void;
+  onForgot?: () => void;
+}) {
   const {t} = useTranslation("signIn");
   const [password, setPassword] = useState("");
+  const [emergency, setEmergency] = useState(false);
   const step = useStep(submitPassword, props);
+  const showPassword = !provider || !emergencyOnly || emergency;
   return (
-    <form className="grid gap-4" onSubmit={(e) => submit(e, () => step.mutate(password))}>
+    <div className="grid gap-4">
       <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/50 px-3 py-2">
         <span className="grid min-w-0">
           <span className="text-xs text-muted-foreground">{t("passwordSubtitle")}</span>
@@ -277,26 +347,75 @@ function PasswordStep({
           {t("notYou")}
         </Button>
       </div>
-      <ProblemAlert error={step.error} />
-      <Field id="password" label={t("password")}>
-        <Input
-          id="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </Field>
-      <PendingButton type="submit" className="w-full" pending={step.isPending} disabled={!password}>
-        {t("signIn")}
-      </PendingButton>
-      {onForgot && (
-        <Button type="button" variant="link" size="sm" className="justify-self-center" onClick={onForgot}>
-          {t("forgot.link")}
+      {provider && <ProviderButton provider={provider} onError={props.onError} />}
+      {provider && showPassword && (
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <Separator className="flex-1" />
+          {emergencyOnly ? t("sso.emergencyTitle") : t("sso.or")}
+          <Separator className="flex-1" />
+        </div>
+      )}
+      {showPassword ? (
+        <form className="grid gap-4" onSubmit={(e) => submit(e, () => step.mutate(password))}>
+          <ProblemAlert error={step.error} />
+          <Field id="password" label={t("password")}>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <PendingButton
+            type="submit"
+            variant={provider ? "outline" : "default"}
+            className="w-full"
+            pending={step.isPending}
+            disabled={!password}
+          >
+            {t("signIn")}
+          </PendingButton>
+          {onForgot && (
+            <Button type="button" variant="link" size="sm" className="justify-self-center" onClick={onForgot}>
+              {t("forgot.link")}
+            </Button>
+          )}
+        </form>
+      ) : (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="justify-self-center text-muted-foreground"
+          onClick={() => setEmergency(true)}
+        >
+          {t("sso.emergency")}
         </Button>
       )}
-    </form>
+    </div>
+  );
+}
+
+// ProviderButton asks the BFF for the provider's address and sends the browser there; the provider sends it back to
+// the console's /bff/sso/callback.
+function ProviderButton({provider, onError}: {provider: SSOProvider; onError: (error: unknown) => void}) {
+  const {t} = useTranslation("signIn");
+  const start = useMutation({
+    mutationFn: startSSOSignIn,
+    onSuccess: ({authorize_url}) => goTo(authorize_url),
+    onError,
+  });
+  const leaving = start.isPending || start.isSuccess;
+  return (
+    <div className="grid gap-3">
+      <ProblemAlert error={start.error} />
+      <PendingButton type="button" className="w-full" pending={leaving} onClick={() => start.mutate()}>
+        {!leaving && <LogIn />}
+        {t("sso.continue", {name: provider.display_name})}
+      </PendingButton>
+    </div>
   );
 }
 

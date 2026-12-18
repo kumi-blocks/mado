@@ -6,6 +6,7 @@ import type {components} from "@/api/schema/mado";
 export type SignInStep = components["schemas"]["SignInStepBody"];
 export type MFASetup = components["schemas"]["MFASetupOutputBody"];
 export type SignInMethods = components["schemas"]["DiscoverOutputBody"];
+export type SSOProvider = components["schemas"]["SSOBody"];
 
 // startSignInQuery opens the sign-in in this browser: the BFF sets the login cookie and answers the CSRF token every
 // step must carry (ADR 30, point 4).
@@ -21,6 +22,25 @@ export function startSignInQuery(returnTo: string) {
     gcTime: 0,
     retry: false,
   });
+}
+
+// resumeSignInQuery picks up the sign-in of the login cookie after the identity provider sent the browser back: its
+// stage and the CSRF token of its next steps (ADR 34, point 1).
+export const resumeSignInQuery = queryOptions({
+  queryKey: ["bff", "sign-in-flow"],
+  queryFn: async () => {
+    const flow = await readData(bff.GET("/bff/sign-in/flow"));
+    setCSRFToken(flow.csrf_token);
+    return flow;
+  },
+  staleTime: Infinity,
+  gcTime: 0,
+  retry: false,
+});
+
+// startSSOSignIn answers the address of the organization's identity provider; the page sends the browser there.
+export function startSSOSignIn() {
+  return readData(bff.POST("/bff/sign-in/sso/start"));
 }
 
 export function discoverSignIn(email: string) {

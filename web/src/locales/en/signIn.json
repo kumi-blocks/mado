@@ -73,5 +73,21 @@
     "again": "Ask for a new link",
     "restarted": "The page waited too long. Set the password again."
   },
-  "restarted": "The sign-in expired. Start again with your email."
+  "restarted": "The sign-in expired. Start again with your email.",
+  "sso": {
+    "title": "Continue to your organization",
+    "hint": "Your organization signs you in through its own identity provider.",
+    "continue": "Continue with {{name}}",
+    "or": "or with your password",
+    "emergency": "Emergency access with password",
+    "emergencyTitle": "Emergency access",
+    "resuming": "Back from your organization",
+    "errors": {
+      "failed": "Your organization's identity provider did not sign you in to the console. Use the account of your work email, or ask your administrator to invite you.",
+      "expired": "The sign-in through your organization took too long or was opened in another tab. Start again with your email.",
+      "unavailable": "The console could not finish the sign-in with your organization's provider. Try again in a moment.",
+      "address": "Your organization does not allow signing in from this address. Ask an administrator to add it to the IP allowlist.",
+      "locked": "Too many attempts. Wait a few minutes and try again."
+    }
+  }
 }
