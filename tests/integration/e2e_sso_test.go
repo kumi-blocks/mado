@@ -97,10 +97,11 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.fill(t, "#email", ana.readEmail())
 		b.clickButton(t, "Continue")
 		b.clickButton(t, "Continue with "+ssoDisplayName)
-		b.clickButton(t, "Show the QR code")
-		if location := b.readLocation(t); !strings.HasPrefix(location, madoURL+"/sign-in") || strings.Contains(location, "code=") {
+		b.waitPathPrefix(t, madoURL+"/sign-in?sso=continue")
+		if location := b.readLocation(t); strings.Contains(location, "code=") {
 			t.Errorf("back from the provider the browser is at %s", location)
 		}
+		b.clickButton(t, "Show the QR code")
 		anaCodes := &totpCodes{secret: b.readValue(t, `input[aria-label="Setup key"]`)}
 		b.shot(t, "31-sso-mfa-setup")
 		b.fill(t, "#passcode", anaCodes.readFresh(t))
@@ -120,6 +121,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.fill(t, "#email", "bia@acme.test")
 		b.clickButton(t, "Continue")
 		b.clickButton(t, "Continue with "+ssoDisplayName)
+		b.waitPathPrefix(t, madoURL+"/sign-in?sso_error=failed")
 		b.waitText(t, "Your organization's identity provider did not sign you in to the console.")
 		b.shot(t, "33-sso-refused")
 	})
