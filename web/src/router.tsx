@@ -22,6 +22,8 @@ import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {PlansPage} from "@/routes/ops/PlansPage";
+import {PlanPage} from "@/routes/ops/PlanPage";
+import {PlanVersionPage} from "@/routes/ops/PlanVersionPage";
 import {SigningKeysPage} from "@/routes/ops/SigningKeysPage";
 import {RegistryPage} from "@/routes/ops/RegistryPage";
 import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
@@ -182,6 +184,12 @@ const opsTenantRoute = createRoute({
   component: TenantPage,
 });
 const plansRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/plans", component: PlansPage});
+const planRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/plans/$planId", component: PlanPage});
+const planVersionRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/plans/$planId/new-version",
+  component: PlanVersionPage,
+});
 const clientPeopleRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/ops/people",
@@ -237,6 +245,8 @@ export const routeTree = rootRoute.addChildren([
     opsTenantRoute,
     clientPeopleRoute,
     plansRoute,
+    planRoute,
+    planVersionRoute,
     registryRoute,
     signingKeysRoute,
     trailRoute,

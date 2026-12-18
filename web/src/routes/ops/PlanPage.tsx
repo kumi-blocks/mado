@@ -1,0 +1,213 @@
+import {useState} from "react";
+import {useQuery} from "@tanstack/react-query";
+import {Link, useParams} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
+import {useTranslation} from "react-i18next";
+import {Layers, Package, Plus} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Skeleton} from "@/components/ui/skeleton";
+import {DataTable} from "@/components/data/DataTable";
+import {DetailList} from "@/components/data/DetailList";
+import {EmptyState} from "@/components/data/EmptyState";
+import {Section} from "@/components/data/Section";
+import {StatusBadge} from "@/components/data/StatusBadge";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
+import {formatDate} from "@/components/Field";
+import {ProblemAlert} from "@/components/ProblemAlert";
+import {canCall, useMe} from "@/api/session";
+import {type PlanVersion, planQuery, type ProductTerms} from "./queries";
+
+interface ProductRow {
+  name: string;
+  terms: ProductTerms;
+}
+
+function readLimits(limits: Record<string, number>): string {
+  return Object.entries(limits)
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([name, value]) => `${name} ${value}`)
+    .join(", ");
+}
+
+function buildTermsColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
+  return [
+    {accessorKey: "name", header: t("tenants.product"), enableSorting: true, meta: {mono: true}},
+    {
+      id: "rps",
+      accessorFn: (row) => row.terms.rate.rps,
+      header: t("tenants.rate"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+    {id: "burst", accessorFn: (row) => row.terms.rate.burst, header: t("tenants.burst"), meta: {align: "right"}},
+    {
+      id: "limits",
+      accessorFn: (row) => readLimits(row.terms.resource_limits),
+      header: t("plans.limits"),
+      meta: {mono: true, className: "text-xs"},
+      cell: ({getValue}) => getValue<string>() || <span className="text-muted-foreground">{t("plans.none")}</span>,
+    },
+    {
+      id: "meters",
+      header: t("plans.meters"),
+      cell: ({row}) => {
+        const meters = row.original.terms.meters ?? [];
+        if (meters.length === 0) return <span className="text-muted-foreground">{t("plans.none")}</span>;
+        return (
+          <span className="grid gap-0.5">
+            {meters.map((meter) => (
+              <span key={meter.name} className="text-xs">
+                <code className="font-mono">{meter.name}</code>{" "}
+                {t("plans.meterTerms", {included: meter.included, policy: t(`plans.quota.${meter.quota_policy}`)})}
+              </span>
+            ))}
+          </span>
+        );
+      },
+    },
+  ];
+}
+
+function buildVersionColumns(t: TFunction<"ops">): ColumnDef<PlanVersion>[] {
+  return [
+    {accessorKey: "version", header: t("plans.version"), enableSorting: true, meta: {align: "right"}},
+    {
+      id: "products",
+      accessorFn: (version) => Object.keys(version.products).toSorted().join(", "),
+      header: t("plans.products"),
+      meta: {mono: true},
+    },
+    {
+      accessorKey: "created_at",
+      header: t("plans.createdAt"),
+      enableSorting: true,
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) => formatDate(row.original.created_at),
+    },
+  ];
+}
+
+// PlanPage is one plan: its versions, which never change once published, and what the one picked gives each
+// product. A new version starts from the latest (ADR 32, point 1; ADR 04).
+export function PlanPage() {
+  const {t} = useTranslation("ops");
+  const me = useMe();
+  const {planId} = useParams({from: "/console/ops/plans/$planId"});
+  const {data: plan, error, isPending, refetch} = useQuery(planQuery(planId));
+  const [picked, setPicked] = useState("");
+  const back = <BackLink to="/ops/plans" label={t("plans.title")} />;
+
+  if (isPending) {
+    return (
+      <div className="grid gap-6" aria-busy>
+        <Skeleton className="h-12 w-72" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <>
+        <PageHeader back={back} title={t("plans.title")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} />
+      </>
+    );
+  }
+
+  const versions = plan.versions ?? [];
+  const latest = versions.at(-1);
+  const shown = versions.find((version) => String(version.version) === picked) ?? latest;
+  const products: ProductRow[] = shown ? Object.entries(shown.products).map(([name, terms]) => ({name, terms})) : [];
+  const canPublish = canCall(me, "kanri.createPlanVersion");
+  const newVersion = canPublish && (
+    <Button asChild>
+      <Link to="/ops/plans/$planId/new-version" params={{planId}}>
+        <Plus />
+        {t("plans.newVersion")}
+      </Link>
+    </Button>
+  );
+
+  return (
+    <>
+      <PageHeader
+        back={back}
+        title={plan.name}
+        subtitle={<span className="font-mono text-[13px]">{plan.id}</span>}
+        badges={
+          latest ? (
+            <StatusBadge tone="info">{t("plans.versionBadge", {version: latest.version})}</StatusBadge>
+          ) : (
+            <StatusBadge tone="warning">{t("plans.noVersion")}</StatusBadge>
+          )
+        }
+        actions={newVersion}
+      />
+      <div className="grid gap-8">
+        <DetailList
+          items={[
+            {label: t("plans.id"), value: plan.id, copy: plan.id},
+            {label: t("plans.name"), value: plan.name},
+            {label: t("plans.latestVersion"), value: plan.latest_version || t("plans.noVersion")},
+            {label: t("plans.createdAt"), value: formatDate(plan.created_at)},
+          ]}
+        />
+        {shown ? (
+          <>
+            <Section
+              title={t("plans.terms", {version: shown.version})}
+              description={t("plans.termsHint")}
+              actions={
+                versions.length > 1 && (
+                  <Select value={String(shown.version)} onValueChange={setPicked}>
+                    <SelectTrigger aria-label={t("plans.pickVersion")} className="w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {versions.toReversed().map((version) => (
+                        <SelectItem key={version.version} value={String(version.version)}>
+                          {t("plans.versionBadge", {version: version.version})}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )
+              }
+            >
+              <DataTable
+                label={t("plans.terms", {version: shown.version})}
+                columns={buildTermsColumns(t)}
+                data={products}
+                isPending={false}
+                getRowId={(row) => row.name}
+                initialSort={[{id: "name", desc: false}]}
+                empty={<EmptyState icon={Package} title={t("plans.noProducts")} />}
+              />
+            </Section>
+            <Section title={t("plans.versions")} description={t("plans.versionsHint")}>
+              <DataTable
+                label={t("plans.versions")}
+                columns={buildVersionColumns(t)}
+                data={versions}
+                isPending={false}
+                getRowId={(version) => String(version.version)}
+                initialSort={[{id: "version", desc: true}]}
+                empty={<EmptyState icon={Layers} title={t("plans.noVersions")} />}
+              />
+            </Section>
+          </>
+        ) : (
+          <EmptyState
+            icon={Layers}
+            title={t("plans.noVersions")}
+            description={t("plans.noVersionsHint")}
+            action={newVersion}
+          />
+        )}
+      </div>
+    </>
+  );
+}

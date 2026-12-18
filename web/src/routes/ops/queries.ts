@@ -32,6 +32,33 @@ export const plansQuery = queryOptions({
   queryFn: () => readData(kanri.GET("/kanri/v1/plans")),
 });
 
+export type PlanDetail = components["schemas"]["PlanDetailOutputBody"];
+export type PlanVersion = components["schemas"]["VersionBody"];
+export type ProductTerms = components["schemas"]["ProductTerms"];
+export type Meter = components["schemas"]["Meter"];
+export type NewPlan = components["schemas"]["CreatePlanInputBody"];
+export type NewPlanVersion = components["schemas"]["CreateVersionInputBody"];
+
+export function planQuery(planId: string) {
+  return queryOptions({
+    queryKey: ["kanri", "plans", planId],
+    queryFn: () => readData(kanri.GET("/kanri/v1/plans/{plan_id}", {params: {path: {plan_id: planId}}})),
+  });
+}
+
+export function createPlan(body: NewPlan, idempotencyKey: string) {
+  return readData(kanri.POST("/kanri/v1/plans", {params: {header: {"Idempotency-Key": idempotencyKey}}, body}));
+}
+
+export function createPlanVersion(planId: string, body: NewPlanVersion, idempotencyKey: string) {
+  return readData(
+    kanri.POST("/kanri/v1/plans/{plan_id}/versions", {
+      params: {path: {plan_id: planId}, header: {"Idempotency-Key": idempotencyKey}},
+      body,
+    }),
+  );
+}
+
 export type Onboarding = KagiSchemas["OnboardingBody"];
 export type OnboardingStatus = Onboarding["status"];
 export type NewOnboarding = KagiSchemas["CreateOnboardingPersonInputBody"];
