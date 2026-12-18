@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/moby/moby/api/types/container"
 	"github.com/pquerna/otp/totp"
@@ -124,6 +125,15 @@ func (b *e2eBrowser) readText(t *testing.T) string {
 	var text string
 	b.run(t, chromedp.Evaluate(`document.body ? document.body.innerText : ""`, &text))
 	return text
+}
+
+// readSignedInName answers the name /bff/me read from Kagi's ID token, the name claim of the console app (ADR 27).
+func (b *e2eBrowser) readSignedInName(t *testing.T) string {
+	t.Helper()
+	var name string
+	b.run(t, chromedp.Evaluate(`fetch("/bff/me").then((r) => r.json()).then((me) => me.user.name)`, &name,
+		func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	return name
 }
 
 func (b *e2eBrowser) readLocation(t *testing.T) string {

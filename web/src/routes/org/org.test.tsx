@@ -5,10 +5,7 @@ import {buildMe, renderAt, stubFetch, TENANT} from "@/test/render";
 
 const catalog = {
   modules: [{module: "kagi", block: "kagi", scopes: [{name: "kagi:users:read", description: "Read people"}]}],
-  profiles: [
-    {name: "admin", description: "Everything", scopes: ["kagi:users:read"]},
-    {name: "platform-operator", description: "Runs the platform", scopes: ["kanri:tenants:write"]},
-  ],
+  profiles: [{name: "admin", description: "Everything", scopes: ["kagi:users:read"]}],
 };
 
 const ana = {
@@ -54,7 +51,6 @@ describe("the team", () => {
     await user.type(within(dialog).getByLabelText("Initial password"), "a-long-password-1");
     await user.click(within(dialog).getByRole("button", {name: "Profiles"}));
     expect(await screen.findByRole("option", {name: /admin/})).toBeInTheDocument();
-    expect(screen.queryByRole("option", {name: /platform-operator/})).not.toBeInTheDocument();
     await user.click(screen.getByRole("option", {name: /admin/}));
     await user.keyboard("{Escape}");
     await user.click(within(dialog).getByRole("button", {name: "Create"}));

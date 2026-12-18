@@ -51,13 +51,12 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		t.Fatal(err)
 	}
 	madoURL := fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port)
-	k := startKagi(ctx, t, source, []string{madoURL + "/bff/callback", madoURL + "/"})
+	k := startKagi(ctx, t, source, []string{madoURL + "/bff/callback", madoURL + "/"}, madoURL+"/bff/jwks")
 	products := startE2EProducts(t, k.url, []string{"kura", "nagare"})
 
 	tenant := ids.NewV7()
 	admin := kagiPerson{username: "ana", password: "Acme-" + ids.NewV7().String()[:18], name: "Ana Admin"}
 	k.provisionTenant(t, tenant, []string{"kura", "nagare"}, admin, e2eAdminScopes)
-	k.trustConsoleKeys(ctx, t, tenant, madoURL+"/bff/jwks")
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 
 	b := startBrowser(ctx, t)
@@ -77,6 +76,9 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.waitPathPrefix(t, console)
 		b.waitText(t, "Contracted")
 		b.shot(t, "03-console-overview")
+		if name := b.readSignedInName(t); name != admin.name {
+			t.Fatalf("the console's ID token names the admin %q, want %q", name, admin.name)
+		}
 	})
 
 	t.Run("the admin manages the team and the apps in Kagi", func(t *testing.T) {

@@ -5,7 +5,6 @@ import {Label} from "@/components/ui/label";
 import {Skeleton} from "@/components/ui/skeleton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {MultiSelect} from "@/components/Picker";
-import {useMe} from "@/api/session";
 import {scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
@@ -18,19 +17,22 @@ interface PickerProps {
   disabled?: boolean;
 }
 
-const platformProfile = "platform-operator";
-
-// ProfilePicker offers the profiles of Kagi's catalog that fit the area: platform-operator only in the platform
-// tenant (ADR 24, section 13.4). A person who already has it keeps it on screen, so it can be taken away.
+// ProfilePicker offers the profiles Kagi lists for the tenant: Kagi leaves out the platform-only ones outside the
+// platform tenant (ADR 26). A profile the person still has but Kagi no longer offers stays, so it can be taken away.
 export function ProfilePicker({value, onChange, disabled}: PickerProps) {
   const {t} = useTranslation("org");
-  const me = useMe();
   const {data, error, isPending} = useQuery(scopeCatalogQuery);
   if (isPending) return <Skeleton className="h-9 w-full" />;
   if (error) return <ProblemAlert error={error} />;
-  const options = (data.profiles ?? [])
-    .filter((profile) => me.area === "platform" || profile.name !== platformProfile || value.includes(profile.name))
-    .map((profile) => ({value: profile.name, label: profile.name, description: profile.description}));
+  const offered = (data.profiles ?? []).map((profile) => ({
+    value: profile.name,
+    label: profile.name,
+    description: profile.description,
+  }));
+  const kept = value
+    .filter((name) => !offered.some((option) => option.value === name))
+    .map((name) => ({value: name, label: name}));
+  const options = [...offered, ...kept];
   return (
     <MultiSelect
       id="profiles"

@@ -68,8 +68,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "yarn"
+          cache-dependency-path: kagi/web/yarn.lock
       - name: Kagi's login pages
-        run: cd kagi/web && bun install
+        run: cd kagi/web && yarn install --frozen-lockfile
       - name: Console in a browser against Kagi
         run: make -C mado web e2e KAGI_DIR=${{ github.workspace }}/kagi
         env:

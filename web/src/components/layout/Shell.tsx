@@ -15,8 +15,9 @@ export function Shell({children}: {children: ReactNode}) {
   const me = useMe();
   const {tenant} = useParams({strict: false});
   const menu = buildMenu(me);
-  const personName = usePersonName(me, me.user.subject);
-  const name = personName || (me.user.name !== me.user.subject ? me.user.name : "") || t("session.someone");
+  const tokenName = me.user.name !== me.user.subject ? me.user.name : "";
+  const personName = usePersonName(me, tokenName ? "" : me.user.subject);
+  const name = tokenName || personName || t("session.someone");
 
   const signOut = async () => {
     try {

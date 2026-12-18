@@ -38,7 +38,6 @@ const (
 type realKagi struct {
 	url      string
 	platform ids.UUID
-	casdoor  pgtest.Database
 	log      string
 }
 
@@ -71,7 +70,7 @@ func buildKagiWeb(t *testing.T, source string) string {
 	return out
 }
 
-func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirects []string) *realKagi {
+func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirects []string, consoleJWKS string) *realKagi {
 	t.Helper()
 	web := buildKagiWeb(t, source)
 	broker, err := kafkatest.Start(ctx)
@@ -114,7 +113,7 @@ func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirect
 	}
 	keysDir := writeKagiKeys(t, dir)
 
-	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), casdoor: casdoor, log: filepath.Join(dir, "kagi.log")}
+	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log")}
 	cmd := exec.Command(binary)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(),
@@ -134,6 +133,7 @@ func startKagi(ctx context.Context, t *testing.T, source string, consoleRedirect
 		"KAFKA_BROKERS="+strings.Join(broker.Seeds, ","),
 		"KAGI_PLATFORM_ADMIN_SECRET="+kagiPlatformToken,
 		"KAGI_CONSOLE_REDIRECT_URIS="+strings.Join(consoleRedirects, ","),
+		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
 		"KAGI_MESSAGING_PRIVATE_HOSTS=true",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
 		"KAGI_BOOTSTRAP_ADMIN_EMAIL=root@example.com",
@@ -238,18 +238,6 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
 		"email": admin.username + "@acme.test", "password": admin.password, "profiles": []string{"tenant-admin"}, "scopes": scopes})
 	k.callAPI(t, tenantToken, http.MethodPost, "/v1/users", person, http.StatusCreated, nil)
-}
-
-// trustConsoleKeys points the tenant's console app at the console's JWKS, the private_key_jwt registration that
-// Kagi does not make yet (ADR 24, section 2).
-func (k *realKagi) trustConsoleKeys(ctx context.Context, t *testing.T, tenant ids.UUID, jwksURI string) {
-	t.Helper()
-	clientID := tenant.String() + ".console"
-	credentials := toJSON(t, []map[string]string{{"issuer": clientID, "subject": clientID, "jwksUri": jwksURI}})
-	update := fmt.Sprintf(`UPDATE application SET federated_credentials = '%s' WHERE client_id = '%s'`, credentials, clientID)
-	if err := k.casdoor.Exec(ctx, update); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func writeKagiKeys(t *testing.T, dir string) string {

@@ -308,7 +308,7 @@ export interface paths {
         };
         /**
          * Get the scope catalog and the profiles
-         * @description Any token of a usable tenant may read it.
+         * @description Any token of a usable tenant may read it. A customer tenant does not see the platform-only scopes and profiles.
          */
         get: operations["getScopeCatalog"];
         put?: never;
@@ -631,6 +631,8 @@ export interface components {
         ProfileBody: {
             description: string;
             name: string;
+            /** @description Has a platform-only scope, so it is granted only in the platform tenant */
+            platform_only: boolean;
             scopes: string[] | null;
         };
         ProviderBody: {
@@ -696,6 +698,8 @@ export interface components {
         ScopeBody: {
             description: string;
             name: string;
+            /** @description Granted only in the platform tenant; a customer tenant never sees it */
+            platform_only: boolean;
         };
         ScopeCatalogOutputBody: {
             modules: components["schemas"]["ModuleBody"][] | null;
@@ -932,7 +936,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -1243,7 +1247,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3827,7 +3831,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4032,7 +4036,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4250,7 +4254,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };

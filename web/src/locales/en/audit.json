@@ -115,6 +115,7 @@
     "asset_created": "Asset created",
     "transaction_reversed": "Transaction reversed",
     "hold_created": "Hold created",
-    "holder_created": "Holder created"
+    "holder_created": "Holder created",
+    "console_trust_updated": "Console sign-in trust updated"
   }
 }
