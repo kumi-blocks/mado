@@ -18,7 +18,8 @@
     "operations": "Operations",
     "tenants": "Tenants",
     "plans": "Plans",
-    "clientPeople": "Customer people"
+    "clientPeople": "Customer people",
+    "registry": "Registry"
   },
   "area": {
     "tenant": "Organization",

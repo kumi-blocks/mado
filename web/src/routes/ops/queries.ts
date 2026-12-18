@@ -72,3 +72,19 @@ export function cancelOnboarding(tenantId: string, userId: string) {
     }),
   );
 }
+
+export type RegistryRecord = components["schemas"]["Record"];
+
+// registryFileQuery answers the tenants.json an installation without the registry topic reads (ADR 13).
+export function registryFileQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ["kanri", "registry-file", tenantId],
+    queryFn: () =>
+      readData(kanri.GET("/kanri/v1/tenants/{tenant_id}/registry-file", {params: {path: {tenant_id: tenantId}}})),
+    enabled: tenantId !== "",
+  });
+}
+
+export function republishRegistry(idempotencyKey: string) {
+  return readData(kanri.POST("/kanri/v1/registry/republish", {params: {header: {"Idempotency-Key": idempotencyKey}}}));
+}

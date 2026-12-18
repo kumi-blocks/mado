@@ -147,5 +147,25 @@
     "required": "Required",
     "usernameFormat": "Use letters, digits, dots, dashes, underscores and @, starting with a letter or digit",
     "email": "Not an email address"
+  },
+  "registry": {
+    "title": "Registry",
+    "subtitle": "The tenant registry every product reads: each live tenant with its state and what its contract gives it.",
+    "republish": "Republish registry",
+    "republishTitle": "Republish the whole registry?",
+    "republishHint": "Writes every live tenant to the registry topic again, at its current version. Use it when the topic was lost or a product starts fresh. Products that already have a tenant at that version change nothing.",
+    "republished": "{{count}} tenants republished",
+    "file": "Registry file",
+    "fileHint": "The tenants.json an installation without the registry topic reads, with TENANCY_FEED=file.",
+    "tenant": "Tenant",
+    "chooseTenant": "Choose a tenant",
+    "chooseTenantHint": "Pick a tenant above to see the registry file its installation reads.",
+    "download": "Download tenants.json",
+    "tenantId": "Tenant ID",
+    "products": "Products",
+    "version": "Version",
+    "updatedAt": "Changed",
+    "empty": "The registry has no record for this tenant",
+    "emptyHint": "A tenant enters the registry once it is provisioned."
   }
 }
