@@ -36,9 +36,10 @@ const (
 
 // TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider is the e2e of ADR 34 phases C1 and C2: the real
 // Kagi federates an OpenID provider of the tenant, with the domain verified by its TXT record. The first admin signs in
-// by password under the provider's button, marks themself as the emergency access and requires SSO in Settings; an
-// invited person then signs in through the provider and enrolls the TOTP, a person nobody invited sees the refusal, and
-// the admin's password works only behind the emergency link, always with the second factor.
+// by password under the provider's button, and Kagi refuses to require SSO before an emergency access; an invited
+// person signs in through the provider and enrolls the TOTP, a person nobody invited sees the refusal, and the admin
+// sees the person's link. Once the admin is the emergency access and SSO is required, the password works only behind
+// the emergency link, always with the second factor.
 func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T) {
 	ctx := context.Background()
 	source := findKagiSource(t)
@@ -68,7 +69,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 	password := "Acme-" + ids.NewV7().String()[:18]
 	codes := &totpCodes{}
 
-	t.Run("the admin signs in by password under the provider and requires SSO", func(t *testing.T) {
+	t.Run("the admin signs in by password under the provider and cannot require SSO without an emergency access", func(t *testing.T) {
 		b.open(t, madoURL+"/")
 		b.waitPathPrefix(t, madoURL+"/sign-in")
 		b.fill(t, "#email", admin.readEmail())
@@ -86,7 +87,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.clickButton(t, "Verify")
 		b.clickButton(t, "Continue to the console")
 		b.waitText(t, "Contracted")
-		requireSSO(t, b, admin)
+		checkSSOPolicyLocked(t, b)
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
 	})
@@ -123,7 +124,19 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.shot(t, "33-sso-refused")
 	})
 
+	t.Run("the admin sees the link of the person to the provider", func(t *testing.T) {
+		b.signIn(t, admin.readEmail(), password, codes)
+		b.waitText(t, "Contracted")
+		b.clickLink(t, "Team")
+		b.clickLink(t, ana.username)
+		b.waitText(t, "Email when linked")
+		b.shot(t, "34-sso-person-links")
+	})
+
 	t.Run("the emergency access signs in by password with the second factor while SSO is required", func(t *testing.T) {
+		requireSSO(t, b, admin)
+		b.signOut(t)
+		b.waitText(t, "Sign in to the Kumi console")
 		b.fill(t, "#email", admin.readEmail())
 		b.clickButton(t, "Continue")
 		b.waitText(t, "Continue with "+ssoDisplayName)
@@ -133,7 +146,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 			t.Fatal("the password shows while the organization requires SSO")
 		}
 		b.clickButton(t, "Emergency access with password")
-		b.shot(t, "34-sso-emergency")
+		b.shot(t, "35-sso-emergency")
 		b.fill(t, "#password", password)
 		b.clickButton(t, "Sign in")
 		b.fill(t, "#passcode", codes.readFresh(t))
@@ -142,11 +155,6 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		if name := b.readSignedInName(t); name != admin.name {
 			t.Fatalf("the emergency access signed in as %q, want %q", name, admin.name)
 		}
-		b.clickLink(t, "Team")
-		b.clickLink(t, ana.username)
-		b.waitText(t, "Email when linked")
-		b.waitText(t, ana.readEmail())
-		b.shot(t, "35-sso-person-links")
 	})
 }
 
@@ -166,8 +174,26 @@ func federate(t *testing.T, k *realKagi, token string, provider *testIDP) {
 		"client_secret": ssoClientSecret}), http.StatusCreated, nil)
 }
 
+// checkSSOPolicyLocked asks to require SSO in Settings > Security before anyone is the emergency access: the
+// confirmation says how many passwords Kagi would clear, everyone's, and Kagi's sso_policy_locked shows in the console's
+// words.
+func checkSSOPolicyLocked(t *testing.T, b *e2eBrowser) {
+	t.Helper()
+	b.clickButton(t, "Settings")
+	b.clickDialogButton(t, "Security")
+	b.click(t, `//*[@role="tab" and normalize-space()="SSO policy"]`)
+	b.waitText(t, "Optional: people may also sign in with a password")
+	b.clickDialogButton(t, "Require single sign-on")
+	b.waitText(t, "Saving makes 3 passwords unusable")
+	b.click(t, `//*[@role="alertdialog"]//button[normalize-space()="Require single sign-on"]`)
+	b.waitText(t, "SSO can be required only with a provider on the console")
+	b.shot(t, "36-sso-policy-locked")
+	b.click(t, `//*[@role="alertdialog"]//button[normalize-space()="Cancel"]`)
+	b.clickDialogButton(t, "Close")
+}
+
 // requireSSO marks the admin as the emergency access and requires SSO in Settings > Security, where the confirmation
-// says how many passwords it clears: only carl's, since ana has none.
+// says how many passwords it clears: everyone's but root's.
 func requireSSO(t *testing.T, b *e2eBrowser, admin kagiPerson) {
 	t.Helper()
 	b.clickButton(t, "Settings")
@@ -177,7 +203,7 @@ func requireSSO(t *testing.T, b *e2eBrowser, admin kagiPerson) {
 	b.click(t, fmt.Sprintf(`//*[@role="switch" and @aria-label="Emergency access of %s"]`, admin.username))
 	b.waitText(t, admin.username+" is an emergency access")
 	b.clickDialogButton(t, "Require single sign-on")
-	b.waitText(t, "Saving makes 1 password unusable")
+	b.waitText(t, "Saving makes 2 passwords unusable")
 	b.shot(t, "36-sso-require")
 	b.click(t, `//*[@role="alertdialog"]//button[normalize-space()="Require single sign-on"]`)
 	b.waitText(t, "Required for everyone")
