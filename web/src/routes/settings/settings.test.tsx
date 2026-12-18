@@ -76,6 +76,130 @@ describe("the security", () => {
   });
 });
 
+const ssoOperations = [
+  "kagi.listIdentityProviders",
+  "kagi.listIdentityProviderTypes",
+  "kagi.createIdentityProvider",
+  "kagi.replaceIdentityProvider",
+  "kagi.deleteIdentityProvider",
+];
+
+const providerTypes = {
+  redirect_uri: "https://auth.kumi.test/callback",
+  data: [
+    {
+      type: "oidc",
+      display_name: "OpenID Connect",
+      fields: [
+        {name: "issuer", required: true, secret: false},
+        {name: "client_id", required: true, secret: false},
+        {name: "client_secret", required: true, secret: true},
+      ],
+    },
+    {
+      type: "google",
+      display_name: "Google",
+      fields: [
+        {name: "client_id", required: true, secret: false},
+        {name: "client_secret", required: true, secret: true},
+      ],
+    },
+    {
+      type: "microsoft",
+      display_name: "Microsoft Entra ID",
+      fields: [
+        {name: "client_id", required: true, secret: false},
+        {name: "client_secret", required: true, secret: true},
+        {name: "directory_id", required: false, secret: false},
+      ],
+    },
+  ],
+};
+
+function answerSSO(method: string, path: string) {
+  if (path.startsWith("/api/kagi/v1/identity-providers?") && method === "GET") return {body: {data: []}};
+  if (path === "/api/kagi/v1/identity-provider-types") return {body: providerTypes};
+  return answerSecurity(method, path);
+}
+
+async function openNewProvider() {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("tab", {name: "Single sign-on"}));
+  await user.click(await screen.findByRole("button", {name: "New identity provider"}));
+  return {user, dialog: await screen.findByRole("dialog")};
+}
+
+describe("the single sign-on", () => {
+  it("asks only for the fields of the chosen type and gives the redirect URI to copy", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/identity-providers" && method === "POST") {
+        return {
+          status: 201,
+          body: {name: "google", type: "google", client_id: "g", redirect_uri: providerTypes.redirect_uri},
+        };
+      }
+      return answerSSO(method, path);
+    });
+    renderAt("/?settings=security", buildMe(ssoOperations));
+    const {user, dialog} = await openNewProvider();
+    expect(within(dialog).getByLabelText("Issuer")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("combobox", {name: "Type"}));
+    await user.click(await screen.findByRole("option", {name: "Google"}));
+    expect(within(dialog).queryByLabelText("Issuer")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Directory (tenant) ID")).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Redirect URI")).toHaveValue("https://auth.kumi.test/callback");
+    await user.click(within(dialog).getByRole("button", {name: "Copy"}));
+    expect(await navigator.clipboard.readText()).toBe("https://auth.kumi.test/callback");
+
+    await user.type(within(dialog).getByLabelText("Name"), "google");
+    await user.type(within(dialog).getByLabelText("Client ID"), "g");
+    await user.click(within(dialog).getByRole("button", {name: "Save"}));
+    expect(await within(dialog).findByText("Required")).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText("Client secret"), "s");
+    await user.click(within(dialog).getByRole("button", {name: "Save"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      name: "google",
+      type: "google",
+      client_id: "g",
+      client_secret: "s",
+    });
+  });
+
+  it("shows under the issuer why its discovery was refused", async () => {
+    stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/identity-providers" && method === "POST") {
+        return {
+          status: 400,
+          body: {
+            code: "KAGI-0026",
+            title: "The issuer does not answer a valid OpenID discovery document",
+            status: 400,
+            errors: [{field: "issuer", code: "KAGI-0026", message: "the OIDC discovery names another issuer"}],
+          },
+        };
+      }
+      return answerSSO(method, path);
+    });
+    renderAt("/?settings=security", buildMe(ssoOperations));
+    const {user, dialog} = await openNewProvider();
+    await user.type(within(dialog).getByLabelText("Name"), "corp");
+    await user.type(within(dialog).getByLabelText("Issuer"), "https://idp.example.com");
+    await user.type(within(dialog).getByLabelText("Client ID"), "c");
+    await user.type(within(dialog).getByLabelText("Client secret"), "s");
+    await user.click(within(dialog).getByRole("button", {name: "Save"}));
+    await waitFor(() =>
+      expect(within(dialog).getByLabelText("Issuer").closest("[data-invalid]")).toHaveTextContent(
+        "the OIDC discovery names another issuer",
+      ),
+    );
+    expect(
+      within(dialog).queryByText("The issuer does not answer a valid OpenID discovery document"),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("the system settings", () => {
   it("is open to everyone and shows the tenant's time zone", async () => {
     stubFetch(() => undefined);

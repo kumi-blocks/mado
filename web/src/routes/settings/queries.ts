@@ -6,6 +6,8 @@ import type {components} from "@/api/schema/kagi";
 export type PasswordPolicy = components["schemas"]["PasswordPolicyBody"];
 export type Provider = components["schemas"]["ProviderBody"];
 export type ProviderRequest = components["schemas"]["ProviderRequest"];
+export type ProviderType = components["schemas"]["ProviderTypeBody"];
+export type ProviderField = components["schemas"]["ProviderFieldBody"];
 export type Branding = components["schemas"]["BrandingBody"];
 
 export type MfaPolicy = components["schemas"]["MfaPolicyBody"];
@@ -55,7 +57,18 @@ export const passwordRecoveryQuery = queryOptions({
 
 export const providersQuery = queryOptions({
   queryKey: ["kagi", "identity-providers"],
-  queryFn: () => readData(kagi.GET("/v1/identity-providers", {params: {query: {limit: "50"}}})),
+  queryFn: () =>
+    readData(
+      kagi.GET("/v1/identity-providers", {
+        params: {query: {limit: "50"}},
+      }),
+    ),
+});
+
+export const providerTypesQuery = queryOptions({
+  queryKey: ["kagi", "identity-provider-types"],
+  queryFn: () => readData(kagi.GET("/v1/identity-provider-types")),
+  staleTime: Infinity,
 });
 
 export const brandingQuery = queryOptions({

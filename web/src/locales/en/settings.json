@@ -77,15 +77,18 @@
   },
   "sso": {
     "title": "Single sign-on",
-    "description": "The organization's own identity providers (OpenID Connect).",
+    "description": "The organization's own identity providers: OpenID Connect, Google or Microsoft Entra ID.",
     "name": "Name",
+    "type": "Type",
     "display_name": "Display name",
     "issuer": "Issuer",
+    "issuerHint": "Kagi reads the issuer's discovery document when you save and keeps the endpoints it answers.",
     "client_id": "Client ID",
     "client_secret": "Client secret",
-    "authorization_url": "Authorization URL",
-    "token_url": "Token URL",
-    "userinfo_url": "User info URL",
+    "directory_id": "Directory (tenant) ID",
+    "directoryHint": "The Microsoft Entra directory ID or domain. Leave empty to take any Microsoft account.",
+    "redirect_uri": "Redirect URI",
+    "redirectHint": "Register this redirect URI at the provider.",
     "secretKept": "Leave empty to keep the current secret",
     "required": "Required",
     "new": "New identity provider",
@@ -95,7 +98,7 @@
     "deleteConfirm": "People who sign in with it lose that way in. This cannot be undone.",
     "edit": "Edit {{name}}",
     "deleteTitle": "Delete the identity provider {{name}}?",
-    "emptyHint": "Add the organization's OpenID Connect provider to let people sign in with it."
+    "emptyHint": "Add the organization's identity provider to let people sign in with it."
   },
   "brand": {
     "title": "Brand",

@@ -29,5 +29,6 @@
   "KAGI-0022": "People still have this profile. Give them another one before deleting it.",
   "KAGI-0023": "The second factor cannot be turned off in this organization.",
   "KAGI-0024": "Your organization does not allow signing in from this address. Ask an administrator to add it to the IP allowlist.",
-  "KAGI-0025": "This change removes the address the app calls from. Keep it on the API list."
+  "KAGI-0025": "This change removes the address the app calls from. Keep it on the API list.",
+  "KAGI-0026": "The issuer does not answer its OpenID discovery document, or it names another issuer."
 }

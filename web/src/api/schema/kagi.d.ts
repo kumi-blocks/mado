@@ -99,6 +99,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/identity-provider-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the types of identity provider
+         * @description The types Kagi federates and the fields each one takes, for the console to show only those.
+         */
+        get: operations["listIdentityProviderTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/identity-providers": {
         parameters: {
             query?: never;
@@ -109,7 +129,10 @@ export interface paths {
         /** List the identity providers */
         get: operations["listIdentityProviders"];
         put?: never;
-        /** Federate an OIDC identity provider */
+        /**
+         * Federate an identity provider
+         * @description An oidc provider is saved only when its issuer answers its discovery document (KAGI-0026 otherwise).
+         */
         post: operations["createIdentityProvider"];
         delete?: never;
         options?: never;
@@ -1078,30 +1101,61 @@ export interface components {
             scopes: string[] | null;
         };
         ProviderBody: {
-            authorization_url: string;
+            /** @description oidc only: from the issuer's discovery document */
+            authorization_url?: string;
             client_id: string;
             /** Format: date-time */
             created_at: string;
+            directory_id?: string;
             display_name?: string;
-            issuer: string;
+            issuer?: string;
             name: string;
-            token_url: string;
-            userinfo_url: string;
+            /** @description The redirect URI to register at the provider */
+            redirect_uri: string;
+            /** @description oidc only: from the issuer's discovery document */
+            token_url?: string;
+            /** @enum {string} */
+            type: "oidc" | "google" | "microsoft";
+            /** @description oidc only: from the issuer's discovery document */
+            userinfo_url?: string;
+        };
+        ProviderFieldBody: {
+            /** @enum {string} */
+            name: "issuer" | "client_id" | "client_secret" | "directory_id";
+            required: boolean;
+            /** @description Written and never answered */
+            secret: boolean;
         };
         ProviderListOutputBody: {
             data: components["schemas"]["ProviderBody"][] | null;
             page: components["schemas"]["Info"];
         };
         ProviderRequest: {
-            authorization_url: string;
             client_id: string;
             /** @description Write only; left out on a replace, the stored one stays */
             client_secret?: string;
+            /** @description microsoft only: the customer's directory (tenant) ID or domain; empty takes any Microsoft account */
+            directory_id?: string;
             display_name?: string;
-            issuer: string;
+            /** @description oidc only: Kagi reads <issuer>/.well-known/openid-configuration on save and keeps the endpoints it answers; a private address needs KAGI_IDP_PRIVATE_HOSTS */
+            issuer?: string;
             name: string;
-            token_url: string;
-            userinfo_url: string;
+            /**
+             * @description The type of provider; GET /v1/identity-provider-types lists the fields each one takes
+             * @enum {string}
+             */
+            type: "oidc" | "google" | "microsoft";
+        };
+        ProviderTypeBody: {
+            display_name: string;
+            fields: components["schemas"]["ProviderFieldBody"][] | null;
+            /** @enum {string} */
+            type: "oidc" | "google" | "microsoft";
+        };
+        ProviderTypesOutputBody: {
+            data: components["schemas"]["ProviderTypeBody"][] | null;
+            /** @description The redirect URI to register at the provider, the same for every type */
+            redirect_uri: string;
         };
         ReplaceAppScopesInputBody: {
             scopes: string[] | null;
@@ -2135,6 +2189,98 @@ export interface operations {
             };
         };
     };
+    listIdentityProviderTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderTypesOutputBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
     listIdentityProviders: {
         parameters: {
             query?: {
@@ -2262,7 +2408,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0001";
+                        code?: "KAGI-0026" | "KUMI-0001";
                     };
                 };
             };
@@ -2480,7 +2626,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0001";
+                        code?: "KAGI-0026" | "KUMI-0001";
                     };
                 };
             };
