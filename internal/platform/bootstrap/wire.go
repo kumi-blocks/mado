@@ -114,6 +114,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 		Logger: d.Logger, PlatformTenantID: d.PlatformTenantID}
 	caller := command.NewCallProduct(command.CallProductDeps{UnitOfWork: d.Store, Sessions: d.Store, Identity: d.Identity,
 		Upstream: d.Upstream, Clock: d.Clock, Logger: d.Logger})
+	caller.SetMarks(command.NewScopeMarks(caller, time.Now, d.Logger))
 	contracts, err := contract.NewSource(d.Contract, caller, d.Clock)
 	if err != nil {
 		return nil, err

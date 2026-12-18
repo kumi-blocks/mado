@@ -46,21 +46,22 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 	}
 }
 
-// checkSecondFactor is the step-up the console asks for before forwarding: money, the tenant lifecycle and the
-// onboarding of customer people, and nothing else.
+// checkSecondFactor is the step-up the contracts mark: money, the overdraft limit and fees, the tenant lifecycle,
+// the onboarding of customer people and the audit trail's exports and settings, and nothing else.
 func checkSecondFactor(t *testing.T, withMFA []string) {
 	t.Helper()
 	for _, name := range []string{"kura.createTransaction", "kanri.suspendTenant", "kanri.reactivateTenant",
 		"kanri.requestTenantClose", "kanri.approveTenantClose", "kagi.listOnboardings", "kagi.createOnboardingPerson",
-		"kagi.reissueTemporaryPassword", "kagi.cancelOnboarding"} {
+		"kagi.reissueTemporaryPassword", "kagi.cancelOnboarding", "kura.reverseTransaction", "kura.setOverdraftLimit",
+		"kiroku.createExport", "kiroku.updateSettings"} {
 		if !slices.Contains(withMFA, name) {
 			t.Errorf("%s does not ask for the second factor", name)
 		}
 	}
 	for _, name := range withMFA {
 		if !strings.HasPrefix(name, "kura.") && !strings.HasPrefix(name, "kanri.") && !strings.Contains(name, "Onboard") &&
-			name != "kagi.reissueTemporaryPassword" {
-			t.Errorf("%s asks for the second factor outside Kura, the tenant lifecycle and the onboarding", name)
+			name != "kagi.reissueTemporaryPassword" && name != "kiroku.createExport" && name != "kiroku.updateSettings" {
+			t.Errorf("%s asks for the second factor outside the marked scopes", name)
 		}
 	}
 }

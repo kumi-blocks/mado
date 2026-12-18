@@ -23,6 +23,8 @@ type CallProductDeps struct {
 	Upstream   domain.Upstream
 	Clock      clock.Clock
 	Logger     *slog.Logger
+	// Marks adds Kagi's step-up marks to those of the contracts; nil leaves the contracts' alone.
+	Marks domain.StepUpMarks
 }
 
 // CallProduct sends a request to a product with the session's token for that product, asking Kagi for one when the
@@ -42,7 +44,7 @@ func (uc *CallProduct) CallProduct(ctx context.Context, s domain.Session, r doma
 		return nil, err
 	}
 	mfaOptional := token.IsMFAOptional()
-	if r.NeedsMFA && !s.HasMFA() && !mfaOptional {
+	if !s.HasMFA() && !mfaOptional && uc.needsMFA(ctx, s, r) {
 		return nil, errs.New(domain.ErrStepUpRequired, r.Operation+" needs the second factor")
 	}
 	resp, err := uc.deps.Upstream.Send(ctx, r, token, proof)
@@ -56,6 +58,13 @@ func (uc *CallProduct) CallProduct(ctx context.Context, s domain.Session, r doma
 	}
 	return resp, nil
 }
+
+func (uc *CallProduct) needsMFA(ctx context.Context, s domain.Session, r domain.ProductRequest) bool {
+	return r.NeedsMFA || (uc.deps.Marks != nil && uc.deps.Marks.IsStepUp(ctx, s, r.Permission))
+}
+
+// SetMarks gives the caller Kagi's step-up marks, which are read through the caller itself.
+func (uc *CallProduct) SetMarks(marks domain.StepUpMarks) { uc.deps.Marks = marks }
 
 // ObtainToken answers a fresh token of the product and the signer of the session's key.
 func (uc *CallProduct) ObtainToken(ctx context.Context, s domain.Session, service string) (domain.ProductToken, *auth.ProofSigner, error) {
