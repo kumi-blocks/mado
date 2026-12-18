@@ -168,15 +168,3 @@ paths:
 		t.Fatalf("step-up = %v", needs)
 	}
 }
-
-func TestTheScopeDeclarationsCarryTheirPageAndMarks(t *testing.T) {
-	declared, err := ReadScopeDeclarations(contracts.FS, services)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range declared {
-		if d.Module == "" || d.Name == "" || d.Description == "" {
-			t.Errorf("declaration %+v is incomplete", d)
-		}
-	}
-}

@@ -8,7 +8,7 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {MultiSelect} from "@/components/Picker";
 import {canCall, useMe} from "@/api/session";
-import {dropBaseline, type ScopeEntry, type ScopeModule} from "@/lib/scopes";
+import {dropBaseline, readScopeLabel, splitScope, type ScopeEntry, type ScopeModule} from "@/lib/scopes";
 import {profilesQuery, scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
@@ -81,14 +81,21 @@ export function ProfilePicker({value, onChange, disabled}: PickerProps) {
   );
 }
 
-function matchesScope(scope: ScopeEntry, needle: string): boolean {
-  return needle === "" || scope.name.includes(needle) || scope.description.toLowerCase().includes(needle);
+function matchesScope(scope: ScopeEntry, needle: string, language: string): boolean {
+  return (
+    needle === "" ||
+    scope.name.includes(needle) ||
+    scope.description.toLowerCase().includes(needle) ||
+    readScopeLabel(scope, language).toLowerCase().includes(needle)
+  );
 }
 
-// ScopePicker offers the catalog's scopes by module, with a search: each reads by its description, its name in mono
-// under it. For a person, a baseline scope shows checked and locked, since every person holds it, and it is never sent.
+// ScopePicker offers the catalog's scopes by module, with a search: each reads by its description, the page it serves
+// and its name in mono under it. For a person, a baseline scope shows checked and locked, since every person holds
+// it, and it is never sent.
 export function ScopePicker({value, onChange, disabled, person}: ScopePickerProps) {
-  const {t} = useTranslation("org");
+  const {t, i18n} = useTranslation("org");
+  const language = i18n.resolvedLanguage ?? i18n.language;
   const [query, setQuery] = useState("");
   const {data, error, isPending} = useQuery(scopeCatalogQuery);
   if (isPending) return <Skeleton className="h-40 w-full" />;
@@ -97,7 +104,7 @@ export function ScopePicker({value, onChange, disabled, person}: ScopePickerProp
   const change = (next: string[]) => onChange(person ? dropBaseline(modules, next) : next);
   const needle = query.trim().toLowerCase();
   const shown = modules
-    .map((module) => ({module, scopes: (module.scopes ?? []).filter((scope) => matchesScope(scope, needle))}))
+    .map((module) => ({module, scopes: (module.scopes ?? []).filter((scope) => matchesScope(scope, needle, language))}))
     .filter((group) => group.scopes.length > 0);
 
   return (
@@ -125,6 +132,7 @@ export function ScopePicker({value, onChange, disabled, person}: ScopePickerProp
             value={value}
             disabled={disabled}
             person={person}
+            language={language}
             onToggle={(scope, on) => change(toggle(value, scope, on))}
           />
         ))}
@@ -144,10 +152,11 @@ interface ScopeGroupProps {
   value: string[];
   disabled?: boolean;
   person?: boolean;
+  language: string;
   onToggle: (scope: string, on: boolean) => void;
 }
 
-function ScopeGroup({module, scopes, value, disabled, person, onToggle}: ScopeGroupProps) {
+function ScopeGroup({module, scopes, value, disabled, person, language, onToggle}: ScopeGroupProps) {
   const {t} = useTranslation("org");
   const id = useId();
   const all = module.scopes ?? [];
@@ -166,6 +175,7 @@ function ScopeGroup({module, scopes, value, disabled, person, onToggle}: ScopeGr
       <div className="grid gap-0.5 sm:grid-cols-2">
         {scopes.map((scope) => {
           const baseline = isBaseline(scope);
+          const label = readScopeLabel(scope, language);
           const checkboxId = `${id}-${scope.name}`;
           return (
             <label
@@ -183,8 +193,9 @@ function ScopeGroup({module, scopes, value, disabled, person, onToggle}: ScopeGr
               />
               <span className="grid min-w-0">
                 <span className="text-sm">{scope.description || scope.name}</span>
-                <span className="truncate font-mono text-xs text-muted-foreground">
-                  {scope.name}
+                <span className="truncate text-xs text-muted-foreground">
+                  {label !== splitScope(scope.name).resource && `${label} · `}
+                  <span className="font-mono">{scope.name}</span>
                   {baseline && ` · ${t("profiles.baseline")}`}
                 </span>
               </span>

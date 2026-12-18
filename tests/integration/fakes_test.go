@@ -334,7 +334,8 @@ func newFakeProduct(t *testing.T, origin func() string) http.Handler {
 		}
 		if r.Method == http.MethodGet && r.URL.Path == "/v1/scopes" {
 			writeJSON(w, http.StatusOK, map[string]any{"profiles": []any{}, "modules": []any{map[string]any{"module": "kagi",
-				"block": "kagi", "scopes": []any{map[string]any{"name": "kagi:users:read", "description": "Read people"}}}}})
+				"block": "kagi", "scopes": []any{map[string]any{"name": "kagi:users:read", "description": "Read people",
+					"label": map[string]any{"en": "Team", "pt": "Equipe"}}}}}})
 			return
 		}
 		w.Header().Set("Set-Cookie", "product=leak")

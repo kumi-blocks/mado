@@ -9,9 +9,14 @@ const catalog = {
       module: "kagi",
       block: "kagi",
       scopes: [
-        {name: "kagi:users:read", description: "Read people", baseline: false},
-        {name: "kagi:apps:read", description: "Read apps", baseline: false},
-        {name: "kanri:tenant:read", description: "Read the contract", baseline: true},
+        {name: "kagi:users:read", description: "Read people", baseline: false, label: {en: "Team", pt: "Equipe"}},
+        {name: "kagi:apps:read", description: "Read apps", baseline: false, label: {en: "", pt: ""}},
+        {
+          name: "kanri:tenant:read",
+          description: "Read the contract",
+          baseline: true,
+          label: {en: "Organization", pt: "Organização"},
+        },
       ],
     },
   ],
@@ -184,7 +189,16 @@ describe("a person", () => {
     expect(baseline).toBeChecked();
     expect(baseline).toBeDisabled();
 
+    const scopeList = screen.getByLabelText("Scopes by module");
+    expect(within(scopeList).getByText("kagi:users:read").parentElement).toHaveTextContent("Team · kagi:users:read");
+    expect(within(scopeList).getByText("kagi:apps:read").parentElement).toHaveTextContent(/^kagi:apps:read$/);
+
     const user = userEvent.setup();
+    await user.type(screen.getByRole("searchbox", {name: "Search scopes"}), "team");
+    expect(within(scopeList).getByRole("checkbox", {name: /kagi:users:read/})).toBeInTheDocument();
+    expect(within(scopeList).queryByRole("checkbox", {name: /kagi:apps:read/})).not.toBeInTheDocument();
+    await user.clear(screen.getByRole("searchbox", {name: "Search scopes"}));
+
     await user.click(screen.getByRole("button", {name: "Profiles"}));
     await user.click(await screen.findByRole("option", {name: /ledger-readers/}));
     await user.keyboard("{Escape}");

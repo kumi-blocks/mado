@@ -6,6 +6,7 @@ import {
   listBaseline,
   listOfferedModules,
   previewPages,
+  readScopeLabel,
   type ScopeEntry,
 } from "./scopes";
 
@@ -18,6 +19,7 @@ function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
     platform_only: false,
     separated: false,
     baseline: false,
+    label: {en: "", pt: ""},
     ...marks,
   };
 }
@@ -29,8 +31,8 @@ const modules = [
     scopes: [
       buildScope("kura:transactions:reverse", {money: true}),
       buildScope("kura:transactions:write", {money: true}),
-      buildScope("kura:transactions:read"),
-      buildScope("kura:ledgers:read"),
+      buildScope("kura:transactions:read", {label: {en: "Transactions", pt: "Transações"}}),
+      buildScope("kura:ledgers:read", {label: {en: "Ledgers", pt: ""}}),
     ],
   },
   {module: "nagare", block: "nagare", scopes: [buildScope("nagare:events:read")]},
@@ -42,16 +44,6 @@ const catalog = {
     {name: "kura.listLedgers", scope: "kura:ledgers:read", step_up: false},
     {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false},
     {name: "nagare.listEvents", scope: "nagare:events:read", step_up: false},
-  ],
-  scopes: [
-    {
-      name: "kura:transactions:read",
-      module: "kura",
-      description: "",
-      label: {en: "Transactions", pt: "Transações"},
-      marks: [],
-    },
-    {name: "kura:ledgers:read", module: "kura", description: "", label: {en: "Ledgers", pt: "Ledgers"}, marks: []},
   ],
 };
 
@@ -70,7 +62,7 @@ describe("the profile editor's grid", () => {
   });
 
   it("groups each module by page and resource, read and write first, and blocks what the editor does not hold", () => {
-    const [kura] = buildScopeTables(me, modules, catalog);
+    const [kura] = buildScopeTables(me, modules, "en");
     expect(kura.rows.map((row) => [row.page, row.resource])).toEqual([
       ["Ledgers", "ledgers"],
       ["Transactions", "transactions"],
@@ -81,6 +73,19 @@ describe("the profile editor's grid", () => {
       ["write", null],
       ["reverse", "notHeld"],
     ]);
+  });
+
+  it("names each page in the UI's language, in English when Kagi has no Portuguese label", () => {
+    const [kura] = buildScopeTables(me, modules, "pt-BR");
+    expect(kura.rows.map((row) => row.page)).toEqual(["Ledgers", "Transações"]);
+  });
+
+  it("reads the label Kagi answers for a scope, or its resource while it has none", () => {
+    const transactions = buildScope("kura:transactions:read", {label: {en: "Transactions", pt: "Transações"}});
+    expect(readScopeLabel(transactions, "en")).toBe("Transactions");
+    expect(readScopeLabel(transactions, "pt")).toBe("Transações");
+    expect(readScopeLabel(buildScope("kura:ledgers:read", {label: {en: "Ledgers", pt: ""}}), "pt")).toBe("Ledgers");
+    expect(readScopeLabel(buildScope("kura:ledger_accounts:read"), "en")).toBe("ledger_accounts");
   });
 
   it("previews the pages a profile opens", () => {

@@ -2,7 +2,6 @@
 package openapi
 
 import (
-	"cmp"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -35,17 +34,11 @@ func (d document) isTokenScheme(name string) bool {
 	return ok && scheme.Type == "http"
 }
 
-// scopeBlock is the x-kumi-scopes extension at the root of a contract: every scope the product enforces, with the
-// page it serves and its marks (ADR 32, 2.1 and 2.2).
+// scopeBlock is the x-kumi-scopes extension at the root of a contract: every scope the product enforces, with its
+// marks (ADR 32, 2.2). The label of each scope reaches the console from Kagi's GET /v1/scopes.
 type scopeBlock struct {
-	Module string `yaml:"module"`
 	Scopes []struct {
-		Name        string `yaml:"name"`
-		Description string `yaml:"description"`
-		Label       struct {
-			EN string `yaml:"en"`
-			PT string `yaml:"pt"`
-		} `yaml:"label"`
+		Name  string   `yaml:"name"`
 		Marks []string `yaml:"marks"`
 	} `yaml:"scopes"`
 }
@@ -71,36 +64,6 @@ func ReadOperations(contracts fs.FS, services []string) ([]domain.Operation, err
 		all = append(all, ops...)
 	}
 	return all, nil
-}
-
-// ReadScopeDeclarations reads the x-kumi-scopes block of each service; a contract without one declares nothing yet.
-func ReadScopeDeclarations(contracts fs.FS, services []string) ([]domain.ScopeDeclaration, error) {
-	var all []domain.ScopeDeclaration
-	for _, service := range services {
-		raw, err := fs.ReadFile(contracts, service+".v1.yaml")
-		if err != nil {
-			return nil, fmt.Errorf("contract of %s: %w", service, err)
-		}
-		var doc document
-		if err = yaml.Unmarshal(raw, &doc); err != nil {
-			return nil, fmt.Errorf("contract of %s: %w", service, err)
-		}
-		all = append(all, doc.listDeclarations(service)...)
-	}
-	return all, nil
-}
-
-func (d document) listDeclarations(service string) []domain.ScopeDeclaration {
-	if d.Scopes == nil {
-		return nil
-	}
-	module := cmp.Or(d.Scopes.Module, service)
-	out := make([]domain.ScopeDeclaration, 0, len(d.Scopes.Scopes))
-	for _, s := range d.Scopes.Scopes {
-		out = append(out, domain.ScopeDeclaration{Name: s.Name, Module: module, Description: s.Description,
-			Label: domain.PageLabel{EN: s.Label.EN, PT: s.Label.PT}, Marks: s.Marks})
-	}
-	return out
 }
 
 func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
@@ -185,8 +148,10 @@ var undeclaredStepUp = []string{"kanri:tenants:lifecycle", "kagi:tenants:onboard
 // step_up marks of the contract, with Kumi's money scopes as the floor (ADR 32, 2.2).
 func (d document) buildStepUp() func(permission string) bool {
 	declared := map[string]bool{}
-	for _, s := range d.listDeclarations("") {
-		declared[s.Name] = s.IsStepUp()
+	if d.Scopes != nil {
+		for _, s := range d.Scopes.Scopes {
+			declared[s.Name] = slices.Contains(s.Marks, domain.MarkMoney) || slices.Contains(s.Marks, domain.MarkStepUp)
+		}
 	}
 	return func(permission string) bool {
 		if auth.IsMoneyPermission(auth.Permission(permission)) || declared[permission] {

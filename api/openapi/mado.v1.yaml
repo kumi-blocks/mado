@@ -39,45 +39,8 @@ components:
           type:
             - array
             - "null"
-        scopes:
-          description: Scopes the product contracts declare; empty for a product that declares none yet
-          items:
-            $ref: "#/components/schemas/CatalogScopeBody"
-          type:
-            - array
-            - "null"
       required:
         - operations
-        - scopes
-      type: object
-    CatalogScopeBody:
-      additionalProperties: false
-      properties:
-        description:
-          description: What a person with it may do
-          type: string
-        label:
-          $ref: "#/components/schemas/PageLabelBody"
-          description: Page of the console it serves
-        marks:
-          description: money, step_up, platform_only or separated
-          items:
-            type: string
-          type:
-            - array
-            - "null"
-        module:
-          description: Product that declares it
-          type: string
-        name:
-          description: Scope, as <module>:<resource>:<action>
-          type: string
-      required:
-        - name
-        - module
-        - description
-        - label
-        - marks
       type: object
     DiscoverInputBody:
       additionalProperties: false
@@ -211,17 +174,6 @@ components:
         - time_zone
         - brand
         - client_ip
-      type: object
-    PageLabelBody:
-      additionalProperties: false
-      properties:
-        en:
-          type: string
-        pt:
-          type: string
-      required:
-        - en
-        - pt
       type: object
     PasscodeInputBody:
       additionalProperties: false
@@ -420,7 +372,7 @@ openapi: 3.1.0
 paths:
   /bff/catalog:
     get:
-      description: Each operation the console forwards with its scope, and the scopes the contracts declare, for the profile editor and its preview of pages.
+      description: Each operation the console forwards with its scope and whether it asks for the second factor, for the profile editor's preview of pages. The label of each scope comes from Kagi's GET /v1/scopes.
       operationId: getConsoleCatalog
       responses:
         "200":
@@ -593,7 +545,7 @@ paths:
           description: Service Unavailable
       security:
         - sessionCookie: []
-      summary: Operations and scopes of the products
+      summary: Operations of the products
       tags:
         - Session
       x-kumi-error-codes:

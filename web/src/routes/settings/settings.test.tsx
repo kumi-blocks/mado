@@ -14,7 +14,7 @@ function answerSecurity(method: string, path: string) {
   if (path === "/api/kagi/v1/mfa-policy" && method === "GET") return {body: {mfa: "required"}};
   if (path === "/api/kagi/v1/mfa-policy" && method === "PUT") return {body: {mfa: "optional"}};
   if (path === "/api/kagi/v1/ip-allowlist" && method === "GET") return {body: {entries: []}};
-  if (path === "/bff/catalog") return {body: {operations: [], scopes: []}};
+  if (path === "/bff/catalog") return {body: {operations: []}};
   if (path === "/api/kagi/v1/scopes") return {body: {modules: [], profiles: []}};
   return undefined;
 }

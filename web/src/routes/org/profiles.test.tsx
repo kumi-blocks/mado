@@ -3,7 +3,10 @@ import {screen, waitFor, within} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {buildMe, renderAt, stubFetch} from "@/test/render";
 
-function buildScope(name: string, marks: {money?: boolean; step_up?: boolean; baseline?: boolean} = {}) {
+function buildScope(
+  name: string,
+  marks: {money?: boolean; step_up?: boolean; baseline?: boolean; label?: {en: string; pt: string}} = {},
+) {
   return {
     name,
     description: `Can ${name}`,
@@ -12,6 +15,7 @@ function buildScope(name: string, marks: {money?: boolean; step_up?: boolean; ba
     platform_only: false,
     separated: false,
     baseline: false,
+    label: {en: "", pt: ""},
     ...marks,
   };
 }
@@ -23,7 +27,7 @@ const scopes = {
       module: "kura",
       block: "kura",
       scopes: [
-        buildScope("kura:transactions:read"),
+        buildScope("kura:transactions:read", {label: {en: "Transactions", pt: "Transações"}}),
         buildScope("kura:transactions:write", {money: true}),
         buildScope("kura:transactions:reverse", {money: true}),
       ],
@@ -38,15 +42,6 @@ const consoleCatalog = {
   operations: [
     {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false},
     {name: "kura.listLedgers", scope: "kura:transactions:read", step_up: false},
-  ],
-  scopes: [
-    {
-      name: "kura:transactions:read",
-      module: "kura",
-      description: "",
-      label: {en: "Transactions", pt: "Transações"},
-      marks: [],
-    },
   ],
 };
 
@@ -123,7 +118,9 @@ describe("the profiles", () => {
     const reverse = await screen.findByRole("checkbox", {name: "kura:transactions:reverse"});
     expect(reverse).toBeDisabled();
     expect(screen.getByRole("checkbox", {name: "kura:transactions:write"})).toBeEnabled();
-    expect(screen.getByRole("region", {name: "Ledger"})).toBeInTheDocument();
+    const ledger = screen.getByRole("region", {name: "Ledger"});
+    expect(within(ledger).getByText("Transactions").closest("td")).toHaveTextContent("kura:transactions");
+    expect(within(screen.getByRole("region", {name: "Access"})).getByText("Users")).toBeInTheDocument();
     expect(screen.queryByRole("region", {name: "Events"})).not.toBeInTheDocument();
     expect(screen.getAllByTitle("Moves money").length).toBeGreaterThan(0);
     const baseline = screen.getByRole("checkbox", {name: "kanri:tenant:read"});

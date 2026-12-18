@@ -203,23 +203,3 @@ const (
 	MarkPlatformOnly = "platform_only"
 	MarkSeparated    = "separated"
 )
-
-// PageLabel names the console page a scope serves, in the languages of the profile editor (ADR 32, 2.1).
-type PageLabel struct {
-	EN string
-	PT string
-}
-
-// ScopeDeclaration is one scope a product declares in its contract, with the page it serves and its marks.
-type ScopeDeclaration struct {
-	Name        string
-	Module      string
-	Description string
-	Label       PageLabel
-	Marks       []string
-}
-
-// IsStepUp says whether the console asks for the second factor before sending an operation of the scope.
-func (s ScopeDeclaration) IsStepUp() bool {
-	return slices.Contains(s.Marks, MarkMoney) || slices.Contains(s.Marks, MarkStepUp)
-}

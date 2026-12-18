@@ -8,10 +8,10 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/c
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {useMe} from "@/api/session";
 import {baseActions, buildScopeTables, type ScopeCell, type ScopeTable} from "@/lib/scopes";
-import {consoleCatalogQuery, scopeCatalogQuery} from "./queries";
+import {scopeCatalogQuery} from "./queries";
 
-// readResourceLabel answers the page of the row in words: the console's label, or the resource with its first letter
-// up and spaces for underscores while the contracts name no page for it.
+// readResourceLabel answers the page of the row in words: Kagi's label, or the resource with its first letter up and
+// spaces for underscores while Kagi names no page for it.
 function readResourceLabel(page: string, resource: string): string {
   if (page !== resource) return page;
   const words = resource.replaceAll("_", " ");
@@ -30,11 +30,11 @@ interface ScopeGridProps {
 // locked: every person holds it, so no profile carries it.
 export function ScopeGrid({value, onChange, readOnly}: ScopeGridProps) {
   const me = useMe();
+  const {i18n} = useTranslation();
   const scopes = useQuery(scopeCatalogQuery);
-  const catalog = useQuery(consoleCatalogQuery);
   if (scopes.isPending) return <Skeleton className="h-48 w-full" />;
   if (scopes.error) return <ProblemAlert error={scopes.error} />;
-  const tables = buildScopeTables(me, scopes.data.modules ?? [], catalog.data);
+  const tables = buildScopeTables(me, scopes.data.modules ?? [], i18n.resolvedLanguage ?? i18n.language);
   const selected = new Set(value);
   const toggle = (scope: string, on: boolean) =>
     onChange(on ? [...value, scope].toSorted() : value.filter((name) => name !== scope));

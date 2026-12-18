@@ -8,8 +8,7 @@ export type ScopeEntry = KagiSchemas["schemas"]["ScopeBody"];
 export type ConsoleCatalog = MadoSchemas["schemas"]["CatalogOutputBody"];
 
 // The profile editor's grid (ADR 32, point 4): one table per module, one row per resource grouped by the page it
-// serves, one column per action. Kagi's catalog says what may be given; the contracts copied into the console name
-// the page of each scope.
+// serves, one column per action. Kagi's catalog says what may be given and names the page of each scope.
 
 const alwaysThere = new Set(["kagi", "kanri"]);
 
@@ -58,21 +57,22 @@ export function listOfferedModules(me: Me, modules: ScopeModule[]): ScopeModule[
   return modules.filter((m) => alwaysThere.has(m.block) || contracted.has(m.block));
 }
 
-export function buildScopeTables(
-  me: Me,
-  modules: ScopeModule[],
-  catalog: ConsoleCatalog | undefined,
-  language: "en" | "pt" = "en",
-): ScopeTable[] {
-  const labels = new Map((catalog?.scopes ?? []).map((s) => [s.name, s.label[language] || s.label.en]));
+// readScopeLabel answers the page a scope serves in the UI's language: Portuguese for a pt language, English
+// otherwise or when Kagi has no Portuguese label, and the resource while it has none at all.
+export function readScopeLabel(scope: ScopeEntry, language: string): string {
+  const label = language.startsWith("pt") ? scope.label.pt || scope.label.en : scope.label.en;
+  return label || splitScope(scope.name).resource;
+}
+
+export function buildScopeTables(me: Me, modules: ScopeModule[], language: string): ScopeTable[] {
   const held = new Set(me.scopes ?? []);
   return listOfferedModules(me, modules).map((module) => {
     const rows = new Map<string, ScopeRow>();
     for (const scope of module.scopes ?? []) {
       const {resource, action} = splitScope(scope.name);
       const row = rows.get(resource) ?? {resource, page: resource, cells: []};
-      const label = labels.get(scope.name);
-      if (label && row.page === resource) row.page = label;
+      const label = readScopeLabel(scope, language);
+      if (row.page === resource) row.page = label;
       row.cells.push({scope, action, blocked: held.has(scope.name) ? null : "notHeld"});
       rows.set(resource, row);
     }

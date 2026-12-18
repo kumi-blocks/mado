@@ -1141,6 +1141,8 @@ export interface components {
             /** @description Held by every person of the tenant whatever their profiles; no profile or person write grants or revokes it */
             baseline: boolean;
             description: string;
+            /** @description The page of the console the scope serves, in English and Portuguese, as the product's contract names it (Kagi's own catalog for kagi scopes) */
+            label: components["schemas"]["ScopeLabelBody"];
             /** @description Moves money: the products ask a DPoP-bound token and, when the tenant requires it, the second factor */
             money: boolean;
             name: string;
@@ -1154,6 +1156,10 @@ export interface components {
         ScopeCatalogOutputBody: {
             modules: components["schemas"]["ModuleBody"][] | null;
             profiles: components["schemas"]["ProfileBody"][] | null;
+        };
+        ScopeLabelBody: {
+            en: string;
+            pt: string;
         };
         SignInCodeBody: {
             /** @description The tenant's console, <tenant_id>.console */

@@ -85,24 +85,10 @@ type CatalogOperationBody struct {
 	StepUp bool   `json:"step_up" doc:"The console asks for the second factor before sending it, when the tenant asks for one"`
 }
 
-type PageLabelBody struct {
-	EN string `json:"en"`
-	PT string `json:"pt"`
-}
-
-type CatalogScopeBody struct {
-	Name        string        `json:"name" doc:"Scope, as <module>:<resource>:<action>"`
-	Module      string        `json:"module" doc:"Product that declares it"`
-	Description string        `json:"description" doc:"What a person with it may do"`
-	Label       PageLabelBody `json:"label" doc:"Page of the console it serves"`
-	Marks       []string      `json:"marks" doc:"money, step_up, platform_only or separated"`
-}
-
 type CatalogOutput struct {
 	CacheControl string `header:"Cache-Control"`
 	Body         struct {
 		Operations []CatalogOperationBody `json:"operations"`
-		Scopes     []CatalogScopeBody     `json:"scopes" doc:"Scopes the product contracts declare; empty for a product that declares none yet"`
 	}
 }
 
@@ -119,8 +105,8 @@ func (h Handlers) Register(api huma.API) {
 	}, domain.ErrSessionRequired, domain.ErrAddressNotAllowed), h.readMe)
 	huma.Register(api, httpkit.NewOperation(huma.Operation{
 		OperationID: "getConsoleCatalog", Method: http.MethodGet, Path: "/bff/catalog", Tags: []string{"Session"},
-		Summary:     "Operations and scopes of the products",
-		Description: "Each operation the console forwards with its scope, and the scopes the contracts declare, for the profile editor and its preview of pages.",
+		Summary:     "Operations of the products",
+		Description: "Each operation the console forwards with its scope and whether it asks for the second factor, for the profile editor's preview of pages. The label of each scope comes from Kagi's GET /v1/scopes.",
 	}, domain.ErrSessionRequired, domain.ErrAddressNotAllowed), h.readCatalog)
 	huma.Register(api, httpkit.NewOperation(huma.Operation{
 		OperationID: "logout", Method: http.MethodPost, Path: "/bff/logout", Tags: []string{"Session"}, DefaultStatus: http.StatusNoContent,
@@ -158,11 +144,6 @@ func (h Handlers) readCatalog(ctx context.Context, _ *struct{}) (*CatalogOutput,
 	out.Body.Operations = make([]CatalogOperationBody, 0, len(catalog.Operations))
 	for _, op := range catalog.Operations {
 		out.Body.Operations = append(out.Body.Operations, CatalogOperationBody{Name: op.ReadName(), Scope: op.Permission, StepUp: op.NeedsMFA})
-	}
-	out.Body.Scopes = make([]CatalogScopeBody, 0, len(catalog.Scopes))
-	for _, d := range catalog.Scopes {
-		out.Body.Scopes = append(out.Body.Scopes, CatalogScopeBody{Name: d.Name, Module: d.Module, Description: d.Description,
-			Label: PageLabelBody{EN: d.Label.EN, PT: d.Label.PT}, Marks: nonNil(d.Marks)})
 	}
 	return out, nil
 }

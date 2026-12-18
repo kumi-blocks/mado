@@ -9,8 +9,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Operations and scopes of the products
-         * @description Each operation the console forwards with its scope, and the scopes the contracts declare, for the profile editor and its preview of pages.
+         * Operations of the products
+         * @description Each operation the console forwards with its scope and whether it asks for the second factor, for the profile editor's preview of pages. The label of each scope comes from Kagi's GET /v1/scopes.
          */
         get: operations["getConsoleCatalog"];
         put?: never;
@@ -223,20 +223,6 @@ export interface components {
         };
         CatalogOutputBody: {
             operations: components["schemas"]["CatalogOperationBody"][] | null;
-            /** @description Scopes the product contracts declare; empty for a product that declares none yet */
-            scopes: components["schemas"]["CatalogScopeBody"][] | null;
-        };
-        CatalogScopeBody: {
-            /** @description What a person with it may do */
-            description: string;
-            /** @description Page of the console it serves */
-            label: components["schemas"]["PageLabelBody"];
-            /** @description money, step_up, platform_only or separated */
-            marks: string[] | null;
-            /** @description Product that declares it */
-            module: string;
-            /** @description Scope, as <module>:<resource>:<action> */
-            name: string;
         };
         DiscoverInputBody: {
             /**
@@ -300,10 +286,6 @@ export interface components {
             /** @description IANA time zone the screens show dates in; America/Sao_Paulo until the tenant picks one */
             time_zone: string;
             user: components["schemas"]["UserBody"];
-        };
-        PageLabelBody: {
-            en: string;
-            pt: string;
         };
         PasscodeInputBody: {
             /** @description Code of the authenticator app */
