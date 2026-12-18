@@ -13,6 +13,7 @@ import {kura} from "@/api/client";
 import {readData} from "@/api/problem";
 import {useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
+import {useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {toMinorUnits} from "@/lib/money";
 import {type Account, type Asset, accountsQuery, assetsQuery, type Leg, readScale} from "./queries";
 import {showCreated} from "@/lib/projection";
@@ -56,17 +57,39 @@ function buildLeg(direction: "debit" | "credit"): LegDraft {
   return {id: nextLegId, accountId: "", asset: "", direction, amount: ""};
 }
 
+// TransactionDraft is what the dialog keeps when the step-up sends the person to sign in again: the legs, the
+// description and the Idempotency-Key, so the transaction is posted once (ADR 24, section 7).
+interface TransactionDraft {
+  open: boolean;
+  key: string;
+  description: string;
+  legs: LegDraft[];
+}
+
+function restoreLegs(legs: LegDraft[] | undefined): LegDraft[] | undefined {
+  if (!legs || legs.length < 2) return undefined;
+  nextLegId = Math.max(nextLegId, ...legs.map((leg) => leg.id));
+  return legs;
+}
+
+function isTransactionDraft(value: unknown): value is TransactionDraft {
+  return typeof value === "object" && value !== null && "legs" in value && Array.isArray(value.legs);
+}
+
 export function TransactionDialog({ledgerId}: {ledgerId: string}) {
   const {t} = useTranslation("ledger");
   const {t: tc} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [key, renewKey] = useIdempotencyKey();
-  const [description, setDescription] = useState("");
-  const [drafts, setDrafts] = useState(() => [buildLeg("debit"), buildLeg("credit")]);
+  const draftKey = `transaction:${ledgerId}`;
+  const restored = useRestoredDraft(draftKey, isTransactionDraft);
+  const [open, setOpen] = useState<boolean>(restored?.open ?? false);
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [description, setDescription] = useState(restored?.description ?? "");
+  const [drafts, setDrafts] = useState(() => restoreLegs(restored?.legs) ?? [buildLeg("debit"), buildLeg("credit")]);
   const [checked, setChecked] = useState<LegCheck | null>(null);
+  useKeepDraft(draftKey, {open, key, description, legs: drafts} satisfies TransactionDraft);
   const accounts = useInfiniteQuery(accountsQuery(ledgerId)).data?.pages.flatMap((page) => page.data) ?? [];
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
 

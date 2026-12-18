@@ -1,4 +1,5 @@
 import {bff} from "./client";
+import {saveDrafts} from "@/lib/draft";
 
 // Full page moves to the console's own sign-in, so the session of the page starts anew.
 
@@ -32,8 +33,9 @@ export function forgetPrefilledEmail() {
 }
 
 // signInAgain ends the session and opens the sign-in with the same email, for an action that asks for a second
-// factor the session does not have (MADO-0001, ADR 30).
+// factor the session does not have (MADO-0001, ADR 30). The forms open on the page keep their drafts for the return.
 export function signInAgain(returnTo: string) {
+  saveDrafts(returnTo);
   if (signedInEmail) {
     window.sessionStorage.setItem(prefillKey, signedInEmail);
   }

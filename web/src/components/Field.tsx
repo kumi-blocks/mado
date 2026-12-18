@@ -24,7 +24,4 @@ export function Field({id, label, error, hint, children}: FieldProps) {
   );
 }
 
-export function formatDate(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
+export {formatDate} from "@/lib/dates";
