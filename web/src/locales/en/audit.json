@@ -16,8 +16,7 @@
     "source": "Source",
     "from": "From",
     "to": "To",
-    "filter": "Filter",
-    "clear": "Clear",
+    "clear": "Clear filters",
     "occurredAt": "When",
     "details": "Details",
     "clientIp": "Client IP",
@@ -26,7 +25,7 @@
     "integrity": "Integrity",
     "seq": "Position in the chain",
     "recordHash": "Record hash",
-    "verify": "Verify",
+    "verify": "Verify entry",
     "verifyOk": "The entry and every link back to {{anchor}} check out.",
     "verifyBroken": "The chain breaks at position {{seq}}: {{reason}}.",
     "hash_mismatch": "the content does not match its hash",
@@ -35,17 +34,39 @@
     "genesis": "the start of the chain",
     "archive": "the archived month",
     "hot_start": "the start of the kept entries",
-    "entry": "the entry"
+    "entry": "the entry",
+    "back": "Audit trail",
+    "list": "Audit entries",
+    "filters": "Filters",
+    "apply": "Apply filters",
+    "actorPlaceholder": "Person or app ID",
+    "actionPlaceholder": "Such as kagi.user.created",
+    "empty": "No entries yet",
+    "emptyHint": "Every change people and apps make here is recorded, and reads too when the retention settings say so.",
+    "emptyFiltered": "No entries match these filters",
+    "emptyFilteredHint": "Widen the dates or clear the filters.",
+    "recordedAt": "Recorded",
+    "actionCode": "Action code",
+    "eventId": "Event ID",
+    "chain": "Chain",
+    "prevHash": "Previous hash",
+    "dataHash": "Data hash",
+    "integrityHint": "Each entry carries the hash of the one before it, so changing any entry breaks the chain from there on.",
+    "detailsHint": "What the product recorded about the action.",
+    "noDetails": "This entry carries no details.",
+    "verifyOkTitle": "The chain checks out",
+    "verifyBrokenTitle": "The chain is broken"
   },
   "exports": {
-    "new": "Export",
+    "new": "Export entries",
     "hint": "Exports the entries of the current filter. The file is kept 7 days.",
     "format": "Format",
     "pending": "Preparing the export…",
     "ready": "Export ready: {{count}} entries.",
     "download": "Download",
     "failed": "The export failed: {{error}}",
-    "expired": "The export expired."
+    "expired": "The export expired.",
+    "submit": "Start export"
   },
   "settings": {
     "title": "Audit retention",
@@ -120,6 +141,8 @@
     "transaction_reversed": "Transaction reversed",
     "hold_created": "Hold created",
     "holder_created": "Holder created",
-    "console_trust_updated": "Console sign-in trust updated"
+    "console_trust_updated": "Console sign-in trust updated",
+    "signin_succeeded": "Signed in",
+    "signin_failed": "Sign-in failed"
   }
 }

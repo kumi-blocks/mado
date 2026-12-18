@@ -1,32 +1,78 @@
 import {useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
+import type {ColumnDef} from "@tanstack/react-table";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Plus} from "lucide-react";
-import {Badge} from "@/components/ui/badge";
+import {IdCard, Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
+import {DataTable} from "@/components/data/DataTable";
+import {EmptyState} from "@/components/data/EmptyState";
+import {StatusBadge} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {ProblemAlert} from "@/components/ProblemAlert";
 import {canCall, useMe} from "@/api/session";
 import {profilesQuery, type TenantProfile} from "./queries";
 
+// ProfileKind says whether the profile comes with the console or the organization made it.
 export function ProfileKind({profile}: {profile: TenantProfile}) {
   const {t} = useTranslation("org");
-  return (
-    <Badge variant={profile.kind === "system" ? "secondary" : "outline"}>
-      {profile.kind === "system" ? t("profiles.system") : t("profiles.custom")}
-    </Badge>
+  return profile.kind === "system" ? (
+    <StatusBadge tone="neutral">{t("profiles.system")}</StatusBadge>
+  ) : (
+    <StatusBadge tone="info">{t("profiles.custom")}</StatusBadge>
   );
+}
+
+function buildProfileColumns(t: TFunction<"org">): ColumnDef<TenantProfile>[] {
+  return [
+    {
+      accessorKey: "name",
+      header: t("profiles.name"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <Link
+          to="/org/profiles/$name"
+          params={{name: row.original.name}}
+          className="font-medium text-primary hover:underline"
+        >
+          {row.original.name}
+        </Link>
+      ),
+    },
+    {
+      accessorKey: "kind",
+      header: t("profiles.kind"),
+      enableSorting: true,
+      cell: ({row}) => <ProfileKind profile={row.original} />,
+    },
+    {
+      accessorKey: "description",
+      header: t("profiles.description"),
+      meta: {className: "max-w-96 truncate text-muted-foreground"},
+    },
+    {
+      id: "scopes",
+      accessorFn: (profile) => (profile.scopes ?? []).length,
+      header: t("profiles.scopes"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+    {
+      id: "people",
+      accessorFn: (profile) => profile.users_count ?? 0,
+      header: t("profiles.people"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+  ];
 }
 
 // ProfilesPage lists the system profiles, read only, next to the tenant's own (ADR 26, part A; ADR 32, point 4).
 export function ProfilesPage() {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const me = useMe();
-  const {data, error, isPending} = useQuery(profilesQuery);
+  const {data, error, isPending, refetch} = useQuery(profilesQuery);
   const profiles = data?.data ?? [];
+  const columns = buildProfileColumns(t);
 
   return (
     <>
@@ -44,44 +90,31 @@ export function ProfilesPage() {
           ) : undefined
         }
       />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("profiles.name")}</TableHead>
-              <TableHead>{t("profiles.kind")}</TableHead>
-              <TableHead>{t("profiles.description")}</TableHead>
-              <TableHead>{t("profiles.scopes")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {profiles.map((profile) => (
-              <TableRow key={profile.name}>
-                <TableCell>
-                  <Link to="/org/profiles/$name" params={{name: profile.name}} className="font-medium hover:underline">
-                    {profile.name}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <ProfileKind profile={profile} />
-                </TableCell>
-                <TableCell className="text-sm text-muted-foreground">{profile.description}</TableCell>
-                <TableCell className="text-xs">{(profile.scopes ?? []).length}</TableCell>
-              </TableRow>
-            ))}
-            {profiles.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  {tc("states.empty")}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      )}
+      <DataTable
+        label={t("profiles.list")}
+        columns={columns}
+        data={profiles}
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        getRowId={(profile) => profile.name}
+        initialSort={[{id: "name", desc: false}]}
+        search={{
+          placeholder: t("profiles.search"),
+          searchText: (profile) => `${profile.name} ${profile.description}`,
+        }}
+        filters={[
+          {
+            columnId: "kind",
+            label: t("profiles.kind"),
+            options: [
+              {value: "system", label: t("profiles.system")},
+              {value: "custom", label: t("profiles.custom")},
+            ],
+          },
+        ]}
+        empty={<EmptyState icon={IdCard} title={t("profiles.empty")} description={t("profiles.emptyHint")} />}
+      />
     </>
   );
 }

@@ -1,106 +1,127 @@
-import type {ReactNode} from "react";
 import {useMutation, useQuery} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {ArrowLeftIcon, ShieldCheckIcon} from "lucide-react";
-import {Alert, AlertDescription} from "@/components/ui/alert";
-import {Button} from "@/components/ui/button";
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
+import {ShieldAlert, ShieldCheck} from "lucide-react";
+import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Skeleton} from "@/components/ui/skeleton";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {DetailList, type DetailItem} from "@/components/data/DetailList";
+import {Section} from "@/components/data/Section";
+import {StatusBadge} from "@/components/data/StatusBadge";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {formatDate} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
 import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {entryQuery} from "./queries";
-import {translateAction} from "@/lib/actions";
+import {ActionName} from "./ActionName";
 import {ActorName} from "./ActorName";
+import {ResultBadge} from "./TrailPage";
 
+// EntryPage is one entry of the audit trail: who did what to which record, its place in the chain, and its details.
+// Verifying checks the entry and every link back to the chain's anchor.
 export function EntryPage() {
   const {t} = useTranslation("audit");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const {entryId} = useParams({from: "/console/audit/entries/$entryId"});
-  const {data: entry, error, isPending} = useQuery(entryQuery(entryId));
+  const {data: entry, error, isPending, refetch} = useQuery(entryQuery(entryId));
   const verify = useMutation({
     mutationFn: () =>
       readData(kiroku.GET("/kiroku/v1/entries/{entry_id}/verify", {params: {path: {entry_id: entryId}}})),
-    onError: (failure) => notifyProblem(failure, tc),
   });
 
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
-  const rows: [string, ReactNode][] = [
-    [t("trail.occurredAt"), formatDate(entry.occurred_at)],
-    [t("trail.actor"), <ActorName key="actor" actor={entry.actor} />],
-    [t("trail.target"), `${entry.target.type}:${entry.target.id}`],
-    [t("trail.source"), entry.source],
-    [t("trail.kind"), t(`trail.${entry.kind === "access" ? "access" : "change"}`)],
-    [t("trail.result"), t(`trail.${entry.result === "failure" ? "failure" : "success"}`)],
-    [t("trail.errorCode"), entry.error_code ?? ""],
-    [t("trail.clientIp"), entry.client_ip ?? ""],
-    [t("trail.traceId"), entry.trace_id ?? ""],
-    [t("trail.seq"), String(entry.integrity.seq)],
-    [t("trail.recordHash"), entry.integrity.record_hash],
+  if (isPending)
+    return (
+      <div className="grid gap-6">
+        <Skeleton className="h-12 w-72" />
+        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  if (error)
+    return (
+      <>
+        <BackLink to="/audit" label={t("trail.back")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} className="mt-4" />
+      </>
+    );
+
+  const target = `${entry.target.type}:${entry.target.id}`;
+  const summary: DetailItem[] = [
+    {label: t("trail.occurredAt"), value: formatDate(entry.occurred_at)},
+    {label: t("trail.actor"), value: <ActorName actor={entry.actor} />},
+    {label: t("trail.target"), value: target, copy: target},
+    {label: t("trail.source"), value: entry.source},
+    {label: t("trail.actionCode"), value: entry.action, copy: entry.action},
+    ...(entry.error_code ? [{label: t("trail.errorCode"), value: entry.error_code, mono: true}] : []),
+    ...(entry.client_ip ? [{label: t("trail.clientIp"), value: entry.client_ip, mono: true}] : []),
+    ...(entry.trace_id ? [{label: t("trail.traceId"), value: entry.trace_id, copy: entry.trace_id}] : []),
+    {label: t("trail.eventId"), value: entry.event_id, copy: entry.event_id},
+    {label: t("trail.recordedAt"), value: formatDate(entry.recorded_at)},
+  ];
+  const integrity: DetailItem[] = [
+    {label: t("trail.chain"), value: t(`trail.${entry.chain === "access" ? "access" : "change"}`)},
+    {label: t("trail.seq"), value: entry.integrity.seq, mono: true},
+    {label: t("trail.recordHash"), value: entry.integrity.record_hash, copy: entry.integrity.record_hash},
+    {label: t("trail.prevHash"), value: entry.integrity.prev_hash, copy: entry.integrity.prev_hash},
+    {label: t("trail.dataHash"), value: entry.integrity.data_hash, copy: entry.integrity.data_hash},
   ];
   const result = verify.data;
+  const hasDetails = Object.keys(entry.details).length > 0;
 
   return (
     <>
-      <Button variant="ghost" size="sm" asChild className="mb-2">
-        <Link to="/audit">
-          <ArrowLeftIcon />
-          {tc("actions.back")}
-        </Link>
-      </Button>
       <PageHeader
-        title={translateAction(t, entry.action)}
-        subtitle={entry.action}
+        back={<BackLink to="/audit" label={t("trail.back")} />}
+        title={<ActionName action={entry.action} />}
+        subtitle={formatDate(entry.occurred_at)}
+        badges={
+          <>
+            <ResultBadge result={entry.result} />
+            <StatusBadge tone="neutral">{t(`trail.${entry.kind === "access" ? "access" : "change"}`)}</StatusBadge>
+          </>
+        }
         actions={
           canCall(me, "kiroku.verifyEntry") ? (
             <PendingButton variant="outline" pending={verify.isPending} onClick={() => verify.mutate()}>
-              <ShieldCheckIcon />
+              <ShieldCheck />
               {t("trail.verify")}
             </PendingButton>
           ) : undefined
         }
       />
-      {result && (
-        <Alert variant={result.ok ? "default" : "destructive"} className="mb-6">
-          <AlertDescription>
-            {result.ok || !result.broken
-              ? t("trail.verifyOk", {anchor: t(`trail.${result.anchor}`)})
-              : t("trail.verifyBroken", {seq: result.broken.seq, reason: t(`trail.${result.broken.reason}`)})}
-          </AlertDescription>
-        </Alert>
-      )}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardContent className="pt-6">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              {rows
-                .filter(([, value]) => value !== "")
-                .map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="break-all">{value}</dd>
-                  </div>
-                ))}
-            </dl>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("trail.details")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <pre className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs">
+      <div className="grid gap-8">
+        <ProblemAlert error={verify.error} />
+        {result &&
+          (result.ok || !result.broken ? (
+            <Alert className="border-success/30 text-success">
+              <ShieldCheck className="size-4" />
+              <AlertTitle>{t("trail.verifyOkTitle")}</AlertTitle>
+              <AlertDescription>{t("trail.verifyOk", {anchor: t(`trail.${result.anchor}`)})}</AlertDescription>
+            </Alert>
+          ) : (
+            <Alert variant="destructive">
+              <ShieldAlert className="size-4" />
+              <AlertTitle>{t("trail.verifyBrokenTitle")}</AlertTitle>
+              <AlertDescription>
+                {t("trail.verifyBroken", {seq: result.broken.seq, reason: t(`trail.${result.broken.reason}`)})}
+              </AlertDescription>
+            </Alert>
+          ))}
+        <DetailList items={summary} />
+        <Section title={t("trail.integrity")} description={t("trail.integrityHint")}>
+          <DetailList items={integrity} />
+        </Section>
+        <Section title={t("trail.details")} description={t("trail.detailsHint")} framed>
+          {hasDetails ? (
+            <pre className="max-h-96 overflow-auto font-mono text-xs leading-5">
               {JSON.stringify(entry.details, null, 2)}
             </pre>
-          </CardContent>
-        </Card>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("trail.noDetails")}</p>
+          )}
+        </Section>
       </div>
     </>
   );

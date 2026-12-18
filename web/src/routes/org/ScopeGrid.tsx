@@ -1,15 +1,22 @@
+import {useId} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {Banknote, ShieldCheck} from "lucide-react";
-import {Badge} from "@/components/ui/badge";
+import {Banknote, Lock, ShieldCheck} from "lucide-react";
 import {Checkbox} from "@/components/ui/checkbox";
-import {Label} from "@/components/ui/label";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {useMe} from "@/api/session";
-import {baseActions, buildScopeTables, type ScopeCell} from "@/lib/scopes";
+import {baseActions, buildScopeTables, type ScopeCell, type ScopeTable} from "@/lib/scopes";
 import {consoleCatalogQuery, scopeCatalogQuery} from "./queries";
+
+// readResourceLabel answers the page of the row in words: the console's label, or the resource with its first letter
+// up and spaces for underscores while the contracts name no page for it.
+function readResourceLabel(page: string, resource: string): string {
+  if (page !== resource) return page;
+  const words = resource.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 interface ScopeGridProps {
   value: string[];
@@ -22,7 +29,6 @@ interface ScopeGridProps {
 // never added, since Kagi grants only what the author holds (ADR 32, point 4). A baseline scope shows checked and
 // locked: every person holds it, so no profile carries it.
 export function ScopeGrid({value, onChange, readOnly}: ScopeGridProps) {
-  const {t} = useTranslation("org");
   const me = useMe();
   const scopes = useQuery(scopeCatalogQuery);
   const catalog = useQuery(consoleCatalogQuery);
@@ -36,64 +42,88 @@ export function ScopeGrid({value, onChange, readOnly}: ScopeGridProps) {
   return (
     <div className="grid gap-6">
       {tables.map((table) => (
-        <section key={table.module} aria-label={table.module}>
-          <h3 className="pb-2 text-sm font-semibold">
-            {t(`profiles.modules.${table.module}`, {defaultValue: table.module})}
-          </h3>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("profiles.page")}</TableHead>
-                <TableHead className="w-28">{t("profiles.actions.read")}</TableHead>
-                <TableHead className="w-28">{t("profiles.actions.write")}</TableHead>
-                <TableHead>{t("profiles.otherActions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.rows.map((row) => (
-                <TableRow key={row.resource}>
-                  <TableCell>
-                    <div className="font-medium">{row.page}</div>
-                    <div className="text-xs text-muted-foreground">{row.resource}</div>
-                  </TableCell>
-                  {baseActions.map((action) => {
-                    const cell = row.cells.find((c) => c.action === action);
-                    return (
-                      <TableCell key={action}>
-                        {cell && (
-                          <ScopeCheckbox
-                            cell={cell}
-                            checked={selected.has(cell.scope.name)}
-                            readOnly={readOnly}
-                            onToggle={toggle}
-                          />
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                  <TableCell>
-                    <div className="flex flex-wrap gap-3">
-                      {row.cells
-                        .filter((cell) => !baseActions.includes(cell.action))
-                        .map((cell) => (
-                          <ScopeCheckbox
-                            key={cell.scope.name}
-                            cell={cell}
-                            labelled
-                            checked={selected.has(cell.scope.name)}
-                            readOnly={readOnly}
-                            onToggle={toggle}
-                          />
-                        ))}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </section>
+        <ModuleTable key={table.module} table={table} selected={selected} readOnly={readOnly} onToggle={toggle} />
       ))}
     </div>
+  );
+}
+
+interface ModuleTableProps {
+  table: ScopeTable;
+  selected: Set<string>;
+  readOnly?: boolean;
+  onToggle: (scope: string, on: boolean) => void;
+}
+
+function ModuleTable({table, selected, readOnly, onToggle}: ModuleTableProps) {
+  const {t} = useTranslation("org");
+  const id = useId();
+  const cells = table.rows.flatMap((row) => row.cells);
+  const chosen = cells.filter((cell) => cell.scope.baseline || selected.has(cell.scope.name)).length;
+  return (
+    <section aria-labelledby={id} className="grid gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 id={id} className="text-sm font-semibold">
+          {t(`profiles.modules.${table.module}`, {defaultValue: table.module})}
+        </h3>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {t("scopes.chosen", {chosen, total: cells.length})}
+        </span>
+      </div>
+      <div className="overflow-hidden rounded-md border">
+        <Table>
+          <TableHeader className="bg-muted/60">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="h-8 px-3 text-xs">{t("profiles.page")}</TableHead>
+              <TableHead className="h-8 w-24 px-3 text-xs">{t("profiles.actions.read")}</TableHead>
+              <TableHead className="h-8 w-24 px-3 text-xs">{t("profiles.actions.write")}</TableHead>
+              <TableHead className="h-8 px-3 text-xs">{t("profiles.otherActions")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {table.rows.map((row) => (
+              <TableRow key={row.resource}>
+                <TableCell className="px-3 py-2">
+                  <div className="font-medium">{readResourceLabel(row.page, row.resource)}</div>
+                  <div className="font-mono text-xs text-muted-foreground">{`${table.module}:${row.resource}`}</div>
+                </TableCell>
+                {baseActions.map((action) => {
+                  const cell = row.cells.find((c) => c.action === action);
+                  return (
+                    <TableCell key={action} className="px-3 py-2">
+                      {cell && (
+                        <ScopeCheckbox
+                          cell={cell}
+                          checked={selected.has(cell.scope.name)}
+                          readOnly={readOnly}
+                          onToggle={onToggle}
+                        />
+                      )}
+                    </TableCell>
+                  );
+                })}
+                <TableCell className="px-3 py-2">
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {row.cells
+                      .filter((cell) => !baseActions.includes(cell.action))
+                      .map((cell) => (
+                        <ScopeCheckbox
+                          key={cell.scope.name}
+                          cell={cell}
+                          labelled
+                          checked={selected.has(cell.scope.name)}
+                          readOnly={readOnly}
+                          onToggle={onToggle}
+                        />
+                      ))}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </section>
   );
 }
 
@@ -109,12 +139,13 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
   const {t} = useTranslation("org");
   const notHeld = cell.blocked === "notHeld";
   const baseline = cell.scope.baseline;
-  const disabled = readOnly || baseline || (notHeld && !checked);
+  const locked = notHeld && !checked && !baseline;
+  const disabled = readOnly || baseline || locked;
   let title = cell.scope.description;
   if (baseline) title = `${title} — ${t("profiles.baseline")}`;
   else if (notHeld) title = `${title} — ${t("profiles.notHeld")}`;
   return (
-    <Label className="flex items-center gap-1.5 font-normal" title={title}>
+    <label className="flex w-fit items-center gap-1.5 text-sm" title={title}>
       <Checkbox
         checked={checked || baseline}
         disabled={disabled}
@@ -122,18 +153,30 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
         onCheckedChange={(on) => onToggle(cell.scope.name, on === true)}
       />
       {labelled && <span className="text-xs">{t(`profiles.actions.${cell.action}`, {defaultValue: cell.action})}</span>}
+      {locked && !readOnly && (
+        <span title={t("profiles.notHeld")} className="text-muted-foreground">
+          <Lock className="size-3.5" aria-hidden />
+          <span className="sr-only">{t("profiles.notHeld")}</span>
+        </span>
+      )}
       {cell.scope.money && (
-        <Badge variant="outline" className="gap-1 px-1 text-[10px]" title={t("profiles.money")}>
-          <Banknote className="size-3" />
+        <span
+          title={t("profiles.money")}
+          className="inline-flex items-center rounded border border-warning/30 bg-warning/10 px-1 text-warning"
+        >
+          <Banknote className="size-3" aria-hidden />
           <span className="sr-only">{t("profiles.money")}</span>
-        </Badge>
+        </span>
       )}
       {(cell.scope.step_up || cell.scope.money) && (
-        <Badge variant="outline" className="gap-1 px-1 text-[10px]" title={t("profiles.stepUp")}>
-          <ShieldCheck className="size-3" />
+        <span
+          title={t("profiles.stepUp")}
+          className="inline-flex items-center rounded border px-1 text-muted-foreground"
+        >
+          <ShieldCheck className="size-3" aria-hidden />
           <span className="sr-only">{t("profiles.stepUp")}</span>
-        </Badge>
+        </span>
       )}
-    </Label>
+    </label>
   );
 }

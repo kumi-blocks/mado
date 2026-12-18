@@ -2,19 +2,20 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {ArrowLeft} from "lucide-react";
+import {CircleAlert, Info, Trash2} from "lucide-react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
-import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
-import {PageHeader} from "@/components/layout/PageHeader";
+import {DetailList, type DetailItem} from "@/components/data/DetailList";
+import {Section} from "@/components/data/Section";
+import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {Field} from "@/components/Field";
+import {Field, formatDate} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {isApiError, readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
@@ -34,27 +35,15 @@ import {ScopeGrid} from "./ScopeGrid";
 
 const namePattern = /^[a-z][a-z0-9-]{1,62}$/;
 
-function BackToProfiles() {
-  const {t} = useTranslation();
-  return (
-    <Button variant="ghost" size="sm" asChild className="mb-2">
-      <Link to="/org/profiles">
-        <ArrowLeft />
-        {t("actions.back")}
-      </Link>
-    </Button>
-  );
-}
-
 function readInUse(failure: unknown): number | undefined {
   if (!isApiError(failure)) return undefined;
   const count: unknown = Reflect.get(failure.problem, "users_count");
   return typeof count === "number" ? count : undefined;
 }
 
+// NewProfilePage builds a tenant profile from the scopes the editor holds, and opens it once Kagi keeps it.
 export function NewProfilePage() {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const create = useMutation({
@@ -64,30 +53,34 @@ export function NewProfilePage() {
       toast.success(t("profiles.created", {name: created.name}));
       await navigate({to: "/org/profiles/$name", params: {name: created.name}});
     },
-    onError: (error) => notifyProblem(error, tc),
   });
   return (
     <>
-      <BackToProfiles />
-      <PageHeader title={t("profiles.new")} subtitle={t("profiles.subtitle")} />
+      <PageHeader
+        back={<BackLink to="/org/profiles" label={t("profiles.back")} />}
+        title={t("profiles.new")}
+        subtitle={t("profiles.subtitle")}
+      />
       <ProfileEditor
         draftKey="profile:new"
-        operation={"kagi.createProfile"}
+        operation="kagi.createProfile"
         pending={create.isPending}
-        onSubmit={(body) => create.mutate(body)}
+        error={create.error}
+        onSubmit={(body) => create.mutateAsync(body)}
       />
     </>
   );
 }
 
+// ProfilePage is a profile of the tenant: a system one reads only, a custom one is edited in place and deleted once
+// nobody has it.
 export function ProfilePage() {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {name} = useParams({from: "/console/org/profiles/$name"});
-  const {data: profile, error, isPending} = useQuery(profileQuery(name));
+  const {data: profile, error, isPending, refetch} = useQuery(profileQuery(name));
   const save = useMutation({
     mutationFn: (body: ProfileInput) =>
       readData(
@@ -101,68 +94,84 @@ export function ProfilePage() {
       await queryClient.invalidateQueries({queryKey: ["kagi", "profiles"], exact: true});
       toast.success(updated.recompute_pending ? t("profiles.savedPending") : t("profiles.saved"));
     },
-    onError: (failure) => notifyProblem(failure, tc),
   });
 
-  if (isPending) return <Skeleton className="h-64 w-full" />;
-  if (error) return <ProblemAlert error={error} />;
+  if (isPending)
+    return (
+      <div className="grid gap-6">
+        <Skeleton className="h-12 w-72" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  if (error)
+    return (
+      <>
+        <BackLink to="/org/profiles" label={t("profiles.back")} />
+        <ProblemAlert error={error} onRetry={() => void refetch()} className="mt-4" />
+      </>
+    );
 
   const editable = profile.kind === "custom" && canCall(me, "kagi.replaceProfile");
-  const remove = () =>
-    sendCommand(kagi.DELETE("/v1/profiles/{profile_name}", {params: {path: {profile_name: name}}})).then(
-      async () => {
-        await queryClient.invalidateQueries({queryKey: ["kagi", "profiles"]});
-        toast.success(t("profiles.deleted", {name}));
-        await navigate({to: "/org/profiles"});
-      },
-      (failure: unknown) => {
-        if (isApiError(failure, PROFILE_IN_USE)) {
-          toast.error(t("profiles.inUse", {count: readInUse(failure) ?? profile.users_count, name}));
-        } else {
-          notifyProblem(failure, tc);
-        }
-        throw failure;
-      },
-    );
+  const people = profile.users_count ?? 0;
+  const remove = async () => {
+    try {
+      await sendCommand(kagi.DELETE("/v1/profiles/{profile_name}", {params: {path: {profile_name: name}}}));
+    } catch (failure) {
+      if (isApiError(failure, PROFILE_IN_USE)) {
+        throw new Error(t("profiles.inUse", {count: readInUse(failure) ?? people, name}), {cause: failure});
+      }
+      throw failure;
+    }
+    await queryClient.invalidateQueries({queryKey: ["kagi", "profiles"]});
+    toast.success(t("profiles.deleted", {name}));
+    await navigate({to: "/org/profiles"});
+  };
+  const summary: DetailItem[] = [
+    {label: t("profiles.people"), value: people},
+    {label: t("profiles.scopes"), value: (profile.scopes ?? []).length},
+    ...(profile.updated_at ? [{label: t("profiles.updatedAt"), value: formatDate(profile.updated_at)}] : []),
+  ];
 
   return (
     <>
-      <BackToProfiles />
       <PageHeader
+        back={<BackLink to="/org/profiles" label={t("profiles.back")} />}
         title={profile.name}
         subtitle={profile.description}
+        badges={<ProfileKind profile={profile} />}
         actions={
-          <>
-            <ProfileKind profile={profile} />
-            {profile.kind === "custom" && canCall(me, "kagi.deleteProfile") && (
-              <ConfirmAction
-                destructive
-                label={tc("actions.delete")}
-                description={
-                  profile.users_count > 0
-                    ? t("profiles.inUse", {count: profile.users_count, name})
-                    : t("profiles.deleteConfirm", {name})
-                }
-                onConfirm={remove}
-              />
-            )}
-          </>
+          profile.kind === "custom" && canCall(me, "kagi.deleteProfile") ? (
+            <ConfirmAction
+              destructive
+              icon={<Trash2 />}
+              label={t("profiles.delete")}
+              title={t("profiles.deleteTitle", {name})}
+              description={people > 0 ? t("profiles.deleteInUse", {count: people}) : t("profiles.deleteConfirm")}
+              onConfirm={remove}
+            />
+          ) : undefined
         }
       />
-      {profile.kind === "system" && (
-        <Alert className="mb-4">
-          <AlertDescription>{t("profiles.systemReadOnly")}</AlertDescription>
-        </Alert>
-      )}
-      <ProfileEditor
-        key={JSON.stringify(profile.scopes)}
-        profile={profile}
-        draftKey={`profile:${name}`}
-        readOnly={!editable}
-        operation={"kagi.replaceProfile"}
-        pending={save.isPending}
-        onSubmit={(body) => save.mutate(body)}
-      />
+      <div className="grid gap-6">
+        {profile.kind === "system" && (
+          <Alert>
+            <Info className="size-4" />
+            <AlertDescription>{t("profiles.systemReadOnly")}</AlertDescription>
+          </Alert>
+        )}
+        <DetailList items={summary} />
+        <ProfileEditor
+          key={JSON.stringify(profile.scopes)}
+          profile={profile}
+          draftKey={`profile:${name}`}
+          readOnly={!editable}
+          operation="kagi.replaceProfile"
+          pending={save.isPending}
+          error={save.error}
+          onSubmit={(body) => save.mutateAsync(body)}
+        />
+      </div>
     </>
   );
 }
@@ -173,7 +182,8 @@ interface ProfileEditorProps {
   readOnly?: boolean;
   operation: string;
   pending: boolean;
-  onSubmit: (body: ProfileInput) => void;
+  error: unknown;
+  onSubmit: (body: ProfileInput) => Promise<unknown>;
 }
 
 interface ProfileDraft {
@@ -186,9 +196,10 @@ function isProfileDraft(value: unknown): value is ProfileDraft {
   return typeof value === "object" && value !== null && "scopes" in value && Array.isArray(value.scopes);
 }
 
-// ProfileEditor is the form of a tenant profile: its name once, its description, the grid of scopes and the pages it
-// opens. Saving a profile people have says how many first, since it changes the access of all of them at once.
-function ProfileEditor({profile, draftKey, readOnly, operation, pending, onSubmit}: ProfileEditorProps) {
+// ProfileEditor is the form of a tenant profile: its name once, its description, the grid of scopes and, beside
+// them, the pages it opens. Saving a profile people have says how many first, since it changes the access of all of
+// them at once.
+function ProfileEditor({profile, draftKey, readOnly, operation, pending, error, onSubmit}: ProfileEditorProps) {
   const {t} = useTranslation("org");
   const {t: tc} = useTranslation();
   const me = useMe();
@@ -208,81 +219,116 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, onSubmi
   const missing = readOnly ? [] : listMissingScopes(me, scopes);
   const people = profile?.users_count ?? 0;
 
-  const submit = () => {
+  const submit = async () => {
     setChecked(true);
     if ((creating && !namePattern.test(name)) || scopes.length === 0) return;
-    onSubmit({name: creating ? name : (profile?.name ?? ""), description, scopes});
+    await onSubmit({name: creating ? name : (profile?.name ?? ""), description, scopes});
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
-      <div className="grid gap-4">
-        <Card>
-          <CardContent className="grid gap-4 pt-6">
-            {creating && (
-              <Field id="profile-name" label={t("profiles.name")} hint={t("profiles.nameFormat")} error={nameError}>
-                <Input id="profile-name" value={name} onChange={(event) => setName(event.target.value.trim())} />
-              </Field>
-            )}
-            <Field id="profile-description" label={t("profiles.description")}>
-              <Textarea
+    <>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid min-w-0 content-start gap-6">
+          <Section framed title={t("profiles.details")}>
+            <div className="grid gap-4">
+              {creating && (
+                <Field id="profile-name" label={t("profiles.name")} hint={t("profiles.nameFormat")} error={nameError}>
+                  <Input
+                    id="profile-name"
+                    autoComplete="off"
+                    className="font-mono"
+                    value={name}
+                    onChange={(event) => setName(event.target.value.trim())}
+                  />
+                </Field>
+              )}
+              <Field
                 id="profile-description"
-                value={description}
-                disabled={readOnly}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </Field>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("profiles.scopes")}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {scopesError && <p className="text-xs text-destructive">{scopesError}</p>}
-            {missing.length > 0 && (
-              <Alert>
-                <AlertDescription>{t("profiles.keepsNotHeld", {scopes: missing.join(", ")})}</AlertDescription>
-              </Alert>
-            )}
-            <ScopeGrid value={scopes} onChange={setScopes} readOnly={readOnly} />
-          </CardContent>
-        </Card>
-      </div>
-      <div className="grid content-start gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("profiles.preview")}</CardTitle>
-          </CardHeader>
-          <CardContent>
+                label={t("profiles.description")}
+                hint={readOnly ? undefined : t("profiles.descriptionHint")}
+              >
+                <Textarea
+                  id="profile-description"
+                  value={description}
+                  disabled={readOnly}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </Field>
+            </div>
+          </Section>
+          <Section framed title={t("profiles.scopes")} description={readOnly ? undefined : t("profiles.scopesHint")}>
+            <div className="grid gap-4">
+              {scopesError && (
+                <p role="alert" className="flex items-center gap-1 text-sm text-destructive">
+                  <CircleAlert className="size-4 shrink-0" aria-hidden />
+                  {scopesError}
+                </p>
+              )}
+              {missing.length > 0 && (
+                <Alert>
+                  <Info className="size-4" />
+                  <AlertDescription>{t("profiles.keepsNotHeld", {scopes: missing.join(", ")})}</AlertDescription>
+                </Alert>
+              )}
+              <ScopeGrid value={scopes} onChange={setScopes} readOnly={readOnly} />
+            </div>
+          </Section>
+        </div>
+        <aside className="lg:sticky lg:top-16 lg:self-start">
+          <Section
+            framed
+            title={
+              <span className="flex items-baseline gap-2">
+                {t("profiles.preview")}
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">{pages.length}</span>
+              </span>
+            }
+            description={t("profiles.previewHint")}
+          >
             {pages.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("profiles.previewEmpty")}</p>
             ) : (
-              <ul className="grid gap-1 text-sm" aria-label={t("profiles.preview")}>
+              <ul className="grid gap-1.5 text-sm" aria-label={t("profiles.preview")}>
                 {pages.map((page) => (
-                  <li key={page.key}>{tc(page.label)}</li>
+                  <li key={page.key} className="flex items-center gap-2">
+                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
+                    {tc(page.label)}
+                  </li>
                 ))}
               </ul>
             )}
-          </CardContent>
-        </Card>
-        {!readOnly && (
+          </Section>
+        </aside>
+      </div>
+      {!readOnly && (
+        <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
           <div className="grid gap-3">
             <StepUpNotice operation={operation} />
-            {people > 0 ? (
-              <ConfirmAction
-                label={tc("actions.save")}
-                description={t("profiles.changesPeople", {count: people})}
-                onConfirm={async () => submit()}
-              />
-            ) : (
-              <PendingButton pending={pending} onClick={submit}>
-                {creating ? tc("actions.create") : tc("actions.save")}
-              </PendingButton>
-            )}
+            <ProblemAlert error={error} />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {people > 0 && (
+                <p className="mr-auto text-sm text-muted-foreground">{t("profiles.changesPeople", {count: people})}</p>
+              )}
+              <Button variant="ghost" asChild>
+                <Link to="/org/profiles">{tc("actions.cancel")}</Link>
+              </Button>
+              {people > 0 ? (
+                <ConfirmAction
+                  variant="default"
+                  label={tc("actions.save")}
+                  title={t("profiles.saveTitle", {name})}
+                  description={t("profiles.changesPeople", {count: people})}
+                  onConfirm={submit}
+                />
+              ) : (
+                <PendingButton pending={pending} onClick={() => void submit().catch(() => undefined)}>
+                  {creating ? tc("actions.create") : tc("actions.save")}
+                </PendingButton>
+              )}
+            </div>
           </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </>
   );
 }

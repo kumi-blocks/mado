@@ -123,7 +123,8 @@ describe("the profiles", () => {
     const reverse = await screen.findByRole("checkbox", {name: "kura:transactions:reverse"});
     expect(reverse).toBeDisabled();
     expect(screen.getByRole("checkbox", {name: "kura:transactions:write"})).toBeEnabled();
-    expect(screen.queryByRole("region", {name: "nagare"})).not.toBeInTheDocument();
+    expect(screen.getByRole("region", {name: "Ledger"})).toBeInTheDocument();
+    expect(screen.queryByRole("region", {name: "Events"})).not.toBeInTheDocument();
     expect(screen.getAllByTitle("Moves money").length).toBeGreaterThan(0);
     const baseline = screen.getByRole("checkbox", {name: "kanri:tenant:read"});
     expect(baseline).toBeChecked();
@@ -159,15 +160,39 @@ describe("the profiles", () => {
       if (path === "/api/kagi/v1/profiles/operators") return {body: operators};
       return answerCatalogs(path);
     });
+    const {router} = renderAt("/org/profiles/operators", admin);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Delete profile"}));
+    const dialog = await screen.findByRole("alertdialog", {name: "Delete the profile operators?"});
+    expect(dialog).toHaveTextContent("3 people have this profile. Deleting it is refused");
+    await user.click(within(dialog).getByRole("button", {name: "Delete profile"}));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "3 people have the profile operators. Give them another profile before deleting it.",
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/org/profiles/operators");
+  });
+
+  it("shows a refused save inside the confirmation, which stays open", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "PUT" && path === "/api/kagi/v1/profiles/operators")
+        return {status: 403, body: {code: "KAGI-0011", title: "Forbidden", status: 403}};
+      if (path === "/api/kagi/v1/profiles/operators") return {body: operators};
+      return answerCatalogs(path);
+    });
     renderAt("/org/profiles/operators", admin);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", {name: "Delete"}));
-    const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("3 people have the profile operators");
-    await user.click(within(dialog).getByRole("button", {name: "Delete"}));
-    expect(
-      await screen.findByText(/3 people have the profile operators. Give them another profile/),
-    ).toBeInTheDocument();
+    await user.click(await screen.findByRole("checkbox", {name: "kagi:users:write"}));
+    await user.click(screen.getByRole("button", {name: "Save"}));
+    const dialog = await screen.findByRole("alertdialog", {name: "Save the profile operators?"});
+    await user.click(within(dialog).getByRole("button", {name: "Save"}));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "You can only give access that you have yourself.",
+    );
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+      description: "Read the team",
+      scopes: ["kagi:users:read", "kagi:users:write"],
+    });
   });
 
   it("keeps a system profile read only", async () => {
@@ -188,7 +213,7 @@ describe("the profiles", () => {
     expect(await screen.findByText(/System profiles come with the console/)).toBeInTheDocument();
     expect(await screen.findByRole("checkbox", {name: "kagi:users:read"})).toBeDisabled();
     expect(screen.queryByRole("button", {name: "Save"})).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", {name: "Delete"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Delete profile"})).not.toBeInTheDocument();
   });
 
   it("says a change reaches the people who have the profile, and that it asks for the second factor", async () => {

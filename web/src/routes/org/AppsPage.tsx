@@ -4,90 +4,105 @@ import {Link} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
+import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Copy, Plus} from "lucide-react";
+import {AppWindow, Plus} from "lucide-react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
-import {PendingButton} from "@/components/PendingButton";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
+import {DataTable} from "@/components/data/DataTable";
+import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {Field, formatDate} from "@/components/Field";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {FormDialog} from "@/components/FormDialog";
+import {SecretReveal} from "@/components/SecretReveal";
 import {kagi} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ScopePicker} from "./AccessPicker";
-import {appsQuery} from "./queries";
+import {type App, appsQuery} from "./queries";
 
+function buildAppColumns(t: TFunction<"org">): ColumnDef<App>[] {
+  return [
+    {
+      accessorKey: "name",
+      header: t("apps.name"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <Link
+          to="/org/apps/$appId"
+          params={{appId: row.original.app_id}}
+          className="font-medium text-primary hover:underline"
+        >
+          {row.original.name}
+        </Link>
+      ),
+    },
+    {accessorKey: "client_id", header: t("apps.clientId"), meta: {mono: true}},
+    {
+      id: "scopes",
+      accessorFn: (app) => (app.scopes ?? []).length,
+      header: t("apps.scopes"),
+      enableSorting: true,
+      meta: {align: "right"},
+    },
+    {
+      accessorKey: "created_at",
+      header: t("apps.createdAt"),
+      enableSorting: true,
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) => formatDate(row.original.created_at),
+    },
+  ];
+}
+
+// AppsPage lists the machine clients of the organization; creating one shows its secret once.
 export function AppsPage() {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const me = useMe();
-  const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(appsQuery);
-  const apps = data?.pages.flatMap((page) => page.data ?? []) ?? [];
+  const [creating, setCreating] = useState(false);
+  const query = useInfiniteQuery(appsQuery);
+  const apps = query.data?.pages.flatMap((page) => page.data ?? []) ?? [];
+  const creates = canCall(me, "kagi.createApp");
+  const columns = buildAppColumns(t);
 
   return (
     <>
       <PageHeader
         title={t("apps.title")}
         subtitle={t("apps.subtitle")}
-        actions={canCall(me, "kagi.createApp") ? <CreateAppDialog /> : undefined}
+        actions={creates ? <CreateAppDialog open={creating} onOpenChange={setCreating} /> : undefined}
       />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("apps.name")}</TableHead>
-              <TableHead>{t("apps.clientId")}</TableHead>
-              <TableHead>{t("apps.scopes")}</TableHead>
-              <TableHead>{t("apps.createdAt")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {apps.map((app) => (
-              <TableRow key={app.app_id}>
-                <TableCell>
-                  <Link to="/org/apps/$appId" params={{appId: app.app_id}} className="font-medium hover:underline">
-                    {app.name}
-                  </Link>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{app.client_id}</TableCell>
-                <TableCell className="text-xs">{(app.scopes ?? []).length}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{formatDate(app.created_at)}</TableCell>
-              </TableRow>
-            ))}
-            {apps.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={4} className="text-center text-muted-foreground">
-                  {tc("states.empty")}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      )}
-      {hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <PendingButton variant="outline" pending={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-            {tc("actions.loadMore")}
-          </PendingButton>
-        </div>
-      )}
+      <DataTable
+        label={t("apps.list")}
+        columns={columns}
+        data={apps}
+        isPending={query.isPending}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        getRowId={(app) => app.app_id}
+        initialSort={[{id: "name", desc: false}]}
+        search={{placeholder: t("apps.search"), searchText: (app) => `${app.name} ${app.client_id}`}}
+        hasNextPage={query.hasNextPage}
+        isFetchingNextPage={query.isFetchingNextPage}
+        fetchNextPage={query.fetchNextPage}
+        empty={
+          <EmptyState
+            icon={AppWindow}
+            title={t("apps.empty")}
+            description={t("apps.emptyHint")}
+            action={
+              creates && (
+                <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+                  <Plus />
+                  {t("apps.first")}
+                </Button>
+              )
+            }
+          />
+        }
+      />
     </>
   );
 }
@@ -101,90 +116,55 @@ function buildAppSchema(t: TFunction<"org">) {
 
 type AppForm = z.infer<ReturnType<typeof buildAppSchema>>;
 
-function CreateAppDialog() {
+function CreateAppDialog({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
-  const [open, setOpen] = useState(false);
   const [secret, setSecret] = useState("");
   const queryClient = useQueryClient();
   const form = useForm<AppForm>({resolver: zodResolver(buildAppSchema(t)), defaultValues: {name: "", scopes: []}});
   const create = useMutation({
     mutationFn: (body: AppForm) => readData(kagi.POST("/v1/apps", {body})),
-    onSuccess: async (created) => {
+    onSuccess: async (created, body) => {
+      toast.success(t("apps.created", {name: body.name}));
+      onOpenChange(false);
       setSecret(created.client_secret);
       form.reset();
-      await queryClient.invalidateQueries({queryKey: ["kagi", "apps"]});
+      await queryClient.invalidateQueries({queryKey: appsQuery.queryKey});
     },
-    onError: (error) => notifyProblem(error, tc),
   });
-  const close = (next: boolean) => {
-    setOpen(next);
-    if (!next) setSecret("");
-  };
 
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus />
-          {t("apps.new")}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-xl">
-        {secret ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>{t("apps.secretTitle")}</DialogTitle>
-              <DialogDescription>{t("apps.secretOnce")}</DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center gap-2">
-              <Input readOnly value={secret} className="font-mono text-xs" aria-label={t("apps.secretTitle")} />
-              <Button
-                variant="outline"
-                aria-label={tc("actions.copy")}
-                onClick={() =>
-                  void navigator.clipboard.writeText(secret).then(() => toast.success(tc("actions.copied")))
-                }
-              >
-                <Copy />
-              </Button>
-            </div>
-            <DialogFooter>
-              <Button onClick={() => close(false)}>{tc("actions.back")}</Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>{t("apps.new")}</DialogTitle>
-            </DialogHeader>
-            <form
-              className="grid gap-4"
-              onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
-              noValidate
-            >
-              <Field id="name" label={t("apps.name")} error={form.formState.errors.name?.message}>
-                <Input id="name" {...form.register("name")} />
-              </Field>
-              <Field id="scopes" label={t("apps.scopes")}>
-                <Controller
-                  control={form.control}
-                  name="scopes"
-                  render={({field}) => <ScopePicker value={field.value} onChange={field.onChange} />}
-                />
-              </Field>
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => close(false)}>
-                  {tc("actions.cancel")}
-                </Button>
-                <PendingButton type="submit" pending={create.isPending}>
-                  {tc("actions.create")}
-                </PendingButton>
-              </DialogFooter>
-            </form>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <FormDialog
+        wide
+        label={t("apps.new")}
+        description={t("apps.newHint")}
+        open={open}
+        onOpenChange={(next) => {
+          onOpenChange(next);
+          if (!next) create.reset();
+        }}
+        pending={create.isPending}
+        error={create.error}
+        onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
+      >
+        <Field id="name" label={t("apps.name")} error={form.formState.errors.name?.message}>
+          <Input id="name" autoComplete="off" {...form.register("name")} />
+        </Field>
+        <div className="grid gap-1.5">
+          <h3 className="text-[13px] font-medium">{t("apps.scopes")}</h3>
+          <Controller
+            control={form.control}
+            name="scopes"
+            render={({field}) => <ScopePicker value={field.value} onChange={field.onChange} />}
+          />
+        </div>
+      </FormDialog>
+      <SecretReveal
+        title={t("apps.secretTitle")}
+        hint={t("apps.secretOnce")}
+        secret={secret}
+        onClose={() => setSecret("")}
+      />
+    </>
   );
 }

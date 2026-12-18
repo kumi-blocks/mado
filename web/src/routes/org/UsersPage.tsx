@@ -4,39 +4,121 @@ import {Link} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
+import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Plus} from "lucide-react";
+import {Users} from "lucide-react";
 import {toast} from "sonner";
-import {Badge} from "@/components/ui/badge";
-import {Button} from "@/components/ui/button";
-import {PendingButton} from "@/components/PendingButton";
-import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog";
 import {Input} from "@/components/ui/input";
-import {Skeleton} from "@/components/ui/skeleton";
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
+import {DataTable} from "@/components/data/DataTable";
+import {EmptyState} from "@/components/data/EmptyState";
+import {StatusBadge} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {Field, formatDate} from "@/components/Field";
-import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
+import {FormDialog} from "@/components/FormDialog";
 import {kagi} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ProfilePicker} from "./AccessPicker";
 import {type User, usersQuery} from "./queries";
 
-export function UserStatus({user}: {user: User}) {
-  const {t} = useTranslation("org");
-  if (!user.enabled) return <Badge variant="secondary">{t("team.disabled")}</Badge>;
-  if (user.locked) return <Badge variant="destructive">{t("team.locked")}</Badge>;
-  return <Badge variant="secondary">{t("team.enabled")}</Badge>;
+type UserState = "enabled" | "disabled" | "locked";
+
+export function readUserState(user: User): UserState {
+  if (!user.enabled) return "disabled";
+  if (user.locked) return "locked";
+  return "enabled";
 }
 
+const stateTones = {enabled: "success", disabled: "neutral", locked: "danger"} as const;
+
+// UserStatus says whether the person can sign in: active, disabled by an administrator or locked by failed sign-ins.
+export function UserStatus({user}: {user: User}) {
+  const {t} = useTranslation("org");
+  const state = readUserState(user);
+  return <StatusBadge tone={stateTones[state]}>{t(`team.${state}`)}</StatusBadge>;
+}
+
+// SecondFactorStatus says whether the person enrolled a second factor.
+export function SecondFactorStatus({user}: {user: User}) {
+  const {t} = useTranslation("org");
+  return user.mfa_enrolled ? (
+    <StatusBadge tone="success">{t("team.mfaEnrolled")}</StatusBadge>
+  ) : (
+    <StatusBadge tone="warning">{t("team.mfaMissing")}</StatusBadge>
+  );
+}
+
+function buildUserColumns(t: TFunction<"org">): ColumnDef<User>[] {
+  return [
+    {
+      accessorKey: "username",
+      header: t("team.username"),
+      enableSorting: true,
+      cell: ({row}) => (
+        <Link
+          to="/org/users/$userId"
+          params={{userId: row.original.user_id}}
+          className="font-medium text-primary hover:underline"
+        >
+          {row.original.username}
+        </Link>
+      ),
+    },
+    {
+      id: "name",
+      accessorFn: (user) => user.display_name ?? "",
+      header: t("team.displayName"),
+      enableSorting: true,
+    },
+    {
+      id: "email",
+      accessorFn: (user) => user.email ?? "",
+      header: t("team.email"),
+      enableSorting: true,
+      meta: {className: "text-muted-foreground"},
+    },
+    {
+      id: "profiles",
+      accessorFn: (user) => (user.profiles ?? []).join(", "),
+      header: t("team.profiles"),
+      cell: ({row}) => {
+        const profiles = row.original.profiles ?? [];
+        if (profiles.length === 0) return <span className="text-muted-foreground">{t("team.noProfiles")}</span>;
+        return <span className="font-mono text-xs">{profiles.join(", ")}</span>;
+      },
+    },
+    {
+      id: "mfa",
+      accessorFn: (user) => (user.mfa_enrolled ? "enrolled" : "missing"),
+      header: t("team.mfa"),
+      enableSorting: true,
+      cell: ({row}) => <SecondFactorStatus user={row.original} />,
+    },
+    {
+      id: "status",
+      accessorFn: readUserState,
+      header: t("team.status"),
+      enableSorting: true,
+      cell: ({row}) => <UserStatus user={row.original} />,
+    },
+    {
+      accessorKey: "created_at",
+      header: t("team.createdAt"),
+      enableSorting: true,
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) => formatDate(row.original.created_at),
+    },
+  ];
+}
+
+// UsersPage lists the people of the organization, with their profiles, second factor and state.
 export function UsersPage() {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const me = useMe();
-  const {data, error, isPending, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(usersQuery);
-  const users = data?.pages.flatMap((page) => page.data ?? []) ?? [];
+  const query = useInfiniteQuery(usersQuery);
+  const users = query.data?.pages.flatMap((page) => page.data ?? []) ?? [];
+  const columns = buildUserColumns(t);
 
   return (
     <>
@@ -45,55 +127,42 @@ export function UsersPage() {
         subtitle={t("team.subtitle")}
         actions={canCall(me, "kagi.createUser") ? <CreateUserDialog /> : undefined}
       />
-      {error && <ProblemAlert error={error} />}
-      {isPending ? (
-        <Skeleton className="h-40 w-full" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("team.username")}</TableHead>
-              <TableHead>{t("team.displayName")}</TableHead>
-              <TableHead>{t("team.profiles")}</TableHead>
-              <TableHead>{t("team.mfa")}</TableHead>
-              <TableHead>{t("team.status")}</TableHead>
-              <TableHead>{t("team.createdAt")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {users.map((user) => (
-              <TableRow key={user.user_id}>
-                <TableCell>
-                  <Link to="/org/users/$userId" params={{userId: user.user_id}} className="font-medium hover:underline">
-                    {user.username}
-                  </Link>
-                </TableCell>
-                <TableCell>{user.display_name}</TableCell>
-                <TableCell className="text-xs">{(user.profiles ?? []).join(", ")}</TableCell>
-                <TableCell>{user.mfa_enrolled ? t("team.mfaEnrolled") : t("team.mfaMissing")}</TableCell>
-                <TableCell>
-                  <UserStatus user={user} />
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground">{formatDate(user.created_at)}</TableCell>
-              </TableRow>
-            ))}
-            {users.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground">
-                  {tc("states.empty")}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      )}
-      {hasNextPage && (
-        <div className="mt-4 flex justify-center">
-          <PendingButton variant="outline" pending={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-            {tc("actions.loadMore")}
-          </PendingButton>
-        </div>
-      )}
+      <DataTable
+        label={t("team.list")}
+        columns={columns}
+        data={users}
+        isPending={query.isPending}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        getRowId={(user) => user.user_id}
+        initialSort={[{id: "username", desc: false}]}
+        search={{
+          placeholder: t("team.search"),
+          searchText: (user) => [user.username, user.display_name, user.email].join(" "),
+        }}
+        filters={[
+          {
+            columnId: "status",
+            label: t("team.status"),
+            options: (["enabled", "disabled", "locked"] as const).map((state) => ({
+              value: state,
+              label: t(`team.${state}`),
+            })),
+          },
+          {
+            columnId: "mfa",
+            label: t("team.mfa"),
+            options: [
+              {value: "enrolled", label: t("team.mfaEnrolled")},
+              {value: "missing", label: t("team.mfaMissing")},
+            ],
+          },
+        ]}
+        hasNextPage={query.hasNextPage}
+        isFetchingNextPage={query.isFetchingNextPage}
+        fetchNextPage={query.fetchNextPage}
+        empty={<EmptyState icon={Users} title={t("team.empty")} description={t("team.emptyHint")} />}
+      />
     </>
   );
 }
@@ -113,78 +182,57 @@ function buildUserSchema(t: TFunction<"org">) {
 
 type UserForm = z.infer<ReturnType<typeof buildUserSchema>>;
 
+const emptyUser: UserForm = {username: "", display_name: "", email: "", password: "", profiles: []};
+
 function CreateUserDialog() {
   const {t} = useTranslation("org");
-  const {t: tc} = useTranslation();
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
-  const form = useForm<UserForm>({
-    resolver: zodResolver(buildUserSchema(t)),
-    defaultValues: {username: "", display_name: "", email: "", password: "", profiles: []},
-  });
+  const form = useForm<UserForm>({resolver: zodResolver(buildUserSchema(t)), defaultValues: emptyUser});
   const create = useMutation({
     mutationFn: (body: UserForm) =>
-      readData(
-        kagi.POST("/v1/users", {
-          body: {...body, display_name: body.display_name || undefined},
-        }),
-      ),
+      readData(kagi.POST("/v1/users", {body: {...body, display_name: body.display_name || undefined}})),
     onSuccess: async (user) => {
       toast.success(t("team.created", {username: user.username}));
       setOpen(false);
-      form.reset();
-      await queryClient.invalidateQueries({queryKey: ["kagi", "users"]});
+      form.reset(emptyUser);
+      await queryClient.invalidateQueries({queryKey: usersQuery.queryKey});
     },
-    onError: (error) => notifyProblem(error, tc),
   });
   const errors = form.formState.errors;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <Plus />
-          {t("team.new")}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("team.new")}</DialogTitle>
-        </DialogHeader>
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
-          noValidate
-        >
-          <Field id="username" label={t("team.username")} error={errors.username?.message}>
-            <Input id="username" autoComplete="off" {...form.register("username")} />
-          </Field>
-          <Field id="display_name" label={t("team.displayName")}>
-            <Input id="display_name" {...form.register("display_name")} />
-          </Field>
-          <Field id="email" label={t("team.email")} error={errors.email?.message}>
-            <Input id="email" type="email" {...form.register("email")} />
-          </Field>
-          <Field id="password" label={t("team.password")} error={errors.password?.message}>
-            <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
-          </Field>
-          <Field id="profiles" label={t("team.profiles")}>
-            <Controller
-              control={form.control}
-              name="profiles"
-              render={({field}) => <ProfilePicker value={field.value} onChange={field.onChange} />}
-            />
-          </Field>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              {tc("actions.cancel")}
-            </Button>
-            <PendingButton type="submit" pending={create.isPending}>
-              {tc("actions.create")}
-            </PendingButton>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      label={t("team.new")}
+      description={t("team.newHint")}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) create.reset();
+      }}
+      pending={create.isPending}
+      error={create.error}
+      onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
+    >
+      <Field id="username" label={t("team.username")} error={errors.username?.message}>
+        <Input id="username" autoComplete="off" {...form.register("username")} />
+      </Field>
+      <Field id="display_name" label={t("team.displayName")}>
+        <Input id="display_name" autoComplete="off" {...form.register("display_name")} />
+      </Field>
+      <Field id="email" label={t("team.email")} error={errors.email?.message}>
+        <Input id="email" type="email" autoComplete="off" {...form.register("email")} />
+      </Field>
+      <Field id="password" label={t("team.password")} hint={t("team.passwordHint")} error={errors.password?.message}>
+        <Input id="password" type="password" autoComplete="new-password" {...form.register("password")} />
+      </Field>
+      <Field id="profiles" label={t("team.profiles")} hint={t("team.profilesHint")}>
+        <Controller
+          control={form.control}
+          name="profiles"
+          render={({field}) => <ProfilePicker value={field.value} onChange={field.onChange} />}
+        />
+      </Field>
+    </FormDialog>
   );
 }

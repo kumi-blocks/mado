@@ -4,7 +4,17 @@ import userEvent from "@testing-library/user-event";
 import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 const catalog = {
-  modules: [{module: "kagi", block: "kagi", scopes: [{name: "kagi:users:read", description: "Read people"}]}],
+  modules: [
+    {
+      module: "kagi",
+      block: "kagi",
+      scopes: [
+        {name: "kagi:users:read", description: "Read people", baseline: false},
+        {name: "kagi:apps:read", description: "Read apps", baseline: false},
+        {name: "kanri:tenant:read", description: "Read the contract", baseline: true},
+      ],
+    },
+  ],
   profiles: [{name: "admin", description: "Everything", scopes: ["kagi:users:read"]}],
 };
 
@@ -12,14 +22,25 @@ const ana = {
   user_id: "u-1",
   username: "ana",
   display_name: "Ana",
+  email: "ana@acme.test",
   enabled: true,
   locked: false,
   mfa_enrolled: true,
   federated: false,
   profiles: ["admin"],
   scopes: [],
-  effective_scopes: ["kagi:users:read"],
+  effective_scopes: ["kagi:users:read", "kura:ledgers:read", "kura:accounts:read"],
   created_at: "2026-12-01T10:00:00Z",
+};
+
+const caio = {
+  ...ana,
+  user_id: "u-3",
+  username: "caio",
+  display_name: "Caio",
+  email: "caio@acme.test",
+  enabled: false,
+  mfa_enrolled: false,
 };
 
 afterEach(() => {
@@ -37,15 +58,17 @@ describe("the team", () => {
       return undefined;
     });
     renderAt(`/org/users`, buildMe(["kagi.listUsers", "kagi.createUser"]));
-    expect(await screen.findByRole("link", {name: "ana"})).toBeInTheDocument();
+    const link = await screen.findByRole("link", {name: "ana"});
+    expect(link.closest("td")).toHaveTextContent(/^ana$/);
+    expect(link.closest("tr")).toHaveTextContent("Active");
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", {name: "Add person"}));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", {name: "Add person"});
     await user.type(within(dialog).getByLabelText("Username"), "bia");
     await user.type(within(dialog).getByLabelText("Email"), "bia@acme.test");
     await user.type(within(dialog).getByLabelText("Initial password"), "short");
-    await user.click(within(dialog).getByRole("button", {name: "Create"}));
+    await user.click(within(dialog).getByRole("button", {name: "Add person"}));
     expect(await within(dialog).findByText("At least 12 characters")).toBeInTheDocument();
 
     await user.clear(within(dialog).getByLabelText("Initial password"));
@@ -54,7 +77,7 @@ describe("the team", () => {
     expect(await screen.findByRole("option", {name: /admin/})).toBeInTheDocument();
     await user.click(screen.getByRole("option", {name: /admin/}));
     await user.keyboard("{Escape}");
-    await user.click(within(dialog).getByRole("button", {name: "Create"}));
+    await user.click(within(dialog).getByRole("button", {name: "Add person"}));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const created = calls.find((c) => c.method === "POST");
     expect(created?.body).toEqual({
@@ -64,6 +87,48 @@ describe("the team", () => {
       profiles: ["admin"],
     });
     expect(created?.headers.get("X-Mado-CSRF")).toBe("csrf-1");
+    expect(await screen.findByText("Person bia added")).toBeInTheDocument();
+  });
+
+  it("keeps the dialog open with the problem when adding fails", async () => {
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kagi/v1/users"))
+        return {body: {data: [ana], page: {has_more: false}}};
+      if (method === "GET" && path === "/api/kagi/v1/scopes") return {body: catalog};
+      if (method === "POST" && path === "/api/kagi/v1/users")
+        return {status: 409, body: {code: "KAGI-0020", title: "Conflict", status: 409, trace_id: "trace-9"}};
+      return undefined;
+    });
+    renderAt(`/org/users`, buildMe(["kagi.listUsers", "kagi.createUser"]));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Add person"}));
+    const dialog = await screen.findByRole("dialog", {name: "Add person"});
+    await user.type(within(dialog).getByLabelText("Username"), "bia");
+    await user.type(within(dialog).getByLabelText("Email"), "ana@acme.test");
+    await user.type(within(dialog).getByLabelText("Initial password"), "a-long-password-1");
+    await user.click(within(dialog).getByRole("button", {name: "Add person"}));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This email already belongs to someone; use another one.",
+    );
+    expect(within(dialog).getByText("trace-9")).toBeInTheDocument();
+  });
+
+  it("searches and filters the loaded people", async () => {
+    stubFetch(({path}) =>
+      path.startsWith("/api/kagi/v1/users") ? {body: {data: [ana, caio], page: {has_more: false}}} : undefined,
+    );
+    renderAt(`/org/users`, buildMe(["kagi.listUsers"]));
+    expect(await screen.findByRole("link", {name: "caio"})).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole("searchbox", {name: "Search by username, name or email"}), "ana@");
+    expect(screen.getByRole("link", {name: "ana"})).toBeInTheDocument();
+    expect(screen.queryByRole("link", {name: "caio"})).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", {name: "Clear filters"}));
+    await user.click(screen.getByRole("combobox", {name: "Filter by Status"}));
+    await user.click(await screen.findByRole("option", {name: "Disabled"}));
+    expect(screen.getByRole("link", {name: "caio"})).toBeInTheDocument();
+    expect(screen.queryByRole("link", {name: "ana"})).not.toBeInTheDocument();
   });
 
   it("does not offer to add people without the scope to", async () => {
@@ -80,25 +145,139 @@ describe("the team", () => {
     renderAt(`/org/users`, buildMe(["kagi.listUsers"]));
     expect(await screen.findByText("The product did not answer. Try again in a moment.")).toBeInTheDocument();
     expect(screen.getByText("trace-7")).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Try again"})).toBeInTheDocument();
+  });
+});
+
+const personOperations = ["kagi.getUser", "kagi.updateUserAccess", "kagi.disableUser", "kagi.listProfiles"];
+
+function answerPerson(path: string) {
+  if (path === "/api/kagi/v1/users/u-1") return {body: ana};
+  if (path === "/api/kagi/v1/scopes") return {body: catalog};
+  if (path === "/api/kagi/v1/profiles")
+    return {
+      body: {
+        data: [
+          {name: "admin", description: "Everything", scopes: [], kind: "system", users_count: 1},
+          {name: "ledger-readers", description: "Ledgers", scopes: [], kind: "custom", users_count: 0},
+        ],
+      },
+    };
+  return undefined;
+}
+
+describe("a person", () => {
+  it("shows the effective scopes by module and saves the access", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "PUT" && path === "/api/kagi/v1/users/u-1/access")
+        return {body: {...ana, profiles: ["admin", "ledger-readers"]}};
+      return answerPerson(path);
+    });
+    renderAt(`/org/users/u-1`, buildMe(personOperations));
+    expect(await screen.findByRole("heading", {level: 1, name: "Ana"})).toBeInTheDocument();
+    const ledger = screen.getByRole("list", {name: /Ledger/});
+    expect(within(ledger).getByText("kura:ledgers:read")).toBeInTheDocument();
+    expect(within(ledger).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("3 scopes")).toBeInTheDocument();
+
+    const baseline = await screen.findByRole("checkbox", {name: /kanri:tenant:read/});
+    expect(baseline).toBeChecked();
+    expect(baseline).toBeDisabled();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Profiles"}));
+    await user.click(await screen.findByRole("option", {name: /ledger-readers/}));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("checkbox", {name: /kagi:apps:read/}));
+    await user.click(screen.getByRole("button", {name: "Save"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+      profiles: ["admin", "ledger-readers"],
+      scopes: ["kagi:apps:read"],
+    });
+    expect(await screen.findByText("Access of ana saved")).toBeInTheDocument();
+  });
+
+  it("asks before disabling and keeps the confirmation open when it fails", async () => {
+    stubFetch(({method, path}) => {
+      if (method === "POST" && path === "/api/kagi/v1/users/u-1/disable")
+        return {status: 409, body: {code: "KAGI-0021", title: "Last admin", status: 409}};
+      return answerPerson(path);
+    });
+    renderAt(`/org/users/u-1`, buildMe(personOperations));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Disable person"}));
+    const dialog = await screen.findByRole("alertdialog", {name: "Disable ana?"});
+    expect(dialog).toHaveTextContent("ana can no longer sign in, and their open sessions end.");
+    await user.click(within(dialog).getByRole("button", {name: "Disable person"}));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This is the last person with the tenant-admin profile.",
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("shows the access read only without the scope to change it", async () => {
+    stubFetch(({path}) => answerPerson(path));
+    renderAt(`/org/users/u-1`, buildMe(["kagi.getUser", "kagi.listProfiles"]));
+    expect(await screen.findByText("You can see this person's access but not change it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Save"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Disable person"})).not.toBeInTheDocument();
   });
 });
 
 describe("the apps", () => {
   it("shows the client secret once after creating an app", async () => {
-    stubFetch(({method, path}) => {
+    const calls = stubFetch(({method, path}) => {
       if (method === "GET" && path.startsWith("/api/kagi/v1/apps")) return {body: {data: [], page: {has_more: false}}};
       if (method === "GET" && path === "/api/kagi/v1/scopes") return {body: catalog};
       if (method === "POST" && path === "/api/kagi/v1/apps") return {status: 201, body: {client_secret: "s3cret"}};
       return undefined;
     });
     renderAt(`/org/apps`, buildMe(["kagi.listApps", "kagi.createApp"]));
+    expect(await screen.findByText("No apps yet")).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", {name: "Create app"}));
-    const dialog = await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", {name: "Create your first app"}));
+    const dialog = await screen.findByRole("dialog", {name: "Create app"});
     await user.type(within(dialog).getByLabelText("Name"), "billing");
-    await user.click(within(dialog).getByRole("button", {name: "Create"}));
-    expect(await within(dialog).findByDisplayValue("s3cret")).toBeInTheDocument();
-    expect(within(dialog).getByText("Copy it now: it is shown only once.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("checkbox", {name: /kagi:users:read/}));
+    await user.click(within(dialog).getByRole("button", {name: "Create app"}));
+    const secret = await screen.findByRole("dialog", {name: "Client secret"});
+    expect(within(secret).getByDisplayValue("s3cret")).toBeInTheDocument();
+    expect(within(secret).getByRole("textbox", {name: "Client secret"})).toBeInTheDocument();
+    expect(within(secret).getByText("Copy it now: it is shown only once.")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({name: "billing", scopes: ["kagi:users:read"]});
+
+    const [done] = within(secret).getAllByRole("button", {name: "Close"});
+    await user.click(done);
+    await waitFor(() => expect(screen.queryByDisplayValue("s3cret")).not.toBeInTheDocument());
+  });
+
+  it("asks before deleting an app and says what happens", async () => {
+    const billing = {
+      app_id: "a-1",
+      name: "billing",
+      client_id: "client-1",
+      audiences: ["kura"],
+      scopes: ["kagi:users:read"],
+      created_at: "2026-12-01T10:00:00Z",
+    };
+    const calls = stubFetch(({method, path}) => {
+      if (method === "DELETE" && path === "/api/kagi/v1/apps/a-1") return {status: 204};
+      if (path === "/api/kagi/v1/apps/a-1") return {body: billing};
+      if (path.startsWith("/api/kagi/v1/apps")) return {body: {data: [], page: {has_more: false}}};
+      if (path === "/api/kagi/v1/scopes") return {body: catalog};
+      return undefined;
+    });
+    const {router} = renderAt(`/org/apps/a-1`, buildMe(["kagi.getApp", "kagi.deleteApp", "kagi.listApps"]));
+    expect(await screen.findByRole("heading", {level: 1, name: "billing"})).toBeInTheDocument();
+    expect(screen.getByText("client-1")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Delete app"}));
+    const dialog = await screen.findByRole("alertdialog", {name: "Delete billing?"});
+    expect(dialog).toHaveTextContent("its tokens are refused from now on");
+    await user.click(within(dialog).getByRole("button", {name: "Delete app"}));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/org/apps"));
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
   });
 });
 

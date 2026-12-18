@@ -36,11 +36,49 @@ describe("the audit trail", () => {
     await user.click(screen.getByLabelText("Kind"));
     await user.click(await screen.findByRole("option", {name: "Change"}));
     await user.type(screen.getByLabelText("Actor"), "u-1");
-    await user.click(screen.getByRole("button", {name: "Filter"}));
+    await user.click(screen.getByRole("button", {name: "Apply filters"}));
     await waitFor(() => expect(calls.some((c) => c.path.includes("kind=change"))).toBe(true));
     const filtered = new URL(calls.at(-1)?.path ?? "", "http://console").searchParams;
     expect(filtered.get("kind")).toBe("change");
     expect(filtered.get("actor")).toBe("u-1");
+  });
+
+  it("clears the filters it applied", async () => {
+    const calls = stubFetch(({path}) =>
+      path.startsWith("/api/kiroku/kiroku/v1/entries?") ? {body: {data: [], page: {has_more: false}}} : undefined,
+    );
+    renderAt(`/audit`, buildMe(["kiroku.listEntries"]));
+    const user = userEvent.setup();
+    expect(await screen.findByText("No entries yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Clear filters"})).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Action"), "kagi.user.created");
+    await user.click(screen.getByRole("button", {name: "Apply filters"}));
+    expect(await screen.findByText("No entries match these filters")).toBeInTheDocument();
+    expect(calls.at(-1)?.path).toContain("action=kagi.user.created");
+
+    const [clear] = screen.getAllByRole("button", {name: "Clear filters"});
+    await user.click(clear);
+    expect(await screen.findByText("No entries yet")).toBeInTheDocument();
+    expect(screen.getByLabelText("Action")).toHaveValue("");
+    expect(calls.at(-1)?.path).not.toContain("action=");
+  });
+
+  it("names an action without words by its code and pages past the loaded entries", async () => {
+    const page = Array.from({length: 25}, (_entry, i) => ({...entry, id: `e-${i}`, action: "kagi.user.created"}));
+    const unknown = {...entry, id: "e-99", action: "kagi.signin.challenged"};
+    const calls = stubFetch(({path}) => {
+      if (!path.startsWith("/api/kiroku/kiroku/v1/entries?")) return undefined;
+      if (path.includes("cursor=c-2")) return {body: {data: [unknown], page: {has_more: false}}};
+      return {body: {data: page, page: {has_more: true, next_cursor: "c-2"}}};
+    });
+    renderAt(`/audit`, buildMe(["kiroku.listEntries"]));
+    const user = userEvent.setup();
+    expect((await screen.findAllByText("Person added")).length).toBe(25);
+    await user.click(screen.getByRole("button", {name: "Next page"}));
+    const code = await screen.findByText("kagi.signin.challenged");
+    expect(code.tagName).toBe("CODE");
+    expect(code.closest("a")).toHaveAttribute("href", "/audit/entries/e-99");
+    expect(calls.some((c) => c.path.includes("cursor=c-2"))).toBe(true);
   });
 
   it("verifies an entry against its chain", async () => {
@@ -53,9 +91,12 @@ describe("the audit trail", () => {
     });
     renderAt(`/audit/entries/e-1`, buildMe(["kiroku.getEntry", "kiroku.verifyEntry"]));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", {name: "Verify"}));
+    await user.click(await screen.findByRole("button", {name: "Verify entry"}));
     expect(
       await screen.findByText("The entry and every link back to the start of the chain check out."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", {level: 1, name: "Person added"})).toBeInTheDocument();
+    expect(screen.getByText("Success")).toBeInTheDocument();
+    expect(screen.getByText("user:u-9")).toBeInTheDocument();
   });
 });
