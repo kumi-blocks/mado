@@ -234,7 +234,7 @@ func TestATemporaryPasswordIsChangedBeforeTheTOTPIsEnrolled(t *testing.T) {
 func checkPasswordSent(t *testing.T, sent domain.PasswordSignIn, flow domain.SignInFlow, client domain.SignInClient) {
 	t.Helper()
 	if sent.Email != "ana@acme.test" || sent.CodeChallenge != domain.BuildCodeChallenge(flow.CodeVerifier) || sent.Nonce != flow.Nonce ||
-		sent.Client != client {
+		sent.Client != client || len(sent.DPoPJkt) != 43 || sent.DPoPJkt != flow.ProofKeyThumbprint {
 		t.Errorf("password sent to Kagi = %+v", sent)
 	}
 }
@@ -257,8 +257,12 @@ func checkSignedIn(t *testing.T, s signIn, result SignInResult, tenant ids.UUID)
 
 func checkSentToKagi(t *testing.T, s signIn, flow domain.SignInFlow, tenant ids.UUID, client domain.SignInClient) {
 	t.Helper()
-	if x := s.kagi.exchanged[0]; x.TenantID != tenant || x.Code != "code-1" || x.CodeVerifier != flow.CodeVerifier || x.Proof == nil {
-		t.Errorf("exchange = %+v", x)
+	if x := s.kagi.exchanged[0]; x.TenantID != tenant || x.Code != "code-1" || x.CodeVerifier != flow.CodeVerifier || x.Proof == nil ||
+		x.Proof.ReadThumbprint() != flow.ProofKeyThumbprint {
+		t.Errorf("exchange = %+v, want the proof of the flow's key %s", x, flow.ProofKeyThumbprint)
+	}
+	if session := s.store.sessions[0]; session.ProofKeyThumbprint != flow.ProofKeyThumbprint || string(session.ProofKey) != string(flow.ProofKey) {
+		t.Errorf("the session keeps the key %s, not the one the code is bound to", session.ProofKeyThumbprint)
 	}
 	if s.kagi.nonces[0] != flow.Nonce {
 		t.Errorf("ID token checked against nonce %q", s.kagi.nonces[0])

@@ -24,6 +24,7 @@ const (
 	purposeAccessToken  = "mado.session.access_token"
 	purposeCodeVerifier = "mado.login.code_verifier"
 	purposeFlowToken    = "mado.login.flow_token"
+	purposeFlowProofKey = "mado.login.dpop_key"
 )
 
 type Store struct {
@@ -209,9 +210,13 @@ func (s *Store) InsertSignInFlow(ctx context.Context, f domain.SignInFlow) error
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO sign_in_flows (id_hash, csrf_token, code_verifier, nonce, email, stage,
-    flow_token, return_to, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-		f.IDHash, f.CSRFToken, verifier, f.Nonce, f.Email, string(f.Stage), flowToken, f.ReturnTo, f.CreatedAt)
+	key, err := s.encrypt(ctx, purposeFlowProofKey, f.IDHash, f.ProofKey)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO sign_in_flows (id_hash, csrf_token, code_verifier, nonce, dpop_key, dpop_jkt,
+    email, stage, flow_token, return_to, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		f.IDHash, f.CSRFToken, verifier, f.Nonce, key, f.ProofKeyThumbprint, f.Email, string(f.Stage), flowToken, f.ReturnTo, f.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("insert sign-in flow: %w", err)
 	}
@@ -220,10 +225,10 @@ func (s *Store) InsertSignInFlow(ctx context.Context, f domain.SignInFlow) error
 
 func (s *Store) GetSignInFlow(ctx context.Context, idHash []byte) (domain.SignInFlow, bool, error) {
 	f := domain.SignInFlow{IDHash: idHash}
-	var verifier, stage, flowToken string
-	err := s.db.ReadQuerier(ctx).QueryRow(ctx, `SELECT csrf_token, code_verifier, nonce, email, stage, flow_token, return_to,
-    created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &f.Email, &stage, &flowToken,
-		&f.ReturnTo, &f.CreatedAt)
+	var verifier, key, stage, flowToken string
+	err := s.db.ReadQuerier(ctx).QueryRow(ctx, `SELECT csrf_token, code_verifier, nonce, dpop_key, dpop_jkt, email, stage, flow_token,
+    return_to, created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &key,
+		&f.ProofKeyThumbprint, &f.Email, &stage, &flowToken, &f.ReturnTo, &f.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.SignInFlow{}, false, nil
 	}
@@ -240,6 +245,9 @@ func (s *Store) GetSignInFlow(ctx context.Context, idHash []byte) (domain.SignIn
 		return domain.SignInFlow{}, false, err
 	}
 	f.FlowToken = string(plain)
+	if f.ProofKey, err = s.decrypt(ctx, purposeFlowProofKey, idHash, key); err != nil {
+		return domain.SignInFlow{}, false, err
+	}
 	return f, true, nil
 }
 

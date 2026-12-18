@@ -19,17 +19,20 @@ const (
 )
 
 // SignInFlow is a sign-in in flight. Only the hash of its id is stored; the id lives in the browser's login cookie.
-// Kagi's flow token stays here and never reaches the browser.
+// Kagi's flow token stays here and never reaches the browser. The DPoP key of the session is born with the flow, so
+// Kagi binds the code to its thumbprint and only this flow redeems it (ADR 34, point 1; ADR 31).
 type SignInFlow struct {
-	IDHash       []byte
-	CSRFToken    string
-	CodeVerifier string
-	Nonce        string
-	Email        string
-	Stage        SignInStage
-	FlowToken    string
-	ReturnTo     string
-	CreatedAt    time.Time
+	IDHash             []byte
+	CSRFToken          string
+	CodeVerifier       string
+	Nonce              string
+	ProofKey           []byte
+	ProofKeyThumbprint string
+	Email              string
+	Stage              SignInStage
+	FlowToken          string
+	ReturnTo           string
+	CreatedAt          time.Time
 }
 
 func (f SignInFlow) IsExpired(now time.Time) bool { return now.Sub(f.CreatedAt) >= LoginLifetime }
@@ -60,6 +63,7 @@ type PasswordSignIn struct {
 	Password      string
 	CodeChallenge string
 	Nonce         string
+	DPoPJkt       string
 }
 
 // FlowStep is one step of a sign-in Kagi already started, named by its flow token.

@@ -40,6 +40,7 @@ type grant struct {
 	subject   string
 	nonce     string
 	challenge string
+	jkt       string
 	amr       []string
 }
 
@@ -128,6 +129,10 @@ func (k *fakeKagi) issueToken(w http.ResponseWriter, r *http.Request) {
 		sum := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
 		if !ok || base64.RawURLEncoding.EncodeToString(sum[:]) != g.challenge || clientID != g.tenantID.String()+".console" {
 			writeOAuthError(w, "invalid_grant")
+			return
+		}
+		if jkt != g.jkt {
+			writeOAuthError(w, "invalid_dpop_proof")
 			return
 		}
 		refresh := ids.NewV7().String()

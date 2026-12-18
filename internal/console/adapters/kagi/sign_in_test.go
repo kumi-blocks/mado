@@ -81,7 +81,7 @@ func TestTheSignInCallsKagiAsTheConsoleClientWithTheBrowserInTheAssertion(t *tes
 		t.Fatalf("discover = %+v %v", methods, err)
 	}
 	step, err := client.SignInWithPassword(ctx, domain.PasswordSignIn{Client: browser, Email: "ana@acme.test", Password: "pw",
-		CodeChallenge: "challenge", Nonce: "nonce"})
+		CodeChallenge: "challenge", Nonce: "nonce", DPoPJkt: "jkt"})
 	if err != nil || step.Next != domain.StageMFASetup || step.FlowToken != "flow-1" {
 		t.Fatalf("password = %+v %v", step, err)
 	}
@@ -95,7 +95,7 @@ func TestTheSignInCallsKagiAsTheConsoleClientWithTheBrowserInTheAssertion(t *tes
 
 	checkSignInCalls(t, *calls, []map[string]any{
 		{"email": "ana@acme.test"},
-		{"email": "ana@acme.test", "password": "pw", "code_challenge": "challenge", "nonce": "nonce"},
+		{"email": "ana@acme.test", "password": "pw", "code_challenge": "challenge", "nonce": "nonce", "dpop_jkt": "jkt"},
 		{"flow_token": "flow-1", "type": "app"},
 		{"flow_token": "flow-1", "passcode": "123456"},
 	})

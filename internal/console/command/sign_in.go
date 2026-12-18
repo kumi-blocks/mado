@@ -45,8 +45,8 @@ func NewStartSignIn(deps LoginDeps) *StartSignIn {
 	return &StartSignIn{deps: deps}
 }
 
-// Execute records a sign-in with its PKCE verifier, its nonce and the CSRF token its steps must carry. The browser
-// keeps only the flow id, in the login cookie.
+// Execute records a sign-in with its PKCE verifier, its nonce, the DPoP key of the session to be and the CSRF token
+// its steps must carry. The browser keeps only the flow id, in the login cookie.
 func (uc *StartSignIn) Execute(ctx context.Context, in StartSignInInput) (StartSignInOutput, error) {
 	returnTo, err := domain.ParseReturnTo(in.ReturnTo)
 	if err != nil {
@@ -68,8 +68,12 @@ func (uc *StartSignIn) Execute(ctx context.Context, in StartSignInInput) (StartS
 	if err != nil {
 		return StartSignInOutput{}, err
 	}
-	flow := domain.SignInFlow{IDHash: idHash, CSRFToken: csrf, CodeVerifier: verifier, Nonce: nonce, Stage: domain.StageEmail,
-		ReturnTo: returnTo, CreatedAt: uc.deps.Clock.Now()}
+	key, err := generateSessionKey()
+	if err != nil {
+		return StartSignInOutput{}, err
+	}
+	flow := domain.SignInFlow{IDHash: idHash, CSRFToken: csrf, CodeVerifier: verifier, Nonce: nonce, ProofKey: key.encoded,
+		ProofKeyThumbprint: key.thumbprint, Stage: domain.StageEmail, ReturnTo: returnTo, CreatedAt: uc.deps.Clock.Now()}
 	if err = uc.deps.Flows.InsertSignInFlow(ctx, flow); err != nil {
 		return StartSignInOutput{}, err
 	}
@@ -133,8 +137,8 @@ func NewSubmitPassword(deps LoginDeps) *SubmitPassword {
 	return &SubmitPassword{deps: deps}
 }
 
-// Execute sends the email and the password to Kagi with the flow's PKCE challenge and nonce. The password goes
-// straight to Kagi and is kept nowhere (ADR 30, point 4).
+// Execute sends the email and the password to Kagi with the flow's PKCE challenge, nonce and DPoP thumbprint. The
+// password goes straight to Kagi and is kept nowhere (ADR 30, point 4).
 func (uc *SubmitPassword) Execute(ctx context.Context, in SubmitPasswordInput) (SignInResult, error) {
 	if in.Flow.Email == "" || in.Flow.Stage != domain.StagePassword {
 		return SignInResult{}, errs.New(domain.ErrSignInExpired, "type the email first")
@@ -143,7 +147,8 @@ func (uc *SubmitPassword) Execute(ctx context.Context, in SubmitPasswordInput) (
 		return SignInResult{}, errs.New(domain.ErrLoginFailed, "the password is required")
 	}
 	step, err := uc.deps.Identity.SignInWithPassword(ctx, domain.PasswordSignIn{Client: in.Client, Email: in.Flow.Email,
-		Password: in.Password, CodeChallenge: domain.BuildCodeChallenge(in.Flow.CodeVerifier), Nonce: in.Flow.Nonce})
+		Password: in.Password, CodeChallenge: domain.BuildCodeChallenge(in.Flow.CodeVerifier), Nonce: in.Flow.Nonce,
+		DPoPJkt: in.Flow.ProofKeyThumbprint})
 	if err != nil {
 		return SignInResult{}, err
 	}
@@ -289,8 +294,8 @@ func advance(ctx context.Context, deps LoginDeps, flow domain.SignInFlow, step d
 	return SignInResult{Next: step.Next, Methods: step.Methods}, nil
 }
 
-// finish exchanges the code with a proof of a key made for this session, checks who signed in and opens the session.
-// The flow is gone after it, so its code is spent once.
+// finish exchanges the code with a proof of the flow's key, which becomes the session's, checks who signed in and
+// opens the session. The flow is gone after it, so its code is spent once.
 func finish(ctx context.Context, deps LoginDeps, flow domain.SignInFlow, step domain.SignInStep) (SignInResult, error) {
 	if step.TenantID.IsNil() {
 		return SignInResult{}, errs.New(domain.ErrLoginFailed, "Kagi answered a code without its console app")
@@ -320,8 +325,24 @@ type sessionKey struct {
 	thumbprint string
 }
 
-func authenticate(ctx context.Context, deps LoginDeps, flow domain.SignInFlow, step domain.SignInStep) (domain.Identity, domain.TokenSet, sessionKey, error) {
+func generateSessionKey() (sessionKey, error) {
 	key, err := auth.GenerateProofKey()
+	if err != nil {
+		return sessionKey{}, err
+	}
+	proof, err := auth.NewProofSigner(key)
+	if err != nil {
+		return sessionKey{}, err
+	}
+	encoded, err := auth.EncodeProofKey(key)
+	if err != nil {
+		return sessionKey{}, err
+	}
+	return sessionKey{encoded: encoded, thumbprint: proof.ReadThumbprint()}, nil
+}
+
+func authenticate(ctx context.Context, deps LoginDeps, flow domain.SignInFlow, step domain.SignInStep) (domain.Identity, domain.TokenSet, sessionKey, error) {
+	key, err := auth.DecodeProofKey(flow.ProofKey)
 	if err != nil {
 		return domain.Identity{}, domain.TokenSet{}, sessionKey{}, err
 	}
@@ -338,11 +359,7 @@ func authenticate(ctx context.Context, deps LoginDeps, flow domain.SignInFlow, s
 	if err != nil {
 		return domain.Identity{}, domain.TokenSet{}, sessionKey{}, err
 	}
-	encoded, err := auth.EncodeProofKey(key)
-	if err != nil {
-		return domain.Identity{}, domain.TokenSet{}, sessionKey{}, err
-	}
-	return who, tokens, sessionKey{encoded: encoded, thumbprint: proof.ReadThumbprint()}, nil
+	return who, tokens, sessionKey{encoded: flow.ProofKey, thumbprint: proof.ReadThumbprint()}, nil
 }
 
 func buildSession(deps LoginDeps, flow domain.SignInFlow, who domain.Identity, tokens domain.TokenSet, key sessionKey, now time.Time) (domain.Session, error) {

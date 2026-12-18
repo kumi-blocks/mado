@@ -32,6 +32,7 @@ type fakeFlow struct {
 	stage     string
 	challenge string
 	nonce     string
+	jkt       string
 }
 
 type signInClaims struct {
@@ -95,11 +96,11 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 	}))
 	mux.HandleFunc("POST /v1/sign-in/password", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		p, ok := k.people[body["email"]]
-		if !ok || p.password != body["password"] || len(body["code_challenge"]) != 43 {
+		if !ok || p.password != body["password"] || len(body["code_challenge"]) != 43 || len(body["dpop_jkt"]) != 43 {
 			writeProblem(w, http.StatusUnauthorized, "KAGI-0014")
 			return
 		}
-		flow := &fakeFlow{person: p, challenge: body["code_challenge"], nonce: body["nonce"]}
+		flow := &fakeFlow{person: p, challenge: body["code_challenge"], nonce: body["nonce"], jkt: body["dpop_jkt"]}
 		if k.mfaOff[p.tenantID] && !p.temporary {
 			k.issueCode(w, flow, nil)
 			return
@@ -198,7 +199,8 @@ func (k *fakeKagi) issueCode(w http.ResponseWriter, f *fakeFlow, recovery []stri
 		}
 	}
 	code := ids.NewV7().String()
-	k.codes[code] = grant{tenantID: f.person.tenantID, subject: f.person.subject, nonce: f.nonce, challenge: f.challenge, amr: f.person.amr}
+	k.codes[code] = grant{tenantID: f.person.tenantID, subject: f.person.subject, nonce: f.nonce, challenge: f.challenge, jkt: f.jkt,
+		amr: f.person.amr}
 	answer := map[string]any{"code": code, "client_id": f.person.tenantID.String() + ".console"}
 	if recovery != nil {
 		answer["recovery_codes"] = recovery

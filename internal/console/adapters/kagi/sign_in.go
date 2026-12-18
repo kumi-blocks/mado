@@ -75,12 +75,14 @@ type resetConfirmRequest struct {
 	NewPassword string `json:"new_password"`
 }
 
-// passwordRequest carries an S256 challenge: Kagi's sign-in takes no other method.
+// passwordRequest carries an S256 challenge, Kagi's sign-in takes no other method, and the thumbprint of the console's
+// DPoP key, the only key that redeems the code.
 type passwordRequest struct {
 	Email         string `json:"email"`
 	Password      string `json:"password"`
 	CodeChallenge string `json:"code_challenge"`
 	Nonce         string `json:"nonce"`
+	DPoPJkt       string `json:"dpop_jkt"`
 }
 
 type passwordChangeRequest struct {
@@ -126,7 +128,7 @@ func (c *Client) DiscoverSignIn(ctx context.Context, client domain.SignInClient,
 }
 
 func (c *Client) SignInWithPassword(ctx context.Context, r domain.PasswordSignIn) (domain.SignInStep, error) {
-	body := passwordRequest{Email: r.Email, Password: r.Password, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce}
+	body := passwordRequest{Email: r.Email, Password: r.Password, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce, DPoPJkt: r.DPoPJkt}
 	return c.sendStep(ctx, r.Client, pathPassword, body)
 }
 
