@@ -205,7 +205,7 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
   let action = null;
   if (canCall(me, "kura.createTransaction")) {
     action = <TransactionDialog ledgerId={ledgerId} />;
-  } else if (!me.mfa) {
+  } else if (!me.mfa && me.mfa_required) {
     action = (
       <Button variant="outline" onClick={() => signInAgain(readCurrentPath())}>
         <ShieldCheckIcon />

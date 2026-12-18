@@ -13,7 +13,7 @@ const securityOperations = [
 function answerSecurity(method: string, path: string) {
   if (path === "/api/kagi/v1/mfa-policy" && method === "GET") return {body: {mfa: "required"}};
   if (path === "/api/kagi/v1/mfa-policy" && method === "PUT") return {body: {mfa: "optional"}};
-  if (path === "/api/kagi/v1/ip-allowlist" && method === "GET") return {body: {console: [], api: []}};
+  if (path === "/api/kagi/v1/ip-allowlist" && method === "GET") return {body: {entries: []}};
   if (path === "/bff/catalog") return {body: {operations: [], scopes: []}};
   if (path === "/api/kagi/v1/scopes") return {body: {modules: [], profiles: []}};
   return undefined;
@@ -68,8 +68,10 @@ describe("the security", () => {
     await user.click(within(dialog).getByRole("button", {name: "Save"}));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
-      console: [{cidr: "203.0.113.0/24"}, {cidr: "198.51.100.7/32", label: "My address"}],
-      api: [],
+      entries: [
+        {cidr: "203.0.113.0/24", key: "console"},
+        {cidr: "198.51.100.7/32", label: "My address", key: "console"},
+      ],
     });
   });
 });

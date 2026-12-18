@@ -10,7 +10,6 @@ function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
     step_up: false,
     platform_only: false,
     separated: false,
-    split_from: null,
     ...marks,
   };
 }

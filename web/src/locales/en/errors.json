@@ -27,5 +27,7 @@
   "MADO-0017": "Your organization does not allow the console from this address. Ask an administrator to add it to the IP allowlist.",
   "KAGI-0021": "This is the last person with the tenant-admin profile. Give the profile to someone else first.",
   "KAGI-0022": "People still have this profile. Give them another one before deleting it.",
-  "KAGI-0023": "The second factor cannot be turned off in this organization."
+  "KAGI-0023": "The second factor cannot be turned off in this organization.",
+  "KAGI-0024": "Your organization does not allow signing in from this address. Ask an administrator to add it to the IP allowlist.",
+  "KAGI-0025": "This change removes the address the app calls from. Keep it on the API list."
 }

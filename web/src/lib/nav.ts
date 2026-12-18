@@ -95,7 +95,7 @@ const sections: NavSection[] = [
       {key: "profiles", label: "nav.profiles", to: "/org/profiles", operation: "kagi.listProfiles"},
       {key: "apps", label: "nav.apps", to: "/org/apps", operation: "kagi.listApps"},
       {key: "security", label: "nav.security", to: "/org/security", anyOf: securityOperations},
-      {key: "brand", label: "nav.brand", to: "/org/brand", operation: "kagi.getBranding"},
+      {key: "brand", label: "nav.brand", to: "/org/brand", operation: "kagi.updateBranding"},
     ],
   },
   {

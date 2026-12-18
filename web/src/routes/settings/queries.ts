@@ -1,6 +1,5 @@
 import {queryOptions} from "@tanstack/react-query";
 import {kagi} from "@/api/client";
-import {kagiPending} from "@/api/pending";
 import {readData} from "@/api/problem";
 import type {components} from "@/api/schema/kagi";
 
@@ -16,14 +15,32 @@ export const mfaPolicyQuery = queryOptions({
   queryFn: () => readData(kagi.GET("/v1/mfa-policy")),
 });
 
+export type IpAllowlist = components["schemas"]["IpAllowlistBody"];
+export type AllowlistKey = components["schemas"]["AllowlistEntryBody"]["key"];
+export type AllowlistEntry = Omit<components["schemas"]["AllowlistEntryBody"], "key">;
+export type AllowlistByKey = Record<AllowlistKey, AllowlistEntry[]>;
+
 export const ipAllowlistQuery = queryOptions({
   queryKey: ["kagi", "ip-allowlist"],
-  queryFn: () => readData(kagiPending.GET("/v1/ip-allowlist")),
+  queryFn: () => readData(kagi.GET("/v1/ip-allowlist")),
 });
+
+// splitAllowlist groups Kagi's entries by key, for the editor's two lists.
+export function splitAllowlist(body: IpAllowlist): AllowlistByKey {
+  const lists: AllowlistByKey = {console: [], api: []};
+  for (const {key, ...entry} of body.entries ?? []) lists[key].push(entry);
+  return lists;
+}
+
+export function joinAllowlist(lists: AllowlistByKey): IpAllowlist {
+  return {
+    entries: (["console", "api"] as const).flatMap((key) => lists[key].map((entry) => ({...entry, key}))),
+  };
+}
 
 export const systemSettingsQuery = queryOptions({
   queryKey: ["kagi", "system-settings"],
-  queryFn: () => readData(kagiPending.GET("/v1/system-settings")),
+  queryFn: () => readData(kagi.GET("/v1/system-settings")),
 });
 
 export const passwordPolicyQuery = queryOptions({

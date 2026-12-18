@@ -9,7 +9,7 @@ import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {SearchSelect} from "@/components/Picker";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
-import {kagiPending, pendingOperations} from "@/api/pending";
+import {kagi} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, meQuery, useMe} from "@/api/session";
 import {listTimeZones, readTimeZone} from "@/lib/dates";
@@ -31,7 +31,7 @@ export function SystemPage() {
           </CardHeader>
           <CardContent className="text-sm">English</CardContent>
         </Card>
-        {canCall(me, pendingOperations.getSystemSettings) ? (
+        {canCall(me, "kagi.getSystemSettings") ? (
           <TimeZoneCard />
         ) : (
           <Card>
@@ -55,7 +55,7 @@ function TimeZoneCard() {
   const {data, error, isPending} = useQuery(systemSettingsQuery);
   const [zone, setZone] = useState<string | null>(null);
   const save = useMutation({
-    mutationFn: (timeZone: string) => readData(kagiPending.PUT("/v1/system-settings", {body: {time_zone: timeZone}})),
+    mutationFn: (timeZone: string) => readData(kagi.PUT("/v1/system-settings", {body: {time_zone: timeZone}})),
     onSuccess: async (updated) => {
       queryClient.setQueryData(systemSettingsQuery.queryKey, updated);
       await queryClient.invalidateQueries({queryKey: meQuery.queryKey});
@@ -66,7 +66,7 @@ function TimeZoneCard() {
   if (isPending) return <Skeleton className="h-32 w-full" />;
   if (error) return <ProblemAlert error={error} />;
   const current = zone ?? data.time_zone ?? readTimeZone();
-  const editable = canCall(me, pendingOperations.updateSystemSettings);
+  const editable = canCall(me, "kagi.updateSystemSettings");
   return (
     <Card>
       <CardHeader>

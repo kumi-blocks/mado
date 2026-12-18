@@ -19,11 +19,16 @@ import {PendingButton} from "@/components/PendingButton";
 import {notifyProblem, ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {kagi} from "@/api/client";
-import {type AllowlistEntry, type IpAllowlist, kagiPending, pendingOperations} from "@/api/pending";
 import {readData} from "@/api/problem";
 import {canCall, meQuery, useMe} from "@/api/session";
 import {admits, buildOwnCIDR, checkCIDR} from "@/lib/cidr";
 import {
+  type AllowlistByKey,
+  type AllowlistEntry,
+  type AllowlistKey,
+  type IpAllowlist,
+  joinAllowlist,
+  splitAllowlist,
   type PasswordPolicy,
   ipAllowlistQuery,
   passwordPolicyQuery,
@@ -39,7 +44,7 @@ export function SecurityPage() {
   const me = useMe();
   const tabs = [
     {key: "mfa", operation: "kagi.getMfaPolicy", content: <SecondFactorCard />},
-    {key: "allowlist", operation: pendingOperations.getIpAllowlist, content: <AllowlistCard />},
+    {key: "allowlist", operation: "kagi.getIpAllowlist", content: <AllowlistCard />},
     {key: "password", operation: "kagi.getPasswordPolicy", content: <PasswordCard />},
     {key: "sso", operation: "kagi.listIdentityProviders", content: <ProvidersCard />},
   ].filter((tab) => canCall(me, tab.operation));
@@ -133,8 +138,6 @@ function SecondFactorCard() {
   );
 }
 
-type AllowlistKey = "console" | "api";
-
 // AllowlistCard edits the two keys of the list: console, for people, and api, for apps. The editor's own address
 // stays admitted: the console refuses to save a console list without it, the first entry and every change of the
 // api key ask to confirm, and there is no exemption for the admin (ADR 32, point 5).
@@ -151,19 +154,17 @@ function AllowlistEditor({saved, title}: {saved: IpAllowlist; title: string}) {
   const {t: tc} = useTranslation();
   const me = useMe();
   const queryClient = useQueryClient();
-  const editable = canCall(me, pendingOperations.replaceIpAllowlist);
-  const [lists, setLists] = useState<Record<AllowlistKey, AllowlistEntry[]>>({
-    console: saved.console ?? [],
-    api: saved.api ?? [],
-  });
+  const editable = canCall(me, "kagi.replaceIpAllowlist");
+  const before = splitAllowlist(saved);
+  const [lists, setLists] = useState<AllowlistByKey>(before);
   const own = me.client_ip;
   const consoleCIDRs = lists.console.map((entry) => entry.cidr);
   const locksOut = !admits(consoleCIDRs, own);
-  const firstEntry = (saved.console ?? []).length === 0 && lists.console.length > 0;
-  const apiChanged = JSON.stringify(saved.api ?? []) !== JSON.stringify(lists.api);
-  const changed = JSON.stringify({console: saved.console ?? [], api: saved.api ?? []}) !== JSON.stringify(lists);
+  const firstEntry = before.console.length === 0 && lists.console.length > 0;
+  const apiChanged = JSON.stringify(before.api) !== JSON.stringify(lists.api);
+  const changed = JSON.stringify(before) !== JSON.stringify(lists);
   const save = useMutation({
-    mutationFn: () => readData(kagiPending.PUT("/v1/ip-allowlist", {body: lists})),
+    mutationFn: () => readData(kagi.PUT("/v1/ip-allowlist", {body: joinAllowlist(lists)})),
     onSuccess: async (updated) => {
       queryClient.setQueryData(ipAllowlistQuery.queryKey, updated);
       toast.success(t("allowlist.saved"));
@@ -199,7 +200,7 @@ function AllowlistEditor({saved, title}: {saved: IpAllowlist; title: string}) {
         )}
         {editable && changed && (
           <div className="flex flex-col items-start gap-3">
-            <StepUpNotice operation={pendingOperations.replaceIpAllowlist} />
+            <StepUpNotice operation="kagi.replaceIpAllowlist" />
             {confirmations.length > 0 && !locksOut ? (
               <ConfirmAction
                 label={tc("actions.save")}

@@ -133,7 +133,11 @@ export function TransactionDialog({ledgerId}: {ledgerId: string}) {
     <FormDialog
       wide
       label={t("transactions.new")}
-      description={me.mfa ? t("transactions.newHint") : `${t("transactions.newHint")} ${t("transactions.mfaNeeded")}`}
+      description={
+        me.mfa || !me.mfa_required
+          ? t("transactions.newHint")
+          : `${t("transactions.newHint")} ${t("transactions.mfaNeeded")}`
+      }
       open={open}
       onOpenChange={setOpen}
       pending={post.isPending}
