@@ -75,9 +75,9 @@
   --accent: oklch(0.97 0.001 106.424);
   --accent-foreground: oklch(0.216 0.006 56.043);
   --destructive: oklch(0.577 0.245 27.325);
-  --success: #17714f;
-  --warning: #8a5300;
-  --info: #1f4f82;
+  --success: oklch(0.527 0.137 150.069);
+  --warning: oklch(0.554 0.135 66.442);
+  --info: oklch(0.488 0.217 264.376);
   --border: oklch(0.923 0.003 48.717);
   --input: oklch(0.923 0.003 48.717);
   --ring: oklch(0.709 0.01 56.259);
@@ -95,9 +95,9 @@
   --sidebar-accent-foreground: oklch(0.216 0.006 56.043);
   --sidebar-border: oklch(0.923 0.003 48.717);
   --sidebar-ring: oklch(0.709 0.01 56.259);
-  --seal: #1f4f82;
-  --seal-foreground: #ffffff;
-  --seal-platform: #172033;
+  --seal: var(--primary);
+  --seal-foreground: var(--primary-foreground);
+  --seal-platform: var(--foreground);
 }
 
 .dark {
@@ -116,9 +116,9 @@
   --accent: oklch(0.268 0.007 34.298);
   --accent-foreground: oklch(0.985 0.001 106.423);
   --destructive: oklch(0.704 0.191 22.216);
-  --success: #5cc79c;
-  --warning: #e5b35c;
-  --info: #7fb0e6;
+  --success: oklch(0.765 0.177 163.223);
+  --warning: oklch(0.828 0.189 84.429);
+  --info: oklch(0.707 0.165 254.624);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.553 0.013 58.071);
@@ -135,9 +135,13 @@
   --sidebar-accent-foreground: oklch(0.985 0.001 106.423);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.553 0.013 58.071);
-  --seal: #2c5f96;
-  --seal-foreground: #ffffff;
-  --seal-platform: #e6eaf2;
+  --seal: var(--primary);
+  --seal-foreground: var(--primary-foreground);
+  --seal-platform: var(--foreground);
+}
+
+@utility link {
+  @apply font-medium text-foreground underline-offset-4 decoration-foreground/30 hover:underline;
 }
 
 @layer base {

@@ -30,11 +30,7 @@ function buildAppColumns(t: TFunction<"org">): ColumnDef<App>[] {
       header: t("apps.name"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/org/apps/$appId"
-          params={{appId: row.original.app_id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/org/apps/$appId" params={{appId: row.original.app_id}} className="link">
           {row.original.name}
         </Link>
       ),

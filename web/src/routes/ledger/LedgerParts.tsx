@@ -6,7 +6,6 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
 import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {useMe} from "@/api/session";
-import {formatMinorUnits} from "@/lib/money";
 import type {Account, DailyClose, Hold, Holder, Route, ScheduledTransaction, Transaction} from "./queries";
 
 const accountTones: Record<Account["status"], Tone> = {active: "success", blocked: "warning", closed: "neutral"};
@@ -28,14 +27,7 @@ const scheduledTones: Record<ScheduledTransaction["status"], Tone> = {
 };
 const closeTones: Record<DailyClose["status"], Tone> = {balanced: "success", unbalanced: "danger"};
 
-// Amount shows money as Kura keeps it, in the asset's minor unit, with the asset's code after the figure.
-export function Amount({minor, scale, asset}: {minor: string; scale: number; asset: string}) {
-  return (
-    <span className="whitespace-nowrap tabular-nums">
-      {formatMinorUnits(minor, scale)} <span className="text-xs text-muted-foreground">{asset}</span>
-    </span>
-  );
-}
+export {Amount} from "@/components/data/Amount";
 
 // AccountStatus shows an account's state as a word with a dot.
 export function AccountStatus({status}: {status: Account["status"]}) {
@@ -92,7 +84,7 @@ export function CloseStatus({status}: {status: DailyClose["status"]}) {
 export function AccountLink({accountId, accounts}: {accountId: string; accounts: Map<string, Account>}) {
   const account = accounts.get(accountId);
   return (
-    <Link to="/ledger/accounts/$accountId" params={{accountId}} className="text-primary hover:underline">
+    <Link to="/ledger/accounts/$accountId" params={{accountId}} className="link">
       {account ? (
         <span className="grid">
           <span className="font-medium">{account.name}</span>

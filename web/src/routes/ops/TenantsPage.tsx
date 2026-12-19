@@ -45,11 +45,7 @@ function buildTenantColumns(t: TFunction<"ops">): ColumnDef<Tenant>[] {
       enableSorting: true,
       cell: ({row}) => (
         <span className="grid">
-          <Link
-            to="/ops/tenants/$tenantId"
-            params={{tenantId: row.original.id}}
-            className="w-fit font-medium text-primary hover:underline"
-          >
+          <Link to="/ops/tenants/$tenantId" params={{tenantId: row.original.id}} className="w-fit link">
             {row.original.name}
           </Link>
           <span className="font-mono text-xs text-muted-foreground">{row.original.id}</span>

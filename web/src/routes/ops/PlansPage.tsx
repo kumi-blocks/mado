@@ -29,7 +29,7 @@ function buildPlanColumns(t: TFunction<"ops">): ColumnDef<Plan>[] {
       enableSorting: true,
       meta: {mono: true},
       cell: ({row}) => (
-        <Link to="/ops/plans/$planId" params={{planId: row.original.id}} className="text-primary hover:underline">
+        <Link to="/ops/plans/$planId" params={{planId: row.original.id}} className="link">
           {row.original.id}
         </Link>
       ),

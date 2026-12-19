@@ -59,11 +59,7 @@ function buildUserColumns(t: TFunction<"org">): ColumnDef<User>[] {
       header: t("team.username"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/org/users/$userId"
-          params={{userId: row.original.user_id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/org/users/$userId" params={{userId: row.original.user_id}} className="link">
           {row.original.username}
         </Link>
       ),

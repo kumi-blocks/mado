@@ -42,7 +42,7 @@ function buildRouteColumns(t: TFunction<"ledger">, ledgerId: string): ColumnDef<
         <Link
           to="/ledger/$ledgerId/routes/$routeCode"
           params={{ledgerId, routeCode: row.original.code}}
-          className="text-primary hover:underline"
+          className="link"
         >
           {row.original.code}
         </Link>
@@ -219,11 +219,7 @@ function buildScheduledColumns(t: TFunction<"ledger">): ColumnDef<ScheduledTrans
       header: t("transactions.description"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/ledger/scheduled/$scheduledId"
-          params={{scheduledId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/ledger/scheduled/$scheduledId" params={{scheduledId: row.original.id}} className="link">
           {row.original.description || <span className="font-normal italic">{t("transactions.noDescription")}</span>}
         </Link>
       ),
@@ -313,11 +309,7 @@ function buildCloseColumns(t: TFunction<"ledger">, ledgerId: string): ColumnDef<
       enableSorting: true,
       meta: {mono: true},
       cell: ({row}) => (
-        <Link
-          to="/ledger/$ledgerId/closes/$day"
-          params={{ledgerId, day: row.original.day}}
-          className="text-primary hover:underline"
-        >
+        <Link to="/ledger/$ledgerId/closes/$day" params={{ledgerId, day: row.original.day}} className="link">
           {row.original.day}
         </Link>
       ),

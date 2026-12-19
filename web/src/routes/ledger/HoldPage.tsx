@@ -50,11 +50,7 @@ function buildHoldItems(t: TFunction<"ledger">, hold: Hold, scale: number, accou
       label: t("holds.transaction"),
       mono: true,
       value: (
-        <Link
-          to="/ledger/transactions/$transactionId"
-          params={{transactionId: hold.transaction_id}}
-          className="text-primary hover:underline"
-        >
+        <Link to="/ledger/transactions/$transactionId" params={{transactionId: hold.transaction_id}} className="link">
           {hold.transaction_id}
         </Link>
       ),

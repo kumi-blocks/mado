@@ -32,7 +32,7 @@ function buildEventColumns(t: TFunction<"events">, open: (event: StreamEvent) =>
       cell: ({row}) => (
         <button
           type="button"
-          className="whitespace-nowrap text-primary hover:underline"
+          className="whitespace-nowrap link"
           aria-label={t("events.open", {type: row.original.type, time: formatDate(row.original.time)})}
           onClick={() => open(row.original)}
         >

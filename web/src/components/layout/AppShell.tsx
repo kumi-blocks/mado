@@ -40,6 +40,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {Kbd} from "@/components/ui/kbd";
 import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import {Separator} from "@/components/ui/separator";
+import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -335,13 +344,27 @@ function TopBar({onGoTo}: {onGoTo: () => void}) {
   return (
     <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur md:px-4">
       <SidebarTrigger aria-label={t("shell.toggleSidebar")} />
-      <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+      <Separator orientation="vertical" className="mx-1 h-4 self-center" />
       {active && (
-        <p className="truncate text-sm text-muted-foreground">
-          {active.section.key !== "home" && <span>{t(active.section.label)}</span>}
-          {active.section.key !== "home" && <span aria-hidden> / </span>}
-          <span className="text-foreground">{t(active.item.label)}</span>
-        </p>
+        <Breadcrumb className="min-w-0">
+          <BreadcrumbList className="flex-nowrap">
+            {active.section.key !== "home" && (
+              <>
+                <BreadcrumbItem className="hidden md:inline-flex">{t(active.section.label)}</BreadcrumbItem>
+                <BreadcrumbSeparator className="hidden md:inline-flex" />
+              </>
+            )}
+            <BreadcrumbItem className="min-w-0">
+              {pathname === active.item.to ? (
+                <BreadcrumbPage className="truncate">{t(active.item.label)}</BreadcrumbPage>
+              ) : (
+                <BreadcrumbLink render={<Link to={active.item.to} />} className="truncate">
+                  {t(active.item.label)}
+                </BreadcrumbLink>
+              )}
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       )}
       <div className="ml-auto flex items-center gap-2">
         <Button variant="outline" size="sm" onClick={onGoTo} className="text-muted-foreground">

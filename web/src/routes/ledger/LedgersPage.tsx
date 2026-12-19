@@ -32,11 +32,7 @@ function buildLedgerColumns(t: TFunction<"ledger">): ColumnDef<Ledger>[] {
       header: t("ledgers.name"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/ledger/$ledgerId"
-          params={{ledgerId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/ledger/$ledgerId" params={{ledgerId: row.original.id}} className="link">
           {row.original.name}
         </Link>
       ),

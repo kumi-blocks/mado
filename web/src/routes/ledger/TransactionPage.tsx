@@ -48,11 +48,7 @@ function buildEntryColumns(
       cell: ({row}) => {
         const account = accounts.get(row.original.account_id);
         return (
-          <Link
-            to="/ledger/accounts/$accountId"
-            params={{accountId: row.original.account_id}}
-            className="text-primary hover:underline"
-          >
+          <Link to="/ledger/accounts/$accountId" params={{accountId: row.original.account_id}} className="link">
             {account ? (
               <span className="grid">
                 <span className="font-medium">{account.name}</span>
@@ -120,11 +116,7 @@ function buildTransactionItems(t: TFunction<"ledger">, transaction: Transaction,
     {
       label: t("transactions.ledger"),
       value: (
-        <Link
-          to="/ledger/$ledgerId"
-          params={{ledgerId: transaction.ledger_id}}
-          className="text-primary hover:underline"
-        >
+        <Link to="/ledger/$ledgerId" params={{ledgerId: transaction.ledger_id}} className="link">
           {ledgerName || transaction.ledger_id}
         </Link>
       ),
@@ -248,7 +240,7 @@ export function TransactionPage() {
 
 function TransactionLink({transactionId}: {transactionId: string}) {
   return (
-    <Link to="/ledger/transactions/$transactionId" params={{transactionId}} className="text-primary hover:underline">
+    <Link to="/ledger/transactions/$transactionId" params={{transactionId}} className="link">
       {transactionId}
     </Link>
   );

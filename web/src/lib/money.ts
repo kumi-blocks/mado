@@ -32,3 +32,38 @@ export function formatMinorUnits(minor: string, scale: number): string {
   const fraction = scale > 0 ? `.${digits.slice(digits.length - scale)}` : "";
   return `${negative ? "-" : ""}${whole}${fraction}`;
 }
+
+function isDecimal(value: string): value is Intl.StringNumericLiteral {
+  return /^-?\d+(\.\d+)?$/.test(value);
+}
+
+const isoCurrency = /^[A-Z]{3}$/;
+
+function buildCurrencyFormat(asset: string, options: Intl.NumberFormatOptions): Intl.NumberFormat | undefined {
+  if (!isoCurrency.test(asset)) return undefined;
+  try {
+    return new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: asset,
+      currencyDisplay: "narrowSymbol",
+      ...options,
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+// formatAmount answers money for reading, such as "R$1,325.81" for "132581" BRL at scale 2. Intl formats the decimal
+// string itself, so no amount goes through a float. Codes that are not ISO currencies read as "1,000 PTS".
+export function formatAmount(minor: string, scale: number, asset: string, options: {signed?: boolean} = {}): string {
+  const plain = formatMinorUnits(minor, scale);
+  const value = isDecimal(plain) ? plain : 0;
+  const numberOptions: Intl.NumberFormatOptions = {
+    signDisplay: options.signed ? "exceptZero" : "auto",
+    minimumFractionDigits: scale,
+    maximumFractionDigits: scale,
+  };
+  const currency = buildCurrencyFormat(asset, numberOptions);
+  if (currency) return currency.format(value);
+  return `${new Intl.NumberFormat("en", numberOptions).format(value)} ${asset}`;
+}

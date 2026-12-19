@@ -106,7 +106,7 @@ function buildStatementColumns(t: TFunction<"ledger">, scale: number): ColumnDef
         <Link
           to="/ledger/transactions/$transactionId"
           params={{transactionId: row.original.transaction_id}}
-          className="whitespace-nowrap text-primary hover:underline"
+          className="whitespace-nowrap link"
         >
           {formatDate(row.original.created_at)}
         </Link>
@@ -150,7 +150,7 @@ function buildAccountItems(t: TFunction<"ledger">, account: Account, ledgerName:
     {
       label: t("accounts.ledger"),
       value: (
-        <Link to="/ledger/$ledgerId" params={{ledgerId: account.ledger_id}} className="text-primary hover:underline">
+        <Link to="/ledger/$ledgerId" params={{ledgerId: account.ledger_id}} className="link">
           {ledgerName || account.ledger_id}
         </Link>
       ),

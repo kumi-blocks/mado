@@ -116,11 +116,7 @@ export function buildAccountColumns(t: TFunction<"ledger">): ColumnDef<Account>[
       header: t("accounts.name"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/ledger/accounts/$accountId"
-          params={{accountId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/ledger/accounts/$accountId" params={{accountId: row.original.id}} className="link">
           {row.original.name}
         </Link>
       ),
@@ -363,11 +359,7 @@ function buildTransactionColumns(t: TFunction<"ledger">): ColumnDef<Transaction>
       header: t("transactions.description"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/ledger/transactions/$transactionId"
-          params={{transactionId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/ledger/transactions/$transactionId" params={{transactionId: row.original.id}} className="link">
           {row.original.description || <span className="font-normal italic">{t("transactions.noDescription")}</span>}
         </Link>
       ),

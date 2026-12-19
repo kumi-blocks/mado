@@ -170,11 +170,7 @@ export function TenantPage() {
               </Button>
             }
           >
-            <Link
-              to="/ops/people"
-              search={{tenant: data.id}}
-              className="w-fit text-sm font-medium text-primary hover:underline"
-            >
+            <Link to="/ops/people" search={{tenant: data.id}} className="w-fit text-sm link">
               {t("tenants.peopleLink")}
             </Link>
           </Section>

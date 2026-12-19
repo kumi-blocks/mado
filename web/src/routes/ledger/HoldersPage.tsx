@@ -45,11 +45,7 @@ function buildHolderColumns(t: TFunction<"ledger">): ColumnDef<Holder>[] {
       header: t("holders.name"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/ledger/holders/$holderId"
-          params={{holderId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/ledger/holders/$holderId" params={{holderId: row.original.id}} className="link">
           {row.original.name}
         </Link>
       ),

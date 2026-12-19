@@ -63,7 +63,7 @@ function buildSubscriptionColumns(t: TFunction<"events">): ColumnDef<Subscriptio
           <Link
             to="/events/subscriptions/$subscriptionId"
             params={{subscriptionId: row.original.id}}
-            className="truncate font-medium text-primary hover:underline"
+            className="truncate link"
           >
             {row.original.url}
           </Link>

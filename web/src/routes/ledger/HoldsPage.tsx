@@ -22,11 +22,7 @@ function buildHoldColumns(t: TFunction<"ledger">, assets: Asset[], withAccount: 
       header: t("holds.description"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/ledger/holds/$holdId"
-          params={{holdId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/ledger/holds/$holdId" params={{holdId: row.original.id}} className="link">
           {row.original.description || <span className="font-normal italic">{t("holds.noDescription")}</span>}
         </Link>
       ),
@@ -71,7 +67,7 @@ function buildHoldColumns(t: TFunction<"ledger">, assets: Asset[], withAccount: 
         <Link
           to="/ledger/accounts/$accountId"
           params={{accountId: row.original.account_id}}
-          className="font-mono text-xs text-primary hover:underline"
+          className="font-mono text-xs link"
         >
           {row.original.account_id}
         </Link>

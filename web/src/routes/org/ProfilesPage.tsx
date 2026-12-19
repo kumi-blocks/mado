@@ -29,11 +29,7 @@ function buildProfileColumns(t: TFunction<"org">): ColumnDef<TenantProfile>[] {
       header: t("profiles.name"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/org/profiles/$name"
-          params={{name: row.original.name}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/org/profiles/$name" params={{name: row.original.name}} className="link">
           {row.original.name}
         </Link>
       ),

@@ -71,11 +71,7 @@ function buildEntryColumns(t: TFunction<"audit">): ColumnDef<Entry>[] {
       header: t("trail.action"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link
-          to="/audit/entries/$entryId"
-          params={{entryId: row.original.id}}
-          className="font-medium text-primary hover:underline"
-        >
+        <Link to="/audit/entries/$entryId" params={{entryId: row.original.id}} className="link">
           <ActionName action={row.original.action} />
         </Link>
       ),

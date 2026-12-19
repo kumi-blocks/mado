@@ -41,7 +41,7 @@ function buildItems(t: TFunction<"ledger">, scheduled: ScheduledTransaction): De
         <Link
           to="/ledger/$ledgerId/routes/$routeCode"
           params={{ledgerId: scheduled.ledger_id, routeCode: scheduled.route_code}}
-          className="font-mono text-primary hover:underline"
+          className="font-mono link"
         >
           {`${scheduled.route_code} v${scheduled.route_version ?? ""}`}
         </Link>
@@ -58,7 +58,7 @@ function buildItems(t: TFunction<"ledger">, scheduled: ScheduledTransaction): De
         <Link
           to="/ledger/transactions/$transactionId"
           params={{transactionId: scheduled.transaction_id}}
-          className="text-primary hover:underline"
+          className="link"
         >
           {scheduled.transaction_id}
         </Link>

@@ -219,7 +219,7 @@ describe("the ledger", () => {
     const entries = screen.getByRole("table", {name: "Entries"});
     expect(await within(entries).findByText("Cash")).toBeInTheDocument();
     expect(within(entries).getByText("a-2")).toBeInTheDocument();
-    expect(within(entries).getAllByText("10.50")).toHaveLength(3);
+    expect(within(entries).getAllByText("R$10.50")).toHaveLength(3);
     expect(screen.queryByRole("button", {name: "Reverse transaction"})).not.toBeInTheDocument();
   });
 });

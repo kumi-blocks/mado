@@ -19,9 +19,68 @@ export function isTimeZone(zone: string): boolean {
   }
 }
 
-export function formatDate(value: string): string {
+function readDate(value: string): Date | undefined {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, {timeZone});
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+// formatDate answers a short date and time in the tenant's zone, such as "Dec 19, 14:10", with the year only when it
+// is not this year's.
+export function formatDate(value: string): string {
+  const date = readDate(value);
+  if (!date) return value;
+  const sameYear =
+    new Intl.DateTimeFormat("en", {timeZone, year: "numeric"}).format(date) ===
+    new Intl.DateTimeFormat("en", {timeZone, year: "numeric"}).format(new Date());
+  return new Intl.DateTimeFormat("en", {
+    timeZone,
+    month: "short",
+    day: "numeric",
+    year: sameYear ? undefined : "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+}
+
+// formatDay answers a calendar day, such as "Dec 19, 2026", in the tenant's zone.
+export function formatDay(value: string): string {
+  const date = readDate(value);
+  if (!date) return value;
+  return new Intl.DateTimeFormat("en", {timeZone, dateStyle: "medium"}).format(date);
+}
+
+// formatFullDate answers the exact instant with seconds and the zone, for tooltips and audit records.
+export function formatFullDate(value: string): string {
+  const date = readDate(value);
+  if (!date) return value;
+  return new Intl.DateTimeFormat("en", {
+    timeZone,
+    dateStyle: "full",
+    timeStyle: "long",
+    hourCycle: "h23",
+  }).format(date);
+}
+
+const relativeUnits: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 31_536_000],
+  ["month", 2_592_000],
+  ["week", 604_800],
+  ["day", 86_400],
+  ["hour", 3_600],
+  ["minute", 60],
+];
+
+// formatRelative answers how long ago or from now, such as "3 hours ago".
+export function formatRelative(value: string, from: Date = new Date()): string {
+  const date = readDate(value);
+  if (!date) return value;
+  const seconds = Math.round((date.getTime() - from.getTime()) / 1000);
+  const format = new Intl.RelativeTimeFormat("en", {numeric: "auto"});
+  for (const [unit, size] of relativeUnits) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
+  }
+  return format.format(seconds, "second");
 }
 
 export function listTimeZones(): string[] {
