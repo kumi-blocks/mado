@@ -1,5 +1,8 @@
 name: ci
 
+# Pull requests and merges to develop run only the build, lint and unit tests of the BFF and the SPA, and check the
+# copied contracts against the products'. The Testcontainers integration and the browser e2e run with make locally
+# and through the integration workflow, started by hand.
 on:
   pull_request:
     branches: [develop, main]
@@ -11,105 +14,58 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
+env:
+  GOWORK: "off"
+
+# go.mod resolves the libs from a sibling checkout.
 jobs:
-  go:
-    if: ${{ !github.event.pull_request.draft && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
-    uses: kumi-blocks/tools/.github/workflows/go-ci.yml@develop
-    with:
-      integration-targets: '["test-integration"]'
-    secrets: inherit
-
-  web:
+  check:
+    name: Build, lint and unit tests
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.3
-      - name: Lint, types, tests and generated API types
-        run: make web-check
-
-  e2e:
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      GOPRIVATE: github.com/kumi-blocks/*
-    steps:
-      - uses: actions/create-github-app-token@v3
-        id: app-token
-        with:
-          app-id: ${{ secrets.KUMI_CI_APP_ID }}
-          private-key: ${{ secrets.KUMI_CI_APP_PRIVATE_KEY }}
-          owner: kumi-blocks
-          permission-contents: read
-      - name: Git auth for kumi-blocks
-        env:
-          TOKEN: ${{ steps.app-token.outputs.token }}
-        run: git config --global url."https://x-access-token:${TOKEN}@github.com/kumi-blocks/".insteadOf "https://github.com/kumi-blocks/"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: mado
-      - uses: actions/checkout@v4
+          persist-credentials: false
+      - uses: actions/checkout@v7
         with:
-          repository: kumi-blocks/kagi
+          repository: kumi-blocks/libs
           ref: develop
-          path: kagi
-          token: ${{ steps.app-token.outputs.token }}
-      - uses: actions/setup-go@v5
+          path: libs
+          persist-credentials: false
+      - name: Check out the products at develop
+        run: |
+          for repo in kagi kanri kura nagare kiroku; do
+            git clone --quiet --depth 1 --branch develop "https://github.com/kumi-blocks/${repo}.git" "${repo}"
+          done
+      - uses: actions/setup-go@v7
         with:
           go-version-file: mado/go.mod
+          cache-dependency-path: mado/go.sum
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          install-only: true
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.3
-      - uses: actions/setup-node@v4
+      - uses: actions/cache@v6
         with:
-          node-version: 20
-          cache: "yarn"
-          cache-dependency-path: kagi/web/yarn.lock
-      - name: Kagi's login pages
-        run: cd kagi/web && yarn install --frozen-lockfile
-      - name: Console in a browser against Kagi
-        run: make -C mado web e2e KAGI_DIR=${{ github.workspace }}/kagi
-        env:
-          DOCKER_HOST: unix:///var/run/docker.sock
-
-  contracts:
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: mado
-      - name: Check out the products at develop
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          for repo in kagi kanri kura nagare; do
-            git clone --depth 1 --branch develop "https://x-access-token:${GH_TOKEN}@github.com/kumi-blocks/${repo}.git" "${repo}"
-          done
-      - name: The copied contracts are the products' own
-        run: make -C mado contracts-check PRODUCTS_DIR=..
-
-  ci-ok:
-    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft && (github.base_ref != 'main' || startsWith(github.head_ref, 'hotfix/')) }}
-    needs: [go, web, e2e, contracts]
-    runs-on: ubuntu-latest
-    steps:
-      - name: All CI jobs passed
-        env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        run: test "$FAILED" = false
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('mado/web/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - run: make -C mado build lint test web-check contracts-check
 
   cd:
-    needs: [go, ci-ok]
-    if: ${{ !failure() && !cancelled() && !github.event.pull_request.draft && (github.base_ref == 'develop' || github.ref == 'refs/heads/develop') }}
+    needs: [check]
+    if: ${{ github.event_name == 'push' }}
     uses: kumi-blocks/tools/.github/workflows/cd.yml@develop
     permissions:
       contents: read
