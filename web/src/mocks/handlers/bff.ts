@@ -1,4 +1,5 @@
 import {bffHttp} from "../http";
+import {readSessionBrand} from "./kagi";
 import {kagiCatalog, kanriCatalog, kirokuCatalog, kuraCatalog, nagareCatalog} from "../operations";
 import {choosePersona, isSignedOut, readPersona, readPersonaForEmail, setSignedOut} from "../personas";
 import {makeId, now, TIME_ZONE, tenants} from "../seed";
@@ -30,7 +31,7 @@ export const bffHandlers = [
     const scopes = [...new Set(catalog.filter((op) => persona.operations.includes(op.name)).map((op) => op.scope))];
     return response(200).json({
       area: persona.area,
-      brand: persona.area === "tenant" ? {display_name: tenants.orla.name} : {},
+      brand: persona.area === "tenant" ? {display_name: tenants.orla.name, ...readSessionBrand()} : {},
       client_ip: "",
       contract_unavailable: false,
       csrf_token: CSRF,

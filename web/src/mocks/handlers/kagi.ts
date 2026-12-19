@@ -152,6 +152,19 @@ function readBranding(settings: TenantSettings): Schemas["BrandingBody"] {
   return body;
 }
 
+export function readSessionBrand(): {display_name?: string; logo_url?: string; logo_dark_url?: string} {
+  const {settings} = readStore();
+  const brand: {display_name?: string; logo_url?: string; logo_dark_url?: string} = {};
+  if (settings.branding.display_name) brand.display_name = settings.branding.display_name;
+  if (settings.logos.light) brand.logo_url = buildLogoUrl("light", settings.logos.light.meta.version);
+  if (settings.logos.dark) brand.logo_dark_url = buildLogoUrl("dark", settings.logos.dark.meta.version);
+  return brand;
+}
+
+function buildLogoUrl(variant: LogoVariant, version: string): string {
+  return `/api/kagi/v1/branding/logo/${variant}?v=${encodeURIComponent(version)}`;
+}
+
 async function drawLogo(variant: LogoVariant, settings: TenantSettings, logo: StoredLogo): Promise<Blob | null> {
   if (typeof OffscreenCanvas === "undefined") return null;
   const {width, height} = logo.meta;
