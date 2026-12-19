@@ -4,38 +4,20 @@ go 1.27.0
 
 toolchain go1.27.5
 
-replace github.com/kumi-blocks/libs/kumi-auth/go => ./../libs/kumi-auth/go
-
-replace github.com/kumi-blocks/libs/kumi-core/go => ./../libs/kumi-core/go
-
-replace github.com/kumi-blocks/libs/kumi-events/go => ./../libs/kumi-events/go
-
-replace github.com/kumi-blocks/libs/kumi-keys/go => ./../libs/kumi-keys/go
-
-replace github.com/kumi-blocks/libs/kumi-openapi/go => ./../libs/kumi-openapi/go
-
-replace github.com/kumi-blocks/libs/kumi-runtime/go => ./../libs/kumi-runtime/go
-
-replace github.com/kumi-blocks/libs/kumi-store/go => ./../libs/kumi-store/go
-
-replace github.com/kumi-blocks/libs/kumi-tenancy/go => ./../libs/kumi-tenancy/go
-
-replace github.com/kumi-blocks/libs/kumi-testkit/go => ./../libs/kumi-testkit/go
-
 require (
 	github.com/chromedp/cdproto v0.0.0-20260714215040-dc233986426f
 	github.com/chromedp/chromedp v0.16.0
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/kumi-blocks/libs/kumi-auth/go v0.1.0
-	github.com/kumi-blocks/libs/kumi-core/go v0.1.0
-	github.com/kumi-blocks/libs/kumi-keys/go v0.1.0
-	github.com/kumi-blocks/libs/kumi-openapi/go v0.1.0
-	github.com/kumi-blocks/libs/kumi-runtime/go v0.2.0
-	github.com/kumi-blocks/libs/kumi-store/go v0.1.0
-	github.com/kumi-blocks/libs/kumi-tenancy/go v0.1.0
-	github.com/kumi-blocks/libs/kumi-testkit/go v0.1.0
+	github.com/kumi-blocks/libs/kumi-auth/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-core/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-keys/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-openapi/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-runtime/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-store/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-tenancy/go v0.1.0-snapshot.1
+	github.com/kumi-blocks/libs/kumi-testkit/go v0.1.0-snapshot.1
 	github.com/moby/moby/api v1.56.1
 	github.com/pquerna/otp v1.4.0
 	github.com/pressly/goose/v3 v3.30.2
@@ -79,7 +61,7 @@ require (
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
-	github.com/kumi-blocks/libs/kumi-events/go v0.1.0 // indirect
+	github.com/kumi-blocks/libs/kumi-events/go v0.1.0-snapshot.1 // indirect
 	github.com/lufia/plan9stats v0.0.0-20260330125221-c963978e514e // indirect
 	github.com/magiconair/properties v1.18.12 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect

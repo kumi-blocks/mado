@@ -21,7 +21,7 @@
 - `typecheck` uses TypeScript 7, but `bun run api` (openapi-typescript) needs the TypeScript 6 install that stays in `package.json`. Do not remove it.
 - `config/local.env` binds `:8160`, the same port as Kiroku's local profile. Do not run both locally without changing both `HTTP_ADDR` and `ADMIN_ADDR` (`:8161` in both).
 - Sign-in fails until the tenant's console app (`<tid>.console`) trusts `<MADO_PUBLIC_ORIGIN>/bff/jwks` (`private_key_jwt`).
-- `go.mod` resolves the libs from `../libs`. CI checks them out as a sibling.
+- `go.mod` requires the libs by published version, with no `replace`. Bump them with tools `scripts/release/libs-bump.sh <version>`; try an unreleased libs change from a `go.work` outside the repos. CI uses `GOWORK=off`.
 
 # Boundaries
 
