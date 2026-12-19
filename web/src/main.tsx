@@ -16,6 +16,11 @@ if (!root) {
   throw new Error("index.html has no #root");
 }
 
+if (import.meta.env.MODE === "mock") {
+  const {startMocks} = await import("./mocks/browser");
+  await startMocks();
+}
+
 createRoot(root).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>

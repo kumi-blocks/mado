@@ -5,7 +5,8 @@ import tailwindcss from "@tailwindcss/vite";
 
 const backend = process.env.MADO_BACKEND || "http://localhost:8160";
 
-export default defineConfig({
+export default defineConfig(({mode}) => ({
+  publicDir: mode === "mock" ? "src/mocks/public" : "public",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -14,10 +15,13 @@ export default defineConfig({
   },
   server: {
     port: 7002,
-    proxy: {
-      "/bff": {target: backend},
-      "/api": {target: backend},
-    },
+    proxy:
+      mode === "mock"
+        ? undefined
+        : {
+            "/bff": {target: backend},
+            "/api": {target: backend},
+          },
   },
   build: {
     outDir: "dist",
@@ -28,4 +32,4 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     css: false,
   },
-});
+}));

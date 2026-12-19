@@ -73,7 +73,7 @@ api-lint:
 PRODUCTS_DIR ?= ..
 CONTRACTS := kagi:kagi/kagi/api/openapi/kagi.v1.yaml kanri:kanri/api/openapi/kanri.v1.yaml kura:kura/api/openapi/kura.v1.yaml nagare:nagare/api/openapi/nagare.v1.yaml kiroku:kiroku/api/openapi/kiroku.v1.yaml
 
-.PHONY: web web-install web-check
+.PHONY: web web-install web-check web-mock
 
 WEBUI_DIST := internal/platform/webui/dist
 
@@ -85,6 +85,10 @@ web: web-install
 	cd web && bun run build
 	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
 	cp -R web/dist/. $(WEBUI_DIST)/
+
+# web-mock runs the SPA with no backend: MSW answers every /bff and product call with the data of src/mocks.
+web-mock: web-install
+	cd web && bun run dev:mock
 
 # web-check is the CI of the SPA: format, lint, types, tests, and the generated API types match the contracts.
 web-check: web-install

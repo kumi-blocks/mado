@@ -5,5 +5,5 @@
   "singleQuote": false,
   "bracketSpacing": false,
   "trailingComma": "all",
-  "ignorePatterns": ["dist", "src/api/schema", "src/locales", ".agents", ".claude"]
+  "ignorePatterns": ["dist", "src/api/schema", "src/locales", ".agents", ".claude", "src/mocks/public"]
 }
