@@ -50,7 +50,7 @@
     "empty": "No accounts yet",
     "emptyHint": "Accounts hold the balances transactions move, such as @cash or one per customer.",
     "balances": "Balances",
-    "balancesHint": "One line per asset and balance key.",
+    "balancesHint": "Per asset and balance key. Available is posted minus what holds reserve.",
     "asset": "Asset",
     "balanceKey": "Balance key",
     "posted": "Posted",
@@ -339,7 +339,9 @@
     "deactivated": "Fee package deactivated",
     "simulate": "Simulate",
     "simulateHint": "The legs a transaction of this amount would post, fees included, without posting it.",
-    "simulation": "Simulated legs"
+    "simulation": "Simulated legs",
+    "exemptHolders": "Exempt holders",
+    "pickExemptHolders": "Choose holders"
   },
   "scheduled": {
     "title": "Scheduled",
@@ -408,5 +410,20 @@
       "opening_matches_previous_close": "An opening does not match the previous close"
     },
     "expectedActual": "expected {{expected}}, found {{actual}}"
+  },
+  "picker": {
+    "pickDay": "Pick a day",
+    "time": "Time of day",
+    "incomplete": "Pick a day and a time"
+  },
+  "charts": {
+    "balance": "Balance",
+    "balanceTitle": "Balance over time",
+    "balanceHint_one": "After each of the {{count}} entry loaded below.",
+    "balanceHint_other": "After each of the {{count}} entries loaded below.",
+    "transactions": "Transactions",
+    "volumeTitle": "Transactions per day",
+    "volumeHint_one": "Of the {{count}} transaction loaded below.",
+    "volumeHint_other": "Of the {{count}} transactions loaded below."
   }
 }

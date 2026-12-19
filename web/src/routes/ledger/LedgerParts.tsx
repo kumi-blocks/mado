@@ -84,14 +84,14 @@ export function CloseStatus({status}: {status: DailyClose["status"]}) {
 export function AccountLink({accountId, accounts}: {accountId: string; accounts: Map<string, Account>}) {
   const account = accounts.get(accountId);
   return (
-    <Link to="/ledger/accounts/$accountId" params={{accountId}} className="link">
+    <Link to="/ledger/accounts/$accountId" params={{accountId}} className="link" title={account?.alias ?? accountId}>
       {account ? (
-        <span className="grid">
-          <span className="font-medium">{account.name}</span>
-          <span className="font-mono text-xs text-muted-foreground">{account.alias}</span>
+        <span className="grid min-w-0">
+          <span className="truncate font-medium">{account.name}</span>
+          <span className="truncate font-mono text-xs text-muted-foreground">{account.alias}</span>
         </span>
       ) : (
-        <span className="font-mono text-xs">{accountId}</span>
+        <span className="font-mono text-xs">{accountId.length > 12 ? `${accountId.slice(0, 8)}…` : accountId}</span>
       )}
     </Link>
   );

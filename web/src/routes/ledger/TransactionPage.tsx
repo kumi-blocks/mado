@@ -5,6 +5,7 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiArrowGoBackLine, RiNodeTree} from "@remixicon/react";
 import {toast} from "sonner";
+import {DateTime} from "@/components/data/DateTime";
 import {DataTable} from "@/components/data/DataTable";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -112,7 +113,7 @@ function buildTransactionItems(t: TFunction<"ledger">, transaction: Transaction,
   const items: DetailItem[] = [
     {label: t("transactions.id"), value: transaction.id, copy: transaction.id},
     {label: t("transactions.type"), value: <TransactionType type={transaction.type} />},
-    {label: t("transactions.createdAt"), value: formatDate(transaction.created_at)},
+    {label: t("transactions.createdAt"), value: <DateTime value={transaction.created_at} />},
     {
       label: t("transactions.ledger"),
       value: (

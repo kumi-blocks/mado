@@ -4,6 +4,7 @@ import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiScales3Line} from "@remixicon/react";
+import {DateTime} from "@/components/data/DateTime";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {DataTable} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
@@ -139,7 +140,7 @@ export function DailyClosePage() {
             {label: t("closes.transactions"), value: close.transactions_count},
             {label: t("closes.operations"), value: close.operations_count},
             {label: t("closes.balances"), value: close.balances_count},
-            {label: t("closes.closedAt"), value: formatDate(close.closed_at)},
+            {label: t("closes.closedAt"), value: <DateTime value={close.closed_at} />},
           ]}
         />
         <Section title={t("closes.assets")}>

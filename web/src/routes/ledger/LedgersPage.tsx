@@ -9,12 +9,13 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiAddLine, RiBookOpenLine} from "@remixicon/react";
 import {toast} from "sonner";
+import {DateTime} from "@/components/data/DateTime";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {SearchSelect} from "@/components/Picker";
 import {kura} from "@/api/client";
@@ -50,7 +51,7 @@ function buildLedgerColumns(t: TFunction<"ledger">): ColumnDef<Ledger>[] {
       header: t("ledgers.createdAt"),
       enableSorting: true,
       meta: {align: "right"},
-      cell: ({row}) => <span className="text-muted-foreground">{formatDate(row.original.created_at)}</span>,
+      cell: ({row}) => <DateTime value={row.original.created_at} className="text-muted-foreground" />,
     },
   ];
 }

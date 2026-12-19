@@ -5,6 +5,7 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiCloseLine} from "@remixicon/react";
 import {toast} from "sonner";
+import {DateTime} from "@/components/data/DateTime";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
@@ -32,7 +33,7 @@ import {AccountLink, Amount, LoadingDetail, MoneyStepUp, ScheduledStatus} from "
 function buildItems(t: TFunction<"ledger">, scheduled: ScheduledTransaction): DetailItem[] {
   const items: DetailItem[] = [
     {label: t("scheduled.id"), value: scheduled.id, copy: scheduled.id},
-    {label: t("scheduled.executeAt"), value: formatDate(scheduled.execute_at)},
+    {label: t("scheduled.executeAt"), value: <DateTime value={scheduled.execute_at} />},
   ];
   if (scheduled.route_code) {
     items.push({
@@ -48,8 +49,10 @@ function buildItems(t: TFunction<"ledger">, scheduled: ScheduledTransaction): De
       ),
     });
   }
-  if (scheduled.executed_at) items.push({label: t("scheduled.executedAt"), value: formatDate(scheduled.executed_at)});
-  if (scheduled.canceled_at) items.push({label: t("scheduled.canceledAt"), value: formatDate(scheduled.canceled_at)});
+  if (scheduled.executed_at)
+    items.push({label: t("scheduled.executedAt"), value: <DateTime value={scheduled.executed_at} />});
+  if (scheduled.canceled_at)
+    items.push({label: t("scheduled.canceledAt"), value: <DateTime value={scheduled.canceled_at} />});
   if (scheduled.transaction_id) {
     items.push({
       label: t("scheduled.transaction"),
@@ -74,7 +77,7 @@ function buildItems(t: TFunction<"ledger">, scheduled: ScheduledTransaction): De
   if (scheduled.external_id) {
     items.push({label: t("transactions.externalId"), value: scheduled.external_id, copy: scheduled.external_id});
   }
-  items.push({label: t("transactions.createdAt"), value: formatDate(scheduled.created_at)});
+  items.push({label: t("transactions.createdAt"), value: <DateTime value={scheduled.created_at} />});
   return items;
 }
 

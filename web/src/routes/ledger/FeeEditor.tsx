@@ -14,7 +14,16 @@ import {kura} from "@/api/client";
 import {readData} from "@/api/problem";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {formatMinorUnits, toNonNegativeMinorUnits} from "@/lib/money";
-import {type Account, type Asset, type Fee, type FeePackage, feePackageQuery, readScale, type Route} from "./queries";
+import {
+  type Account,
+  type Asset,
+  type Fee,
+  type FeePackage,
+  feePackageQuery,
+  type Holder,
+  readScale,
+  type Route,
+} from "./queries";
 import {
   type AccountRef,
   AccountRefFields,
@@ -142,11 +151,12 @@ interface FeePackageDialogProps {
   current: FeePackage | null;
   assets: Asset[];
   accounts: Account[];
+  holders: Holder[];
 }
 
 // FeePackageDialog writes the route's fee package, which becomes its next version and is active at once. Kagi asks for
 // a recent second factor before it (ADR 32, point 2.3).
-export function FeePackageDialog({route, current, assets, accounts}: FeePackageDialogProps) {
+export function FeePackageDialog({route, current, assets, accounts, holders}: FeePackageDialogProps) {
   const {t} = useTranslation("ledger");
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -155,6 +165,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
   const [drafts, setDrafts] = useState(() => (current ? readFeeDrafts(current.fees, assets) : [buildFee(firstAsset)]));
   const [freePerMonth, setFreePerMonth] = useState(String(current?.exemptions.free_per_month ?? ""));
   const [exempt, setExempt] = useState<string[]>(current?.exemptions.account_ids ?? []);
+  const [exemptHolders, setExemptHolders] = useState<string[]>(current?.exemptions.holder_ids ?? []);
   const [description, setDescription] = useState(current?.description ?? "");
   const [invalid, setInvalid] = useState<Set<string>>(new Set());
   const save = useMutation({
@@ -167,6 +178,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
             description: description.trim() || undefined,
             exemptions: {
               account_ids: exempt.length > 0 ? exempt : undefined,
+              holder_ids: exemptHolders.length > 0 ? exemptHolders : undefined,
               free_per_month: freePerMonth.trim() === "" ? undefined : Number(freePerMonth),
             },
           },
@@ -438,6 +450,22 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
             placeholder={t("fees.pickExempt")}
             searchPlaceholder={t("accounts.search")}
             emptyText={t("accounts.empty")}
+          />
+        </Field>
+        <Field id="fees-exempt-holders" label={t("fees.exemptHolders")} optional={t("form.optional")}>
+          <MultiSelect
+            id="fees-exempt-holders"
+            value={exemptHolders}
+            onChange={setExemptHolders}
+            options={[
+              ...holders.map((holder) => ({value: holder.id, label: holder.name, description: holder.document})),
+              ...exemptHolders
+                .filter((id) => !holders.some((holder) => holder.id === id))
+                .map((id) => ({value: id, label: id})),
+            ]}
+            placeholder={t("fees.pickExemptHolders")}
+            searchPlaceholder={t("holders.search")}
+            emptyText={t("holders.empty")}
           />
         </Field>
       </div>

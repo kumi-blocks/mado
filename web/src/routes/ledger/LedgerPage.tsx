@@ -9,6 +9,7 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiAddLine, RiArrowLeftRightLine, RiShieldCheckLine, RiWallet3Line} from "@remixicon/react";
 import {toast} from "sonner";
+import {DateTime} from "@/components/data/DateTime";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -19,7 +20,7 @@ import {DataTable, type DataTableFilter} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {kura} from "@/api/client";
@@ -31,6 +32,7 @@ import {showCreated} from "@/lib/projection";
 import {type Account, accountsQuery, ledgerQuery, type Transaction, transactionsQuery} from "./queries";
 import {AccountStatus, LoadingDetail, TransactionType} from "./LedgerParts";
 import {TransactionDialog} from "./TransactionDialog";
+import {VolumeChart} from "./LedgerCharts";
 import {ClosesTab, RoutesTab, ScheduledTab} from "./LedgerTabs";
 
 const transactionTypes: Transaction["type"][] = ["posting", "hold_commit", "reversal", "noted"];
@@ -55,12 +57,12 @@ export function LedgerPage() {
   return (
     <>
       <PageHeader back={back} title={ledger.name} subtitle={t("ledgers.subtitle")} />
-      <div className="grid gap-6">
+      <div className="grid gap-8">
         <DetailList
           items={[
             {label: t("ledgers.id"), value: ledger.id, copy: ledger.id},
             {label: t("ledgers.timezone"), value: ledger.timezone || t("ledgers.noTimezone")},
-            {label: t("ledgers.createdAt"), value: formatDate(ledger.created_at)},
+            {label: t("ledgers.createdAt"), value: <DateTime value={ledger.created_at} />},
           ]}
         />
         <Tabs defaultValue="accounts">
@@ -139,7 +141,7 @@ export function buildAccountColumns(t: TFunction<"ledger">): ColumnDef<Account>[
       header: t("accounts.createdAt"),
       enableSorting: true,
       meta: {align: "right"},
-      cell: ({row}) => <span className="text-muted-foreground">{formatDate(row.original.created_at)}</span>,
+      cell: ({row}) => <DateTime value={row.original.created_at} className="text-muted-foreground" />,
     },
   ];
 }
@@ -382,7 +384,7 @@ function buildTransactionColumns(t: TFunction<"ledger">): ColumnDef<Transaction>
       header: t("transactions.createdAt"),
       enableSorting: true,
       meta: {align: "right"},
-      cell: ({row}) => <span className="text-muted-foreground">{formatDate(row.original.created_at)}</span>,
+      cell: ({row}) => <DateTime value={row.original.created_at} className="text-muted-foreground" />,
     },
   ];
 }
@@ -406,36 +408,39 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
     );
   }
   return (
-    <DataTable
-      label={t("transactions.title")}
-      columns={buildTransactionColumns(t)}
-      data={transactions}
-      isPending={isPending}
-      error={error}
-      onRetry={() => void refetch()}
-      getRowId={(transaction) => transaction.id}
-      search={{
-        placeholder: t("transactions.search"),
-        searchText: (transaction) => `${transaction.description ?? ""} ${transaction.external_id ?? ""}`,
-      }}
-      filters={[
-        {
-          columnId: "type",
-          label: t("transactions.type"),
-          options: transactionTypes.map((type) => ({value: type, label: t(`transactions.${type}`)})),
-        },
-      ]}
-      toolbar={action}
-      hasNextPage={hasNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      fetchNextPage={fetchNextPage}
-      empty={
-        <EmptyState
-          icon={RiArrowLeftRightLine}
-          title={t("transactions.empty")}
-          description={t("transactions.emptyHint")}
-        />
-      }
-    />
+    <div className="flex flex-col gap-4">
+      <VolumeChart transactions={transactions} />
+      <DataTable
+        label={t("transactions.title")}
+        columns={buildTransactionColumns(t)}
+        data={transactions}
+        isPending={isPending}
+        error={error}
+        onRetry={() => void refetch()}
+        getRowId={(transaction) => transaction.id}
+        search={{
+          placeholder: t("transactions.search"),
+          searchText: (transaction) => `${transaction.description ?? ""} ${transaction.external_id ?? ""}`,
+        }}
+        filters={[
+          {
+            columnId: "type",
+            label: t("transactions.type"),
+            options: transactionTypes.map((type) => ({value: type, label: t(`transactions.${type}`)})),
+          },
+        ]}
+        toolbar={action}
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        empty={
+          <EmptyState
+            icon={RiArrowLeftRightLine}
+            title={t("transactions.empty")}
+            description={t("transactions.emptyHint")}
+          />
+        }
+      />
+    </div>
   );
 }

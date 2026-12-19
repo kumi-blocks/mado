@@ -9,13 +9,14 @@ import {useTranslation} from "react-i18next";
 import {RiAddLine, RiTeamLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {z} from "zod";
+import {DateTime} from "@/components/data/DateTime";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {kura} from "@/api/client";
 import {readData} from "@/api/problem";
@@ -73,7 +74,7 @@ function buildHolderColumns(t: TFunction<"ledger">): ColumnDef<Holder>[] {
       header: t("holders.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} />,
     },
   ];
 }

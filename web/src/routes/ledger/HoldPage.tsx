@@ -5,12 +5,13 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiCheckDoubleLine, RiCloseLine} from "@remixicon/react";
 import {toast} from "sonner";
+import {DateTime} from "@/components/data/DateTime";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
@@ -60,10 +61,10 @@ function buildHoldItems(t: TFunction<"ledger">, hold: Hold, scale: number, accou
   if (hold.external_id)
     items.push({label: t("transactions.externalId"), value: hold.external_id, copy: hold.external_id});
   items.push(
-    {label: t("holds.expiresAt"), value: hold.expires_at ? formatDate(hold.expires_at) : t("holds.noExpiry")},
-    {label: t("holds.createdAt"), value: formatDate(hold.created_at)},
+    {label: t("holds.expiresAt"), value: hold.expires_at ? <DateTime value={hold.expires_at} /> : t("holds.noExpiry")},
+    {label: t("holds.createdAt"), value: <DateTime value={hold.created_at} />},
   );
-  if (hold.settled_at) items.push({label: t("holds.settledAt"), value: formatDate(hold.settled_at)});
+  if (hold.settled_at) items.push({label: t("holds.settledAt"), value: <DateTime value={hold.settled_at} />});
   return items;
 }
 

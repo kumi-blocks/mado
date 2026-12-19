@@ -1,16 +1,21 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
+import {Controller, useForm} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {RiAddLine, RiCalendarScheduleLine, RiDashboard3Line, RiHourglassLine, RiPencilLine} from "@remixicon/react";
+import {RiAddLine, RiDashboard3Line, RiHistoryLine, RiHourglassLine, RiPencilLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
+import {Field, FieldDescription, FieldError, FieldGroup, FieldLabel} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
-import {DetailList} from "@/components/data/DetailList";
+import {Skeleton} from "@/components/ui/skeleton";
+import {DateTime} from "@/components/data/DateTime";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
-import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {SearchSelect} from "@/components/Picker";
 import {ProblemAlert} from "@/components/ProblemAlert";
@@ -31,10 +36,27 @@ import {
   holdersQuery,
   readScale,
 } from "./queries";
-import {Amount, MoneyStepUp} from "./LedgerParts";
+import {MoneyStepUp} from "./LedgerParts";
 import {HoldsTable} from "./HoldsPage";
+import {BalanceFigures} from "./BalanceCards";
+import {DateTimePicker, readInstant} from "./DateTimePicker";
 
 const accountStatuses: Account["status"][] = ["active", "blocked", "closed"];
+
+function Optional() {
+  const {t} = useTranslation("ledger");
+  return <span className="font-normal text-muted-foreground">{t("form.optional")}</span>;
+}
+
+function buildEditSchema(t: TFunction<"ledger">) {
+  return z.object({
+    name: z.string().trim().min(1, t("holders.required")),
+    status: z.enum(["active", "blocked", "closed"]),
+    holderId: z.string(),
+  });
+}
+
+type EditForm = z.infer<ReturnType<typeof buildEditSchema>>;
 
 // EditAccountDialog changes what an account may change after it is created: its name, its status and its holder.
 export function EditAccountDialog({account}: {account: Account}) {
@@ -44,10 +66,8 @@ export function EditAccountDialog({account}: {account: Account}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
-  const [name, setName] = useState(account.name);
-  const [status, setStatus] = useState(account.status);
-  const [holderId, setHolderId] = useState(account.holder_id ?? "");
-  const [invalid, setInvalid] = useState(false);
+  const defaults: EditForm = {name: account.name, status: account.status, holderId: account.holder_id ?? ""};
+  const form = useForm<EditForm>({resolver: zodResolver(buildEditSchema(t)), defaultValues: defaults});
   const canPickHolder = canCall(me, "kura.listHolders");
   const holders = useInfiniteQuery({...holdersQuery, enabled: open && canPickHolder});
   const options = (holders.data?.pages.flatMap((page) => page.data) ?? []).map((holder) => ({
@@ -56,14 +76,14 @@ export function EditAccountDialog({account}: {account: Account}) {
     description: holder.document,
   }));
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (body: EditForm) =>
       readData(
         kura.PATCH("/kura/v1/accounts/{account_id}", {
           params: {path: {account_id: account.id}, header: {"Idempotency-Key": key}},
           body: {
-            name: name.trim(),
-            status,
-            holder_id: holderId && holderId !== account.holder_id ? holderId : undefined,
+            name: body.name,
+            status: body.status,
+            holder_id: body.holderId && body.holderId !== account.holder_id ? body.holderId : undefined,
           },
         }),
       ),
@@ -75,6 +95,8 @@ export function EditAccountDialog({account}: {account: Account}) {
       await queryClient.invalidateQueries({queryKey: ["kura", "accounts", {ledgerId: account.ledger_id}]});
     },
   });
+  const errors = form.formState.errors;
+  const holderFixed = account.holder_id !== undefined && account.holder_id !== "";
   return (
     <FormDialog
       label={t("accounts.edit")}
@@ -83,65 +105,83 @@ export function EditAccountDialog({account}: {account: Account}) {
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) save.reset();
+        if (!next) {
+          save.reset();
+          form.reset(defaults);
+        }
       }}
       pending={save.isPending}
       error={save.error}
       submitLabel={tc("actions.save")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const empty = name.trim() === "";
-        setInvalid(empty);
-        if (!empty) save.mutate();
-      }}
+      onSubmit={(event) => void form.handleSubmit((body) => save.mutate(body))(event)}
     >
-      <Field id="account-edit-name" label={t("accounts.name")} error={invalid ? t("holders.required") : undefined}>
-        <Input
-          id="account-edit-name"
-          autoComplete="off"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </Field>
-      <Field id="account-edit-status" label={t("accounts.status")} hint={t("accounts.statusHint")}>
-        <Select
-          items={accountStatuses.map((known) => ({value: known, label: t(`accounts.${known}`)}))}
-          value={status}
-          onValueChange={(value) => setStatus(accountStatuses.find((known) => known === value) ?? "active")}
-        >
-          <SelectTrigger id="account-edit-status" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {accountStatuses.map((known) => (
-                <SelectItem key={known} value={known}>
-                  {t(`accounts.${known}`)}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      {canPickHolder && (
-        <Field
-          id="account-edit-holder"
-          label={t("accounts.holder")}
-          optional={t("form.optional")}
-          hint={account.holder_id ? t("accounts.holderFixedHint") : t("accounts.holderHint")}
-        >
-          <SearchSelect
-            id="account-edit-holder"
-            value={holderId}
-            onChange={setHolderId}
-            options={options}
-            disabled={account.holder_id !== undefined && account.holder_id !== ""}
-            placeholder={t("accounts.pickHolder")}
-            searchPlaceholder={t("holders.search")}
-            emptyText={t("holders.empty")}
+      <FieldGroup>
+        <Field data-invalid={errors.name ? true : undefined}>
+          <FieldLabel htmlFor="account-edit-name">{t("accounts.name")}</FieldLabel>
+          <Input
+            id="account-edit-name"
+            autoComplete="off"
+            aria-invalid={errors.name ? true : undefined}
+            {...form.register("name")}
           />
+          <FieldError errors={[errors.name]} />
         </Field>
-      )}
+        <Controller
+          control={form.control}
+          name="status"
+          render={({field}) => (
+            <Field>
+              <FieldLabel htmlFor="account-edit-status">{t("accounts.status")}</FieldLabel>
+              <Select
+                items={accountStatuses.map((known) => ({value: known, label: t(`accounts.${known}`)}))}
+                value={field.value}
+                onValueChange={(value) => field.onChange(accountStatuses.find((known) => known === value) ?? "active")}
+              >
+                <SelectTrigger id="account-edit-status" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {accountStatuses.map((known) => (
+                      <SelectItem key={known} value={known}>
+                        {t(`accounts.${known}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <FieldDescription>{t("accounts.statusHint")}</FieldDescription>
+            </Field>
+          )}
+        />
+        {canPickHolder && (
+          <Controller
+            control={form.control}
+            name="holderId"
+            render={({field}) => (
+              <Field data-disabled={holderFixed || undefined}>
+                <FieldLabel htmlFor="account-edit-holder">
+                  {t("accounts.holder")}
+                  <Optional />
+                </FieldLabel>
+                <SearchSelect
+                  id="account-edit-holder"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={options}
+                  disabled={holderFixed}
+                  placeholder={t("accounts.pickHolder")}
+                  searchPlaceholder={t("holders.search")}
+                  emptyText={t("holders.empty")}
+                />
+                <FieldDescription>
+                  {holderFixed ? t("accounts.holderFixedHint") : t("accounts.holderHint")}
+                </FieldDescription>
+              </Field>
+            )}
+          />
+        )}
+      </FieldGroup>
     </FormDialog>
   );
 }
@@ -154,10 +194,16 @@ export function OverdraftLimitDialog({balance, scale}: {balance: Balance; scale:
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [key, renewKey] = useIdempotencyKey();
-  const [limit, setLimit] = useState(
-    balance.overdraft_limit === undefined ? "" : formatMinorUnits(balance.overdraft_limit, scale),
-  );
-  const [invalid, setInvalid] = useState(false);
+  const schema = z.object({
+    limit: z
+      .string()
+      .trim()
+      .refine((typed) => typed === "" || toNonNegativeMinorUnits(typed, scale) !== "", t("accounts.limitError")),
+  });
+  const defaults = {
+    limit: balance.overdraft_limit === undefined ? "" : formatMinorUnits(balance.overdraft_limit, scale),
+  };
+  const form = useForm<z.infer<typeof schema>>({resolver: zodResolver(schema), defaultValues: defaults});
   const save = useMutation({
     mutationFn: (overdraft: string | undefined) =>
       readData(
@@ -177,6 +223,7 @@ export function OverdraftLimitDialog({balance, scale}: {balance: Balance; scale:
       await queryClient.invalidateQueries({queryKey: balancesQuery(balance.account_id).queryKey});
     },
   });
+  const error = form.formState.errors.limit;
   return (
     <FormDialog
       label={t("accounts.setLimit")}
@@ -187,38 +234,38 @@ export function OverdraftLimitDialog({balance, scale}: {balance: Balance; scale:
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) save.reset();
+        if (!next) {
+          save.reset();
+          form.reset(defaults);
+        }
       }}
       pending={save.isPending}
       error={save.error}
       submitLabel={tc("actions.save")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (limit.trim() === "") {
-          setInvalid(false);
-          save.mutate(undefined);
-          return;
-        }
-        const minor = toNonNegativeMinorUnits(limit, scale);
-        setInvalid(minor === "");
-        if (minor) save.mutate(minor);
-      }}
+      onSubmit={(event) =>
+        void form.handleSubmit(({limit}) =>
+          save.mutate(limit === "" ? undefined : toNonNegativeMinorUnits(limit, scale)),
+        )(event)
+      }
     >
       <StepUpNotice operation="kura.setOverdraftLimit" />
-      <Field
-        id="overdraft-limit"
-        label={t("accounts.overdraftLimit")}
-        optional={t("form.optional")}
-        hint={t("accounts.overdraftLimitHint")}
-        error={invalid ? t("accounts.limitError") : undefined}
-      >
+      <Field data-invalid={error ? true : undefined}>
+        <FieldLabel htmlFor="overdraft-limit">
+          {t("accounts.overdraftLimit")}
+          <Optional />
+        </FieldLabel>
         <Input
           id="overdraft-limit"
           inputMode="decimal"
           className="text-right tabular-nums"
-          value={limit}
-          onChange={(event) => setLimit(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          {...form.register("limit")}
         />
+        {error ? (
+          <FieldError errors={[error]} />
+        ) : (
+          <FieldDescription>{t("accounts.overdraftLimitHint")}</FieldDescription>
+        )}
       </Field>
     </FormDialog>
   );
@@ -250,7 +297,7 @@ export function AccountHolds({account, assets}: {account: Account; assets: Asset
               canPlace &&
               account.status === "active" && (
                 <Button variant="outline" onClick={() => setPlacing(true)}>
-                  <RiAddLine />
+                  <RiAddLine data-icon="inline-start" />
                   {t("holds.new")}
                 </Button>
               )
@@ -269,10 +316,32 @@ interface PlaceHoldProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function readInstant(local: string): string {
-  if (local === "") return "";
-  const date = new Date(local);
-  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+function buildHoldSchema(t: TFunction<"ledger">, assets: Asset[]) {
+  return z
+    .object({
+      asset: z.string().min(1, t("transactions.missingAsset")),
+      amount: z.string(),
+      balanceKey: z.string().trim(),
+      expires: z.object({day: z.date().optional(), time: z.string()}),
+      description: z.string().trim(),
+    })
+    .superRefine((form, context) => {
+      if (form.asset && toMinorUnits(form.amount, readScale(assets, form.asset)) === "") {
+        context.addIssue({code: "custom", path: ["amount"], message: t("transactions.invalidAmount")});
+      }
+      const picked = form.expires.day !== undefined || form.expires.time !== "";
+      const instant = readInstant(form.expires);
+      if (picked && (instant === "" || new Date(instant) <= new Date())) {
+        context.addIssue({code: "custom", path: ["expires"], message: t("holds.expiresError")});
+      }
+    });
+}
+
+type HoldForm = z.infer<ReturnType<typeof buildHoldSchema>>;
+
+function startOfToday(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 function PlaceHoldDialog({account, assets, open, onOpenChange}: PlaceHoldProps) {
@@ -280,26 +349,27 @@ function PlaceHoldDialog({account, assets, open, onOpenChange}: PlaceHoldProps) 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [key, renewKey] = useIdempotencyKey();
-  const [picked, setAsset] = useState("");
-  const asset = picked || (assets[0]?.code ?? "");
-  const [amount, setAmount] = useState("");
-  const [balanceKey, setBalanceKey] = useState("default");
-  const [expiresAt, setExpiresAt] = useState("");
-  const [description, setDescription] = useState("");
-  const [errors, setErrors] = useState<{asset?: string; amount?: string; expires?: string}>({});
+  const defaults: HoldForm = {
+    asset: assets[0]?.code ?? "",
+    amount: "",
+    balanceKey: "default",
+    expires: {day: undefined, time: ""},
+    description: "",
+  };
+  const form = useForm<HoldForm>({resolver: zodResolver(buildHoldSchema(t, assets)), values: defaults});
   const place = useMutation({
-    mutationFn: (minor: string) =>
+    mutationFn: (body: HoldForm) =>
       readData(
         kura.POST("/kura/v1/holds", {
           params: {header: {"Idempotency-Key": key}},
           body: {
             ledger_id: account.ledger_id,
             account_id: account.id,
-            asset,
-            amount: minor,
-            balance_key: balanceKey.trim() || undefined,
-            expires_at: readInstant(expiresAt) || undefined,
-            description: description.trim() || undefined,
+            asset: body.asset,
+            amount: toMinorUnits(body.amount, readScale(assets, body.asset)),
+            balance_key: body.balanceKey || undefined,
+            expires_at: readInstant(body.expires) || undefined,
+            description: body.description || undefined,
           },
         }),
       ),
@@ -312,17 +382,7 @@ function PlaceHoldDialog({account, assets, open, onOpenChange}: PlaceHoldProps) 
       await navigate({to: "/ledger/holds/$holdId", params: {holdId: hold.id}});
     },
   });
-  const submit = () => {
-    const minor = asset ? toMinorUnits(amount, readScale(assets, asset)) : "";
-    const expires = readInstant(expiresAt);
-    const found = {
-      asset: asset ? undefined : t("transactions.missingAsset"),
-      amount: minor ? undefined : t("transactions.invalidAmount"),
-      expires: expiresAt && (!expires || new Date(expires) <= new Date()) ? t("holds.expiresError") : undefined,
-    };
-    setErrors(found);
-    if (!found.asset && !found.amount && !found.expires) place.mutate(minor);
-  };
+  const errors = form.formState.errors;
   return (
     <FormDialog
       label={t("holds.new")}
@@ -331,81 +391,113 @@ function PlaceHoldDialog({account, assets, open, onOpenChange}: PlaceHoldProps) 
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next);
-        if (!next) place.reset();
+        if (!next) {
+          place.reset();
+          form.reset(defaults);
+        }
       }}
       pending={place.isPending}
       error={place.error}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
+      onSubmit={(event) => void form.handleSubmit((body) => place.mutate(body))(event)}
     >
       <StepUpNotice operation="kura.createHold" />
-      <div className="grid grid-cols-2 gap-4">
-        <Field id="hold-asset" label={t("transactions.asset")} error={errors.asset}>
-          <Select
-            items={assets.map((known) => ({value: known.code, label: known.code}))}
-            value={asset}
-            onValueChange={(value) => setAsset(value ?? "")}
-          >
-            <SelectTrigger id="hold-asset" className="w-full font-mono">
-              <SelectValue placeholder={t("transactions.pickAsset")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {assets.map((known) => (
-                  <SelectItem key={known.code} value={known.code} className="font-mono">
-                    {known.code}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field id="hold-amount" label={t("holds.amount")} error={errors.amount}>
-          <Input
-            id="hold-amount"
-            inputMode="decimal"
-            className="text-right tabular-nums"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
+      <FieldGroup>
+        <div className="grid grid-cols-[10rem_1fr] gap-4">
+          <Controller
+            control={form.control}
+            name="asset"
+            render={({field}) => (
+              <Field data-invalid={errors.asset ? true : undefined}>
+                <FieldLabel htmlFor="hold-asset">{t("transactions.asset")}</FieldLabel>
+                <Select
+                  items={assets.map((known) => ({value: known.code, label: known.code}))}
+                  value={field.value}
+                  onValueChange={(value) => field.onChange(value ?? "")}
+                >
+                  <SelectTrigger
+                    id="hold-asset"
+                    className="w-full font-mono"
+                    aria-invalid={errors.asset ? true : undefined}
+                  >
+                    <SelectValue placeholder={t("transactions.pickAsset")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {assets.map((known) => (
+                        <SelectItem key={known.code} value={known.code} className="font-mono">
+                          {known.code}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <FieldError errors={[errors.asset]} />
+              </Field>
+            )}
           />
+          <Field data-invalid={errors.amount ? true : undefined}>
+            <FieldLabel htmlFor="hold-amount">{t("holds.amount")}</FieldLabel>
+            <Input
+              id="hold-amount"
+              inputMode="decimal"
+              className="text-right tabular-nums"
+              aria-invalid={errors.amount ? true : undefined}
+              {...form.register("amount")}
+            />
+            <FieldError errors={[errors.amount]} />
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel htmlFor="hold-key">{t("accounts.balanceKey")}</FieldLabel>
+          <Input id="hold-key" autoComplete="off" className="font-mono" {...form.register("balanceKey")} />
+          <FieldDescription>{t("holds.balanceKeyHint")}</FieldDescription>
         </Field>
-      </div>
-      <Field id="hold-key" label={t("accounts.balanceKey")} hint={t("holds.balanceKeyHint")}>
-        <Input
-          id="hold-key"
-          autoComplete="off"
-          className="font-mono"
-          value={balanceKey}
-          onChange={(event) => setBalanceKey(event.target.value)}
+        <Controller
+          control={form.control}
+          name="expires"
+          render={({field}) => (
+            <Field data-invalid={errors.expires ? true : undefined}>
+              <FieldLabel htmlFor="hold-expires">
+                {t("holds.expiresAt")}
+                <Optional />
+              </FieldLabel>
+              <DateTimePicker
+                id="hold-expires"
+                value={field.value}
+                onChange={field.onChange}
+                disabledDays={{before: startOfToday()}}
+                invalid={errors.expires !== undefined}
+              />
+              {errors.expires ? (
+                <FieldError>{errors.expires.message}</FieldError>
+              ) : (
+                <FieldDescription>{t("holds.expiresHint")}</FieldDescription>
+              )}
+            </Field>
+          )}
         />
-      </Field>
-      <Field
-        id="hold-expires"
-        label={t("holds.expiresAt")}
-        optional={t("form.optional")}
-        hint={t("holds.expiresHint")}
-        error={errors.expires}
-      >
-        <Input
-          id="hold-expires"
-          type="datetime-local"
-          value={expiresAt}
-          onChange={(event) => setExpiresAt(event.target.value)}
-        />
-      </Field>
-      <Field id="hold-description" label={t("transactions.description")} optional={t("form.optional")}>
-        <Input
-          id="hold-description"
-          autoComplete="off"
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
-      </Field>
+        <Field>
+          <FieldLabel htmlFor="hold-description">
+            {t("transactions.description")}
+            <Optional />
+          </FieldLabel>
+          <Input id="hold-description" autoComplete="off" {...form.register("description")} />
+        </Field>
+      </FieldGroup>
     </FormDialog>
   );
 }
+
+function buildBalanceAtSchema(t: TFunction<"ledger">) {
+  return z.object({
+    balance: z.string().min(1),
+    at: z
+      .object({day: z.date().optional(), time: z.string()})
+      .refine((value) => readInstant(value) !== "", t("picker.incomplete")),
+  });
+}
+
+type BalanceAtForm = z.infer<ReturnType<typeof buildBalanceAtSchema>>;
 
 // BalanceAtSection reads a balance as it stood at an instant in the past, which Kura rebuilds from the entries.
 export function BalanceAtSection({
@@ -419,83 +511,95 @@ export function BalanceAtSection({
 }) {
   const {t} = useTranslation("ledger");
   const options = balances.map((balance) => `${balance.asset}/${balance.balance_key}`);
-  const [picked, setPicked] = useState(options[0] ?? "");
-  const [typed, setTyped] = useState("");
-  const [asked, setAsked] = useState("");
-  const [asset = "", balanceKey = ""] = picked.split("/");
-  const at = readInstant(asked);
-  const result = useQuery(balanceAtQuery({accountId, asset, balanceKey, at}));
+  const [asked, setAsked] = useState({balance: "", at: ""});
+  const form = useForm<BalanceAtForm>({
+    resolver: zodResolver(buildBalanceAtSchema(t)),
+    defaultValues: {balance: options[0] ?? "", at: {day: undefined, time: "12:00"}},
+  });
+  const [asset = "", balanceKey = ""] = asked.balance.split("/");
+  const result = useQuery(balanceAtQuery({accountId, asset, balanceKey, at: asked.at}));
   const scale = readScale(assets, asset);
+  const atError = form.formState.errors.at;
   if (options.length === 0) return null;
   return (
     <Section title={t("accounts.balanceAt")} description={t("accounts.balanceAtHint")}>
       <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setAsked(typed);
-        }}
+        className="flex flex-col gap-4 rounded-lg border bg-card p-4"
+        noValidate
+        onSubmit={(event) =>
+          void form.handleSubmit((body) => setAsked({balance: body.balance, at: readInstant(body.at)}))(event)
+        }
       >
-        <Field id="balance-at-balance" label={t("accounts.asset")}>
-          <Select
-            items={options.map((option) => ({value: option, label: option}))}
-            value={picked}
-            onValueChange={(value) => value && setPicked(value)}
-          >
-            <SelectTrigger id="balance-at-balance" className="w-48 font-mono">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {options.map((option) => (
-                  <SelectItem key={option} value={option} className="font-mono">
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field id="balance-at-instant" label={t("accounts.instant")}>
-          <Input
-            id="balance-at-instant"
-            type="datetime-local"
-            className="w-56"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
+        <div className="flex flex-wrap items-start gap-3">
+          <Controller
+            control={form.control}
+            name="balance"
+            render={({field}) => (
+              <Field className="w-48">
+                <FieldLabel htmlFor="balance-at-balance">{t("accounts.asset")}</FieldLabel>
+                <Select
+                  items={options.map((option) => ({value: option, label: option}))}
+                  value={field.value}
+                  onValueChange={(value) => value && field.onChange(value)}
+                >
+                  <SelectTrigger id="balance-at-balance" className="w-full font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {options.map((option) => (
+                        <SelectItem key={option} value={option} className="font-mono">
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
           />
-        </Field>
-        <Button type="submit" variant="outline" disabled={readInstant(typed) === ""}>
-          <RiCalendarScheduleLine />
-          {t("accounts.readBalance")}
-        </Button>
-      </form>
-      {at !== "" && (
-        <div className="mt-4">
-          {result.error ? (
+          <Controller
+            control={form.control}
+            name="at"
+            render={({field}) => (
+              <Field className="w-80" data-invalid={atError ? true : undefined}>
+                <FieldLabel htmlFor="balance-at-instant">{t("accounts.instant")}</FieldLabel>
+                <DateTimePicker
+                  id="balance-at-instant"
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabledDays={{after: new Date()}}
+                  invalid={atError !== undefined}
+                />
+                <FieldError>{atError?.message}</FieldError>
+              </Field>
+            )}
+          />
+          <Button type="submit" variant="outline" className="mt-6">
+            <RiHistoryLine data-icon="inline-start" />
+            {t("accounts.readBalance")}
+          </Button>
+        </div>
+        {asked.at !== "" &&
+          (result.error ? (
             <ProblemAlert error={result.error} onRetry={() => void result.refetch()} />
           ) : result.isPending ? (
-            <p className="text-sm text-muted-foreground">{t("accounts.readingBalance")}</p>
+            <div className="grid gap-3 sm:grid-cols-3" aria-label={t("accounts.readingBalance")} aria-busy>
+              <Skeleton className="h-16" />
+              <Skeleton className="h-16" />
+              <Skeleton className="h-16" />
+            </div>
           ) : result.data ? (
-            <DetailList
-              items={[
-                {label: t("accounts.posted"), value: <Amount minor={result.data.posted} scale={scale} asset={asset} />},
-                {
-                  label: t("accounts.onHold"),
-                  value: <Amount minor={result.data.on_hold} scale={scale} asset={asset} />,
-                },
-                {
-                  label: t("accounts.available"),
-                  value: <Amount minor={result.data.available} scale={scale} asset={asset} />,
-                },
-                {label: t("accounts.asOf"), value: formatDate(result.data.updated_at)},
-              ]}
-            />
+            <div className="flex flex-col gap-2">
+              <BalanceFigures balance={result.data} scale={scale} />
+              <p className="text-xs text-muted-foreground">
+                {t("accounts.asOf")} <DateTime value={result.data.updated_at} />
+              </p>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">{t("accounts.noBalanceAt")}</p>
-          )}
-        </div>
-      )}
+          ))}
+      </form>
     </Section>
   );
 }

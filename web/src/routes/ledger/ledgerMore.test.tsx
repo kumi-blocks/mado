@@ -238,7 +238,11 @@ describe("the account", () => {
     });
     renderAt("/ledger/accounts/a-1", buildMe(["kura.getAccount", "kura.listBalances", "kura.getBalance"]));
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Instant"), "2026-11-01T09:30");
+    await user.click(await screen.findByLabelText("Instant"));
+    const days = within(await screen.findByRole("grid")).getAllByRole("button");
+    await user.click(days.find((day) => !day.hasAttribute("disabled")) ?? days[0]);
+    await user.clear(screen.getByLabelText("Time of day"));
+    await user.type(screen.getByLabelText("Time of day"), "09:30");
     await user.click(screen.getByRole("button", {name: "Read balance"}));
     expect(await screen.findByText("The balance had not moved yet at that instant.")).toBeInTheDocument();
     const read = calls.find((c) => c.path.startsWith("/api/kura/kura/v1/accounts/a-1/balances/BRL"));

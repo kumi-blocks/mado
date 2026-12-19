@@ -4,6 +4,7 @@ import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {RiPencilLine, RiWallet3Line} from "@remixicon/react";
 import {toast} from "sonner";
+import {DateTime} from "@/components/data/DateTime";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
@@ -11,7 +12,7 @@ import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {kura} from "@/api/client";
@@ -55,7 +56,7 @@ export function HolderPage() {
             {label: t("holders.id"), value: holder.id, copy: holder.id},
             {label: t("holders.document"), value: document, copy: holder.document},
             {label: t("holders.type"), value: t(`holders.types.${holder.type}`)},
-            {label: t("holders.createdAt"), value: formatDate(holder.created_at)},
+            {label: t("holders.createdAt"), value: <DateTime value={holder.created_at} />},
           ]}
         />
         {canCall(me, "kura.listHolderAccounts") && <HolderAccounts holderId={holderId} />}

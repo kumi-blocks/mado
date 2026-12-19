@@ -6,15 +6,17 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiCalculatorLine, RiPencilLine, RiPercentLine, RiShutDownLine} from "@remixicon/react";
 import {toast} from "sonner";
+import {Badge} from "@/components/ui/badge";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
+import {DateTime} from "@/components/data/DateTime";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {kura} from "@/api/client";
@@ -31,6 +33,7 @@ import {
   type FeePackage,
   feePackageQuery,
   feeVersionQuery,
+  holdersQuery,
   readScale,
   type Route,
   type RouteLeg,
@@ -157,7 +160,7 @@ export function RoutePage() {
             {label: t("routes.id"), value: route.id, copy: route.id},
             {label: t("routes.code"), value: route.code, copy: route.code, mono: true},
             {label: t("routes.version"), value: route.version},
-            {label: t("routes.createdAt"), value: formatDate(route.created_at)},
+            {label: t("routes.createdAt"), value: <DateTime value={route.created_at} />},
           ]}
         />
         <Section
@@ -297,6 +300,19 @@ function buildFeeColumns(t: TFunction<"ledger">, assets: Asset[], accounts: Map<
   ];
 }
 
+function ExemptList({names, none}: {names: string[]; none: string}) {
+  if (names.length === 0) return <span className="text-muted-foreground">{none}</span>;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {names.map((name) => (
+        <Badge key={name} variant="secondary">
+          {name}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
 function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; accounts: Account[]}) {
   const {t} = useTranslation("ledger");
   const me = useMe();
@@ -308,6 +324,9 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
   const older = useQuery(feeVersionQuery(route.ledger_id, route.code, shownVersion));
   const shown: FeePackage | null | undefined = shownVersion > 0 ? older.data : current;
   const byId = new Map(accounts.map((account) => [account.id, account]));
+  const holderList = useInfiniteQuery({...holdersQuery, enabled: canCall(me, "kura.listHolders")});
+  const holders = holderList.data?.pages.flatMap((page) => page.data) ?? [];
+  const holderNames = new Map(holders.map((holder) => [holder.id, holder.name]));
   const canWrite = canCall(me, "kura.putFeePackage");
   const deactivate = async () => {
     const updated = await readData(
@@ -353,6 +372,7 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
           current={current ?? null}
           assets={assets}
           accounts={accounts}
+          holders={holders}
         />
       )}
       {current?.status === "active" && canCall(me, "kura.deactivateFeePackage") && (
@@ -392,11 +412,23 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
               },
               {
                 label: t("fees.exemptAccounts"),
-                value:
-                  (shown.exemptions.account_ids ?? []).map((id) => readAccountName(byId, id)).join(", ") ||
-                  t("fees.none"),
+                value: (
+                  <ExemptList
+                    names={(shown.exemptions.account_ids ?? []).map((id) => readAccountName(byId, id))}
+                    none={t("fees.none")}
+                  />
+                ),
               },
-              {label: t("fees.createdAt"), value: formatDate(shown.created_at)},
+              {
+                label: t("fees.exemptHolders"),
+                value: (
+                  <ExemptList
+                    names={(shown.exemptions.holder_ids ?? []).map((id) => holderNames.get(id) ?? id)}
+                    none={t("fees.none")}
+                  />
+                ),
+              },
+              {label: t("fees.createdAt"), value: <DateTime value={shown.created_at} />},
             ]}
           />
           <DataTable

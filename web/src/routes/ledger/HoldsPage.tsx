@@ -1,5 +1,5 @@
 import type {ReactNode} from "react";
-import {useInfiniteQuery} from "@tanstack/react-query";
+import {useInfiniteQuery, useQueries} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
@@ -8,13 +8,27 @@ import {RiHourglassLine} from "@remixicon/react";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {formatDate} from "@/components/Field";
-import {compareMinorUnits, type Hold, holdsQuery, readScale, assetsQuery, type Asset} from "./queries";
-import {Amount, HoldStatus} from "./LedgerParts";
+import {DateTime} from "@/components/data/DateTime";
+import {canCall, useMe} from "@/api/session";
+import {
+  type Account,
+  accountQuery,
+  type Asset,
+  assetsQuery,
+  compareMinorUnits,
+  type Hold,
+  holdsQuery,
+  readScale,
+} from "./queries";
+import {AccountLink, Amount, HoldStatus} from "./LedgerParts";
 
 const holdStatuses: Hold["status"][] = ["pending", "committed", "canceled"];
 
-function buildHoldColumns(t: TFunction<"ledger">, assets: Asset[], withAccount: boolean): ColumnDef<Hold>[] {
+function buildHoldColumns(
+  t: TFunction<"ledger">,
+  assets: Asset[],
+  accounts: Map<string, Account> | undefined,
+): ColumnDef<Hold>[] {
   const columns: ColumnDef<Hold>[] = [
     {
       id: "description",
@@ -49,29 +63,24 @@ function buildHoldColumns(t: TFunction<"ledger">, assets: Asset[], withAccount: 
       header: t("holds.expiresAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => (row.original.expires_at ? formatDate(row.original.expires_at) : t("holds.noExpiry")),
+      cell: ({row}) => (row.original.expires_at ? <DateTime value={row.original.expires_at} /> : t("holds.noExpiry")),
     },
     {
       accessorKey: "created_at",
       header: t("holds.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} />,
     },
   ];
-  if (withAccount) {
+  if (accounts) {
     columns.splice(1, 0, {
-      accessorKey: "account_id",
+      id: "account",
+      accessorFn: (hold) => accounts.get(hold.account_id)?.name ?? hold.account_id,
       header: t("holds.account"),
-      cell: ({row}) => (
-        <Link
-          to="/ledger/accounts/$accountId"
-          params={{accountId: row.original.account_id}}
-          className="font-mono text-xs link"
-        >
-          {row.original.account_id}
-        </Link>
-      ),
+      enableSorting: true,
+      meta: {className: "max-w-64"},
+      cell: ({row}) => <AccountLink accountId={row.original.account_id} accounts={accounts} />,
     });
   }
   return columns;
@@ -83,19 +92,28 @@ export function HoldsTable({accountId, toolbar, empty}: {accountId?: string; too
   const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
     holdsQuery(accountId),
   );
+  const me = useMe();
   const assets = useInfiniteQuery(assetsQuery).data?.pages.flatMap((page) => page.data) ?? [];
+  const holds = data?.pages.flatMap((page) => page.data) ?? [];
+  const accountIds = accountId === undefined ? [...new Set(holds.map((hold) => hold.account_id))] : [];
+  const accountResults = useQueries({
+    queries: accountIds.map((id) => ({...accountQuery(id), enabled: canCall(me, "kura.getAccount")})),
+  });
+  const accounts = new Map<string, Account>();
+  for (const result of accountResults) if (result.data) accounts.set(result.data.id, result.data);
   return (
     <DataTable
       label={t("holds.title")}
-      columns={buildHoldColumns(t, assets, accountId === undefined)}
-      data={data?.pages.flatMap((page) => page.data) ?? []}
+      columns={buildHoldColumns(t, assets, accountId === undefined ? accounts : undefined)}
+      data={holds}
       isPending={isPending}
       error={error}
       onRetry={() => void refetch()}
       getRowId={(hold) => hold.id}
       search={{
         placeholder: t("holds.search"),
-        searchText: (hold) => `${hold.description ?? ""} ${hold.external_id ?? ""} ${hold.account_id}`,
+        searchText: (hold) =>
+          `${hold.description ?? ""} ${hold.external_id ?? ""} ${hold.account_id} ${accounts.get(hold.account_id)?.name ?? ""}`,
       }}
       filters={[
         {
