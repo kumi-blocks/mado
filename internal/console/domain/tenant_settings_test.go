@@ -31,3 +31,12 @@ func TestOnlyTheTenantsOptionalPolicyTurnsTheStepUpOff(t *testing.T) {
 		}
 	}
 }
+
+func TestTheTimeZoneDefaultsToSaoPaulo(t *testing.T) {
+	if got := (TenantSettings{}).ReadTimeZone(); got != "America/Sao_Paulo" {
+		t.Fatalf("time zone = %q", got)
+	}
+	if got := (TenantSettings{TimeZone: "UTC"}).ReadTimeZone(); got != "UTC" {
+		t.Fatalf("time zone = %q", got)
+	}
+}
