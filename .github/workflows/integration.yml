@@ -18,13 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          path: mado
-          persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: kumi-blocks/libs
-          ref: develop
-          path: libs
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
@@ -34,9 +27,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version-file: mado/go.mod
-          cache-dependency-path: mado/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.3
-      - run: make -C mado test-integration web e2e
+      - run: make test-integration web e2e
