@@ -20,6 +20,7 @@ import {InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot} from "@/compon
 import {REGEXP_ONLY_DIGITS} from "input-otp";
 import {Separator} from "@/components/ui/separator";
 import {Skeleton} from "@/components/ui/skeleton";
+import {KumiMark, KumiWordmark} from "@/components/brand/KumiLogo";
 import {CopyField} from "@/components/CopyField";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
@@ -217,7 +218,8 @@ function SignInFlow({
   );
 }
 
-// SignInCard is the card every screen before the session shows: the seal, the title and the step.
+// SignInCard is the frame of every screen before the session: Kumi's wordmark, the title and the step on one side,
+// Kumi's mark on the other on wide screens.
 export function SignInCard({
   title,
   description,
@@ -231,43 +233,28 @@ export function SignInCard({
 }) {
   const {t} = useTranslation("signIn");
   return (
-    <div className="flex min-h-svh flex-col bg-muted/40">
-      <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-10 sm:py-16">
-        <KumiSeal />
-        <section
-          aria-labelledby="sign-in-title"
-          className="grid w-full max-w-[400px] gap-6 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-foreground/5 sm:p-8 dark:ring-foreground/10"
-        >
-          <header className="grid gap-1.5">
-            <h1 id="sign-in-title" className="text-xl leading-7 font-semibold tracking-tight">
-              {title}
-            </h1>
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
-          </header>
-          {notice}
-          {children}
-        </section>
-        <p className="max-w-sm text-center text-xs text-muted-foreground">{t("help")}</p>
-      </main>
-    </div>
-  );
-}
-
-// KumiSeal is the ink seal of Kumi with its name, the same seal the console's sidebar shows its operators.
-function KumiSeal() {
-  const {t} = useTranslation("signIn");
-  return (
-    <div className="flex items-center gap-2.5">
-      <span
-        aria-hidden
-        className="flex size-9 items-center justify-center rounded-md bg-seal-platform text-sm font-semibold tracking-tight text-background"
-      >
-        K
-      </span>
-      <span className="grid leading-tight">
-        <span className="text-[15px] font-semibold tracking-tight">{t("brand")}</span>
-        <span className="text-xs font-medium text-primary">{t("console")}</span>
-      </span>
+    <div className="grid min-h-svh bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="flex flex-col gap-4 p-6 md:p-10">
+        <div className="flex justify-center md:justify-start">
+          <KumiWordmark label={t("brand")} className="h-9 w-auto" />
+        </div>
+        <main className="flex flex-1 items-center justify-center py-8">
+          <section aria-labelledby="sign-in-title" className="flex w-full max-w-sm flex-col gap-6">
+            <header className="flex flex-col gap-1.5">
+              <h1 id="sign-in-title" className="text-2xl leading-8 font-semibold tracking-tight">
+                {title}
+              </h1>
+              {description && <p className="text-sm text-muted-foreground">{description}</p>}
+            </header>
+            {notice}
+            {children}
+          </section>
+        </main>
+        <p className="text-center text-xs text-muted-foreground">{t("help")}</p>
+      </div>
+      <div aria-hidden className="hidden items-center justify-center border-l bg-muted lg:flex">
+        <KumiMark className="w-1/3 max-w-xs" />
+      </div>
     </div>
   );
 }
@@ -307,13 +294,13 @@ function EmailStep({
   return (
     <form className="grid gap-4" onSubmit={(e) => submit(e, () => discover.mutate(typed.trim()))}>
       <ProblemAlert error={discover.error} />
-      <Field id="email" label={t("email")} hint={t("emailHint")}>
+      <Field id="email" label={t("email")}>
         <Input
           id="email"
           type="email"
           autoComplete="username"
           required
-          aria-describedby="email-hint"
+          placeholder={t("emailPlaceholder")}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />

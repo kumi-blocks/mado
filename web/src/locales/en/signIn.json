@@ -1,11 +1,10 @@
 {
   "title": "Sign in to the Kumi console",
-  "subtitle": "One address for every organization: your email tells the console which one is yours.",
+  "subtitle": "Use your work email to continue.",
   "brand": "Kumi",
-  "console": "Console",
   "help": "Trouble signing in? Ask your organization's administrator to check your account.",
   "email": "Email",
-  "emailHint": "The email your administrator registered for you",
+  "emailPlaceholder": "name@company.com",
   "continue": "Continue",
   "passwordTitle": "Enter your password",
   "passwordSubtitle": "Signing in as",
