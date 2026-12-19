@@ -5,6 +5,7 @@ import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle} from "@/components/ui/item";
+import {KumiWordmark} from "@/components/brand/KumiLogo";
 import {CopyField} from "@/components/CopyField";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {useOpenSettings} from "@/components/layout/settingsLink";
@@ -29,7 +30,13 @@ export function OverviewPage() {
   return (
     <>
       <PageHeader
-        title={readTenantLabel(me, t("platformName"))}
+        title={
+          tenant ? (
+            readTenantLabel(me, t("platformName"))
+          ) : (
+            <KumiWordmark label={t("platformName")} className="-my-1 h-9 w-auto" />
+          )
+        }
         subtitle={tenant ? t("overview.subtitle") : t("overview.subtitlePlatform")}
         actions={
           tenant &&

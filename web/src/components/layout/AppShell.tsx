@@ -17,7 +17,9 @@ import {
   RiSunLine,
 } from "@remixicon/react";
 import {cn} from "cn";
+import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
+import {KumiMark, KumiWordmark} from "@/components/brand/KumiLogo";
 import {
   Command,
   CommandDialog,
@@ -169,8 +171,8 @@ function readInitials(name: string): string {
   return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
-// IdentitySeal says whose console this is before anything else: the organization's logo or monogram, or the ink
-// seal of Kumi's operations.
+// IdentitySeal says whose console this is before anything else: the organization's own logo when it set one, or
+// Kumi's mark, and Kumi's wordmark in Kumi's operations.
 function IdentitySeal({me}: {me: Me}) {
   const {t} = useTranslation();
   const brand = me.brand ?? {};
@@ -179,10 +181,21 @@ function IdentitySeal({me}: {me: Me}) {
   const {resolvedTheme} = useTheme();
   const logo = resolvedTheme === "dark" ? brand.logo_dark_url || brand.logo_url : brand.logo_url || brand.logo_dark_url;
   const [broken, setBroken] = useState("");
+  if (platform) {
+    return (
+      <div className="flex h-10 items-center gap-2 px-1 group-data-[collapsible=icon]:px-0" title={me.tenant_id}>
+        <KumiMark className="hidden size-8 shrink-0 group-data-[collapsible=icon]:block" />
+        <KumiWordmark label={name} className="h-8 w-auto shrink-0 group-data-[collapsible=icon]:hidden" />
+        <Badge variant="outline" className="ml-auto group-data-[collapsible=icon]:hidden">
+          {t("area.platform")}
+        </Badge>
+      </div>
+    );
+  }
   return (
-    <div className="flex items-center gap-2.5 px-1 py-1 group-data-[collapsible=icon]:px-0">
-      {logo && logo !== broken && !platform ? (
-        <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-card">
+    <div className="flex h-10 items-center gap-2.5 px-1 group-data-[collapsible=icon]:px-0">
+      <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-card">
+        {logo && logo !== broken ? (
           <img
             src={logo}
             alt=""
@@ -190,25 +203,15 @@ function IdentitySeal({me}: {me: Me}) {
             className="size-7 object-contain"
             onError={() => setBroken(logo)}
           />
-        </span>
-      ) : (
-        <span
-          aria-hidden
-          className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-md text-[13px] font-semibold tracking-tight",
-            platform ? "bg-seal-platform text-background" : "bg-seal text-seal-foreground",
-          )}
-        >
-          {platform ? "K" : readInitials(name)}
-        </span>
-      )}
+        ) : (
+          <KumiMark className="size-5" />
+        )}
+      </span>
       <div className="grid min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
         <span className="truncate text-sm font-semibold" title={me.tenant_id}>
           {name}
         </span>
-        <span className={cn("truncate text-xs", platform ? "font-medium text-primary" : "text-muted-foreground")}>
-          {platform ? t("area.platform") : t("area.tenant")}
-        </span>
+        <span className="truncate text-xs text-muted-foreground">{t("area.tenant")}</span>
       </div>
     </div>
   );
