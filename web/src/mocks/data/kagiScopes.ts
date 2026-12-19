@@ -1,0 +1,215 @@
+import type {components} from "@/api/schema/kagi";
+
+type Module = components["schemas"]["ModuleBody"];
+type Scope = components["schemas"]["ScopeBody"];
+type Mark = "baseline" | "money" | "platform_only" | "separated" | "step_up";
+type ScopeRow = readonly [name: string, description: string, en: string, pt: string, marks?: readonly Mark[]];
+
+const rows: Record<string, readonly ScopeRow[]> = {
+  kura: [
+    ["kura:ledgers:read", "Read ledgers", "Ledgers", "Ledgers"],
+    ["kura:ledgers:write", "Create ledgers", "Ledgers", "Ledgers"],
+    ["kura:assets:read", "Read assets", "Assets", "Ativos"],
+    ["kura:assets:write", "Create assets", "Assets", "Ativos"],
+    ["kura:accounts:read", "Read accounts, including the accounts of a holder", "Accounts", "Contas"],
+    ["kura:accounts:write", "Create and update accounts", "Accounts", "Contas"],
+    ["kura:holders:read", "Read holders", "Holders", "Titulares"],
+    ["kura:holders:write", "Create and update holders", "Holders", "Titulares"],
+    ["kura:balances:read", "Read balances", "Balances", "Saldos"],
+    ["kura:limits:write", "Set the overdraft limit of an account", "Balances", "Saldos", ["step_up"]],
+    ["kura:statements:read", "Read account statements and daily closings", "Statements", "Extratos"],
+    ["kura:transactions:read", "Read transactions and scheduled transactions", "Transactions", "Transações"],
+    [
+      "kura:transactions:write",
+      "Post transactions, and schedule and cancel scheduled transactions",
+      "Transactions",
+      "Transações",
+      ["money"],
+    ],
+    ["kura:transactions:reverse", "Reverse transactions", "Transactions", "Transações", ["money"]],
+    ["kura:holds:read", "Read holds", "Holds", "Bloqueios"],
+    ["kura:holds:write", "Create, commit and cancel holds", "Holds", "Bloqueios", ["money"]],
+    ["kura:routes:read", "Read routes", "Routes", "Rotas"],
+    ["kura:routes:write", "Create, update and delete routes", "Routes", "Rotas"],
+    ["kura:fees:read", "Read and simulate fees", "Fees", "Tarifas"],
+    ["kura:fees:write", "Set and delete fees", "Fees", "Tarifas", ["step_up"]],
+  ],
+  nagare: [
+    [
+      "nagare:subscriptions:read",
+      "Read webhook subscriptions and the event types they can receive",
+      "Subscriptions",
+      "Assinaturas",
+    ],
+    [
+      "nagare:subscriptions:write",
+      "Create, change, delete webhook subscriptions and rotate their secret",
+      "Subscriptions",
+      "Assinaturas",
+    ],
+    ["nagare:deliveries:read", "Read webhook deliveries and their attempts", "Deliveries", "Entregas"],
+    ["nagare:deliveries:write", "Send a webhook delivery again and replay dead deliveries", "Deliveries", "Entregas"],
+    ["nagare:events:read", "Read the event stream of the tenant and its retained events", "Stream", "Stream"],
+  ],
+  kanri: [
+    [
+      "kanri:tenant:read",
+      "Read the caller's own tenant: its contract, plan and products",
+      "Home",
+      "Início",
+      ["baseline"],
+    ],
+    ["kanri:tenants:read", "Read tenants (platform operators only)", "Tenants", "Tenants", ["platform_only"]],
+    [
+      "kanri:tenants:write",
+      "Create tenants and change their contract (platform operators only)",
+      "Tenants",
+      "Tenants",
+      ["platform_only"],
+    ],
+    [
+      "kanri:tenants:lifecycle",
+      "Suspend, reactivate and close tenants (platform operators only)",
+      "Tenants",
+      "Tenants",
+      ["platform_only", "step_up"],
+    ],
+    [
+      "kanri:registry:write",
+      "Publish the tenant registry again (platform operators only)",
+      "Registry",
+      "Registro",
+      ["platform_only"],
+    ],
+    [
+      "kanri:licenses:read",
+      "Read the registry file of a tenant (platform operators only)",
+      "Registry",
+      "Registro",
+      ["platform_only"],
+    ],
+    ["kanri:plans:read", "Read plans (platform operators only)", "Plans", "Planos", ["platform_only"]],
+    [
+      "kanri:plans:write",
+      "Create plans and plan versions (platform operators only)",
+      "Plans",
+      "Planos",
+      ["platform_only"],
+    ],
+  ],
+  kiroku: [
+    ["kiroku:audit:read", "Read the audit trail of the tenant, its exports and its settings", "Trail", "Trilha"],
+    [
+      "kiroku:audit:verify",
+      "Verify the audit trail of the tenant and read its signed checkpoints",
+      "Verification",
+      "Verificação",
+    ],
+    ["kiroku:exports:write", "Export the audit trail of the tenant", "Exports", "Exportações", ["step_up"]],
+    [
+      "kiroku:settings:write",
+      "Change which reads go to the audit trail, its retention and its stream",
+      "Audit settings",
+      "Configurações da trilha",
+      ["step_up"],
+    ],
+  ],
+  kagi: [
+    ["kagi:users:read", "Read the people of the tenant", "People", "Pessoas"],
+    ["kagi:users:write", "Create people and change their profiles and scopes", "People", "Pessoas", ["step_up"]],
+    ["kagi:users:status", "Disable, enable and unlock people", "People", "Pessoas"],
+    ["kagi:users:mfa", "Reset the second factor of other people", "People", "Pessoas", ["step_up"]],
+    ["kagi:profiles:read", "Read the profiles of the tenant", "Profiles", "Perfis"],
+    ["kagi:profiles:write", "Create, change and delete the profiles of the tenant", "Profiles", "Perfis", ["step_up"]],
+    ["kagi:apps:read", "Read apps", "Apps", "Apps"],
+    ["kagi:apps:write", "Create and delete apps and change their scopes", "Apps", "Apps", ["step_up"]],
+    ["kagi:idps:read", "Read the identity providers of the tenant", "Single sign-on", "Login único"],
+    [
+      "kagi:idps:write",
+      "Add, change and remove the identity providers of the tenant",
+      "Single sign-on",
+      "Login único",
+      ["step_up"],
+    ],
+    [
+      "kagi:policies:read",
+      "Read the sign-in policy: password, recovery, second factor and system settings",
+      "Security",
+      "Segurança",
+    ],
+    [
+      "kagi:policies:write",
+      "Change the sign-in policy: password, recovery, second factor and system settings",
+      "Security",
+      "Segurança",
+      ["step_up"],
+    ],
+    ["kagi:allowlist:read", "Read the IP allowlist of the tenant", "IP allowlist", "IPs permitidos"],
+    ["kagi:allowlist:write", "Change the IP allowlist of the tenant", "IP allowlist", "IPs permitidos", ["step_up"]],
+    ["kagi:messaging:read", "Read the email and SMS providers of the tenant", "Email and SMS", "E-mail e SMS"],
+    [
+      "kagi:messaging:write",
+      "Set, test and remove the email and SMS providers of the tenant",
+      "Email and SMS",
+      "E-mail e SMS",
+    ],
+    ["kagi:branding:read", "Read the branding of the tenant", "Brand", "Marca"],
+    ["kagi:branding:write", "Change the branding of the tenant", "Brand", "Marca", ["step_up"]],
+    ["kagi:audit:read", "Read the audit log of the tenant", "Audit trail", "Trilha de auditoria"],
+    [
+      "kagi:tenants:write",
+      "Apply the state of a tenant from the Kanri and create its first admin app (platform operators only)",
+      "Tenants",
+      "Tenants",
+      ["platform_only"],
+    ],
+    [
+      "kagi:tenants:onboard",
+      "Onboard the first people of a customer tenant and follow their first sign-in (platform operators only)",
+      "Tenants",
+      "Tenants",
+      ["platform_only", "step_up"],
+    ],
+    [
+      "kagi:keys:read",
+      "List the access token signing keys (platform operators only)",
+      "Signing keys",
+      "Chaves de assinatura",
+      ["platform_only"],
+    ],
+    [
+      "kagi:keys:write",
+      "Rotate the access token signing key (platform operators only)",
+      "Signing keys",
+      "Chaves de assinatura",
+      ["platform_only", "step_up"],
+    ],
+  ],
+};
+
+function buildScope([name, description, en, pt, marks = []]: ScopeRow): Scope {
+  return {
+    name,
+    description,
+    label: {en, pt},
+    baseline: marks.includes("baseline"),
+    money: marks.includes("money"),
+    platform_only: marks.includes("platform_only"),
+    separated: marks.includes("separated"),
+    step_up: marks.includes("step_up"),
+  };
+}
+
+export const scopeModules: Module[] = Object.entries(rows).map(([block, scopes]) => ({
+  block,
+  module: block,
+  scopes: scopes.map(buildScope),
+}));
+
+export const allScopes: Scope[] = scopeModules.flatMap((module) => module.scopes ?? []);
+
+export const baselineScopes: string[] = allScopes.filter((scope) => scope.baseline).map((scope) => scope.name);
+
+export function listScopes(test: (scope: Scope) => boolean): string[] {
+  return allScopes.filter(test).map((scope) => scope.name);
+}
