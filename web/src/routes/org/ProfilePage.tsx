@@ -1,19 +1,20 @@
-import {useState} from "react";
+import {type ReactNode, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {RiDeleteBinLine, RiErrorWarningLine, RiInformationLine} from "@remixicon/react";
+import {RiCheckLine, RiDeleteBinLine, RiErrorWarningLine, RiInformationLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
-import {DetailList, type DetailItem} from "@/components/data/DetailList";
+import {Card, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
+import {DateTime} from "@/components/data/DateTime";
 import {Section} from "@/components/data/Section";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
@@ -127,11 +128,6 @@ export function ProfilePage() {
     toast.success(t("profiles.deleted", {name}));
     await navigate({to: "/org/profiles"});
   };
-  const summary: DetailItem[] = [
-    {label: t("profiles.people"), value: people},
-    {label: t("profiles.scopes"), value: (profile.scopes ?? []).length},
-    ...(profile.updated_at ? [{label: t("profiles.updatedAt"), value: formatDate(profile.updated_at)}] : []),
-  ];
 
   return (
     <>
@@ -160,7 +156,16 @@ export function ProfilePage() {
             <AlertDescription>{t("profiles.systemReadOnly")}</AlertDescription>
           </Alert>
         )}
-        <DetailList items={summary} />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <SummaryStat label={t("profiles.summaryPeople")} value={people} />
+          <SummaryStat label={t("profiles.summaryScopes")} value={(profile.scopes ?? []).length} />
+          {profile.updated_at && (
+            <SummaryStat
+              label={t("profiles.summaryUpdated")}
+              value={<DateTime value={profile.updated_at} format="relative" />}
+            />
+          )}
+        </div>
         <ProfileEditor
           key={JSON.stringify(profile.scopes)}
           profile={profile}
@@ -173,6 +178,17 @@ export function ProfilePage() {
         />
       </div>
     </>
+  );
+}
+
+function SummaryStat({label, value}: {label: string; value: ReactNode}) {
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-2xl font-semibold tabular-nums">{value}</CardTitle>
+      </CardHeader>
+    </Card>
   );
 }
 
@@ -291,7 +307,7 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, error, 
               <ul className="grid gap-1.5 text-sm" aria-label={t("profiles.preview")}>
                 {pages.map((page) => (
                   <li key={page.key} className="flex items-center gap-2">
-                    <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-primary" />
+                    <RiCheckLine aria-hidden className="size-4 shrink-0 text-success" />
                     {tc(page.label)}
                   </li>
                 ))}

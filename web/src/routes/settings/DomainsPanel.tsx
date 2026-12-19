@@ -1,5 +1,8 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useForm} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
 import {useTranslation} from "react-i18next";
 import {RiGlobalLine, RiRefreshLine} from "@remixicon/react";
 import {toast} from "sonner";
@@ -12,7 +15,6 @@ import {Section} from "@/components/data/Section";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {CopyButton} from "@/components/CopyField";
-import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {PendingButton} from "@/components/PendingButton";
 import {notifyProblem} from "@/components/ProblemAlert";
@@ -20,6 +22,7 @@ import {StepUpNotice} from "@/components/StepUpNotice";
 import {kagi} from "@/api/client";
 import {isApiError, readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
+import {FormField} from "./FormParts";
 import {type IdentityDomain, identityDomainsQuery} from "./queries";
 
 const statusTones: Record<IdentityDomain["status"], Tone> = {
@@ -156,26 +159,30 @@ export function DomainsPanel() {
   );
 }
 
+function buildDomainSchema(t: TFunction<"settings">) {
+  return z.object({domain: z.string().refine((domain) => domain.trim() !== "", t("domains.required"))});
+}
+
+type DomainDraft = z.infer<ReturnType<typeof buildDomainSchema>>;
+
 function ClaimDomainDialog() {
   const {t} = useTranslation("settings");
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [domain, setDomain] = useState("");
-  const [checked, setChecked] = useState(false);
+  const form = useForm<DomainDraft>({resolver: zodResolver(buildDomainSchema(t)), defaultValues: {domain: ""}});
   const claim = useMutation({
     mutationFn: (name: string) => readData(kagi.POST("/v1/identity-domains", {body: {domain: name}})),
     onSuccess: async (claimed) => {
       await queryClient.invalidateQueries({queryKey: identityDomainsQuery.queryKey});
       toast.success(t("domains.claimed", {domain: claimed.domain}));
       setOpen(false);
-      setDomain("");
-      setChecked(false);
+      form.reset();
     },
   });
   const fieldError = isApiError(claim.error)
     ? (claim.error.problem.errors ?? []).find((e) => e.field.endsWith("domain"))?.message
     : undefined;
-  const missing = checked && !domain.trim();
+  const error = form.formState.errors.domain?.message ?? fieldError;
   return (
     <FormDialog
       label={t("domains.new")}
@@ -188,26 +195,18 @@ function ClaimDomainDialog() {
       pending={claim.isPending}
       error={fieldError ? undefined : claim.error}
       submitLabel={t("domains.claim")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        setChecked(true);
-        if (domain.trim()) claim.mutate(domain.trim());
-      }}
+      onSubmit={(event) => void form.handleSubmit(({domain}) => claim.mutate(domain.trim()))(event)}
     >
-      <Field
-        id="domain-name"
-        label={t("domains.domain")}
-        hint={t("domains.domainHint")}
-        error={missing ? t("domains.required") : fieldError}
-      >
+      <FormField id="domain-name" label={t("domains.domain")} description={t("domains.domainHint")} error={error}>
         <Input
           id="domain-name"
           placeholder="example.com"
           autoComplete="off"
-          value={domain}
-          onChange={(e) => setDomain(e.target.value)}
+          className="font-mono"
+          aria-invalid={error ? true : undefined}
+          {...form.register("domain")}
         />
-      </Field>
+      </FormField>
     </FormDialog>
   );
 }

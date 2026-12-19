@@ -1,23 +1,29 @@
-import {useState} from "react";
+import {type ReactNode, useId, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {Controller, useForm} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
+import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
 import {RiDeleteBinLine, RiSendPlaneLine} from "@remixicon/react";
+import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
+import {FieldGroup, FieldLegend, FieldSet} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Separator} from "@/components/ui/separator";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {Field, formatDate} from "@/components/Field";
+import {formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
-import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
-import {Section} from "@/components/data/Section";
 import {StatusBadge} from "@/components/data/StatusBadge";
 import {SettingsHeading} from "@/components/layout/SettingsHeading";
 import {kagi} from "@/api/client";
 import {readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
+import {FormField, FormFooter} from "./FormParts";
 import {
   type EmailProvider,
   emailProviderQuery,
@@ -25,6 +31,8 @@ import {
   type SmsProvider,
   smsProviderQuery,
 } from "./queries";
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // NotificationsSection is Settings > Notifications: the tenant's own email and SMS providers, which send its people
 // the sign-in codes and the password reset links. Without one, Kumi's provider sends them (ADR 32, point 1).
@@ -34,7 +42,7 @@ export function NotificationsSection() {
   return (
     <>
       <SettingsHeading title={t("notifications.title")} description={t("notifications.subtitle")} />
-      <div className="grid gap-10">
+      <div className="flex flex-col gap-6">
         {canCall(me, "kagi.getEmailProvider") && <EmailProviderPart />}
         {canCall(me, "kagi.getSmsProvider") && <SmsProviderPart />}
       </div>
@@ -51,14 +59,37 @@ function ProviderState({updatedAt}: {updatedAt?: string}) {
   );
 }
 
+interface ProviderCardProps {
+  title: string;
+  description: string;
+  state: ReactNode;
+  children: ReactNode;
+}
+
+function ProviderCard({title, description, state, children}: ProviderCardProps) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <Card>
+        <CardHeader>
+          <CardTitle id={id}>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+          <CardAction>{state}</CardAction>
+        </CardHeader>
+        <CardContent>{children}</CardContent>
+      </Card>
+    </section>
+  );
+}
+
 function EmailProviderPart() {
   const {t} = useTranslation("settings");
   const {data, error, isPending, refetch} = useQuery(emailProviderQuery);
   return (
-    <Section
+    <ProviderCard
       title={t("notifications.email")}
       description={t("notifications.emailHint")}
-      actions={data !== undefined && <ProviderState updatedAt={data?.updated_at} />}
+      state={data !== undefined && <ProviderState updatedAt={data?.updated_at} />}
     >
       {error ? (
         <ProblemAlert error={error} onRetry={() => void refetch()} />
@@ -67,21 +98,28 @@ function EmailProviderPart() {
       ) : (
         <EmailForm key={data?.updated_at ?? "none"} provider={data} />
       )}
-    </Section>
+    </ProviderCard>
   );
 }
 
-const tlsModes: EmailProvider["tls"][] = ["starttls", "tls"];
+const tlsModes = ["starttls", "tls"] as const satisfies readonly EmailProvider["tls"][];
 
-interface EmailDraft {
-  host: string;
-  port: string;
-  tls: EmailProvider["tls"];
-  username: string;
-  password: string;
-  fromAddress: string;
-  fromName: string;
+function buildEmailSchema(t: TFunction<"settings">) {
+  return z.object({
+    host: z.string().refine((host) => host.trim() !== "", t("notifications.required")),
+    port: z.string().refine((port) => {
+      const number = Number(port);
+      return Number.isInteger(number) && number >= 1 && number <= 65535;
+    }, t("notifications.invalidPort")),
+    tls: z.enum(tlsModes),
+    username: z.string(),
+    password: z.string(),
+    fromAddress: z.string().refine((address) => emailPattern.test(address.trim()), t("notifications.invalidEmail")),
+    fromName: z.string(),
+  });
 }
+
+type EmailDraft = z.infer<ReturnType<typeof buildEmailSchema>>;
 
 function readEmailDraft(provider: EmailProvider | null): EmailDraft {
   return {
@@ -95,28 +133,18 @@ function readEmailDraft(provider: EmailProvider | null): EmailDraft {
   };
 }
 
-type DraftErrors<T> = Partial<Record<keyof T, string>>;
-
-export function checkEmailDraft(draft: EmailDraft, required: string, invalidPort: string, invalidEmail: string) {
-  const errors: DraftErrors<EmailDraft> = {};
-  if (!draft.host.trim()) errors.host = required;
-  const port = Number(draft.port);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) errors.port = invalidPort;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.fromAddress.trim())) errors.fromAddress = invalidEmail;
-  return errors;
-}
-
 function EmailForm({provider}: {provider: EmailProvider | null}) {
   const {t} = useTranslation("settings");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const queryClient = useQueryClient();
   const editable = canCall(me, "kagi.saveEmailProvider");
-  const [draft, setDraft] = useState(() => readEmailDraft(provider));
-  const [errors, setErrors] = useState<DraftErrors<EmailDraft>>({});
-  const change = (part: Partial<EmailDraft>) => setDraft((current) => ({...current, ...part}));
+  const form = useForm<EmailDraft>({
+    resolver: zodResolver(buildEmailSchema(t)),
+    defaultValues: readEmailDraft(provider),
+  });
+  const errors = form.formState.errors;
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (draft: EmailDraft) =>
       readData(
         kagi.PUT("/v1/messaging/email", {
           body: {
@@ -143,119 +171,121 @@ function EmailForm({provider}: {provider: EmailProvider | null}) {
 
   return (
     <form
-      className="grid gap-4 rounded-lg border bg-card p-4"
+      className="flex flex-col gap-6"
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        const found = checkEmailDraft(
-          draft,
-          t("notifications.required"),
-          t("notifications.invalidPort"),
-          t("notifications.invalidEmail"),
-        );
-        setErrors(found);
-        if (Object.keys(found).length === 0) save.mutate();
-      }}
+      onSubmit={(event) => void form.handleSubmit((draft) => save.mutate(draft))(event)}
     >
       <ProblemAlert error={save.error} />
-      <div className="grid gap-4 sm:grid-cols-[2fr_1fr_1fr]">
-        <Field id="email-host" label={t("notifications.host")} hint={t("notifications.hostHint")} error={errors.host}>
-          <Input
+      <FieldSet className="gap-4">
+        <FieldLegend variant="label">{t("notifications.server")}</FieldLegend>
+        <FieldGroup className="grid items-start gap-4 sm:grid-cols-[2fr_1fr_1fr]">
+          <FormField
             id="email-host"
-            autoComplete="off"
-            className="font-mono"
-            disabled={!editable}
-            value={draft.host}
-            onChange={(event) => change({host: event.target.value})}
-          />
-        </Field>
-        <Field id="email-port" label={t("notifications.port")} error={errors.port}>
-          <Input
-            id="email-port"
-            type="number"
-            min={1}
-            max={65535}
-            disabled={!editable}
-            value={draft.port}
-            onChange={(event) => change({port: event.target.value})}
-          />
-        </Field>
-        <Field id="email-tls" label={t("notifications.tls")}>
-          <Select
-            items={tlsModes.map((mode) => ({value: mode, label: t(`notifications.tlsModes.${mode}`)}))}
-            value={draft.tls}
-            disabled={!editable}
-            onValueChange={(value) => change({tls: tlsModes.find((mode) => mode === value) ?? "starttls"})}
+            label={t("notifications.host")}
+            description={t("notifications.hostHint")}
+            error={errors.host?.message}
           >
-            <SelectTrigger id="email-tls" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {tlsModes.map((mode) => (
-                  <SelectItem key={mode} value={mode}>
-                    {t(`notifications.tlsModes.${mode}`)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="email-username" label={t("notifications.username")} optional={t("notifications.optional")}>
-          <Input
-            id="email-username"
-            autoComplete="off"
-            disabled={!editable}
-            value={draft.username}
-            onChange={(event) => change({username: event.target.value})}
-          />
-        </Field>
-        <Field
-          id="email-password"
-          label={t("notifications.password")}
-          optional={t("notifications.optional")}
-          hint={provider ? t("notifications.secretKept") : t("notifications.secretWriteOnly")}
-        >
-          <Input
+            <Input
+              id="email-host"
+              autoComplete="off"
+              className="font-mono"
+              disabled={!editable}
+              aria-invalid={errors.host ? true : undefined}
+              {...form.register("host")}
+            />
+          </FormField>
+          <FormField id="email-port" label={t("notifications.port")} error={errors.port?.message}>
+            <Input
+              id="email-port"
+              type="number"
+              inputMode="numeric"
+              className="tabular-nums"
+              min={1}
+              max={65535}
+              disabled={!editable}
+              aria-invalid={errors.port ? true : undefined}
+              {...form.register("port")}
+            />
+          </FormField>
+          <FormField id="email-tls" label={t("notifications.tls")}>
+            <Controller
+              control={form.control}
+              name="tls"
+              render={({field}) => (
+                <Select
+                  items={tlsModes.map((mode) => ({value: mode, label: t(`notifications.tlsModes.${mode}`)}))}
+                  value={field.value}
+                  disabled={!editable}
+                  onValueChange={(value) => field.onChange(tlsModes.find((mode) => mode === value) ?? "starttls")}
+                >
+                  <SelectTrigger id="email-tls" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {tlsModes.map((mode) => (
+                        <SelectItem key={mode} value={mode}>
+                          {t(`notifications.tlsModes.${mode}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FormField>
+        </FieldGroup>
+        <FieldGroup className="grid items-start gap-4 sm:grid-cols-2">
+          <FormField id="email-username" label={t("notifications.username")} optional>
+            <Input id="email-username" autoComplete="off" disabled={!editable} {...form.register("username")} />
+          </FormField>
+          <FormField
             id="email-password"
-            type="password"
-            autoComplete="new-password"
-            disabled={!editable}
-            value={draft.password}
-            onChange={(event) => change({password: event.target.value})}
-          />
-        </Field>
-        <Field id="email-from" label={t("notifications.fromAddress")} error={errors.fromAddress}>
-          <Input
-            id="email-from"
-            type="email"
-            autoComplete="off"
-            disabled={!editable}
-            value={draft.fromAddress}
-            onChange={(event) => change({fromAddress: event.target.value})}
-          />
-        </Field>
-        <Field id="email-from-name" label={t("notifications.fromName")} optional={t("notifications.optional")}>
-          <Input
-            id="email-from-name"
-            autoComplete="off"
-            disabled={!editable}
-            value={draft.fromName}
-            onChange={(event) => change({fromName: event.target.value})}
-          />
-        </Field>
-      </div>
+            label={t("notifications.password")}
+            optional
+            description={provider ? t("notifications.secretKept") : t("notifications.secretWriteOnly")}
+          >
+            <Input
+              id="email-password"
+              type="password"
+              autoComplete="new-password"
+              disabled={!editable}
+              {...form.register("password")}
+            />
+          </FormField>
+        </FieldGroup>
+      </FieldSet>
+      <Separator />
+      <FieldSet className="gap-4">
+        <FieldLegend variant="label">{t("notifications.sender")}</FieldLegend>
+        <FieldGroup className="grid items-start gap-4 sm:grid-cols-2">
+          <FormField id="email-from" label={t("notifications.fromAddress")} error={errors.fromAddress?.message}>
+            <Input
+              id="email-from"
+              type="email"
+              autoComplete="off"
+              disabled={!editable}
+              aria-invalid={errors.fromAddress ? true : undefined}
+              {...form.register("fromAddress")}
+            />
+          </FormField>
+          <FormField id="email-from-name" label={t("notifications.fromName")} optional>
+            <Input id="email-from-name" autoComplete="off" disabled={!editable} {...form.register("fromName")} />
+          </FormField>
+        </FieldGroup>
+      </FieldSet>
       {editable && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <PendingButton type="submit" pending={save.isPending}>
-            {tc("actions.save")}
-          </PendingButton>
+        <FormFooter
+          operation="kagi.saveEmailProvider"
+          dirty={form.formState.isDirty}
+          pending={save.isPending}
+          onDiscard={() => form.reset()}
+        >
           {provider && <TestMessageDialog channel="email" />}
           {provider && (
             <ConfirmAction
               destructive
+              variant="ghost"
               icon={<RiDeleteBinLine />}
               label={t("notifications.emailDelete")}
               title={t("notifications.emailDeleteTitle")}
@@ -263,7 +293,7 @@ function EmailForm({provider}: {provider: EmailProvider | null}) {
               onConfirm={remove}
             />
           )}
-        </div>
+        </FormFooter>
       )}
     </form>
   );
@@ -273,10 +303,10 @@ function SmsProviderPart() {
   const {t} = useTranslation("settings");
   const {data, error, isPending, refetch} = useQuery(smsProviderQuery);
   return (
-    <Section
+    <ProviderCard
       title={t("notifications.sms")}
       description={t("notifications.smsHint")}
-      actions={data !== undefined && <ProviderState updatedAt={data?.updated_at} />}
+      state={data !== undefined && <ProviderState updatedAt={data?.updated_at} />}
     >
       {error ? (
         <ProblemAlert error={error} onRetry={() => void refetch()} />
@@ -285,23 +315,29 @@ function SmsProviderPart() {
       ) : (
         <SmsForm key={data?.updated_at ?? "none"} provider={data} />
       )}
-    </Section>
+    </ProviderCard>
   );
 }
 
-const smsMethods: SmsProvider["method"][] = ["POST", "PUT", "GET"];
+const smsMethods = ["POST", "PUT", "GET"] as const satisfies readonly SmsProvider["method"][];
 const contentTypes = ["application/json", "application/x-www-form-urlencoded", "text/plain"] as const;
-type ContentType = (typeof contentTypes)[number];
 
-interface SmsDraft {
-  endpoint: string;
-  method: SmsProvider["method"];
-  contentType: ContentType;
-  authHeaderName: string;
-  authHeaderValue: string;
-  messageTemplate: string;
-  bodyTemplate: string;
+function buildSmsSchema(t: TFunction<"settings">) {
+  return z.object({
+    endpoint: z.string().refine((url) => /^https?:\/\/\S+$/.test(url.trim()), t("notifications.invalidUrl")),
+    method: z.enum(smsMethods),
+    contentType: z.enum(contentTypes),
+    authHeaderName: z.string(),
+    authHeaderValue: z.string(),
+    messageTemplate: z.string().superRefine((message, context) => {
+      if (!message.trim()) context.addIssue({code: "custom", message: t("notifications.required")});
+      else if (!message.includes("%s")) context.addIssue({code: "custom", message: t("notifications.missingCode")});
+    }),
+    bodyTemplate: z.string(),
+  });
 }
+
+type SmsDraft = z.infer<ReturnType<typeof buildSmsSchema>>;
 
 function readSmsDraft(provider: SmsProvider | null): SmsDraft {
   return {
@@ -315,25 +351,15 @@ function readSmsDraft(provider: SmsProvider | null): SmsDraft {
   };
 }
 
-export function checkSmsDraft(draft: SmsDraft, required: string, invalidUrl: string, missingCode: string) {
-  const errors: DraftErrors<SmsDraft> = {};
-  if (!/^https?:\/\/\S+$/.test(draft.endpoint.trim())) errors.endpoint = invalidUrl;
-  if (!draft.messageTemplate.trim()) errors.messageTemplate = required;
-  else if (!draft.messageTemplate.includes("%s")) errors.messageTemplate = missingCode;
-  return errors;
-}
-
 function SmsForm({provider}: {provider: SmsProvider | null}) {
   const {t} = useTranslation("settings");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const queryClient = useQueryClient();
   const editable = canCall(me, "kagi.saveSmsProvider");
-  const [draft, setDraft] = useState(() => readSmsDraft(provider));
-  const [errors, setErrors] = useState<DraftErrors<SmsDraft>>({});
-  const change = (part: Partial<SmsDraft>) => setDraft((current) => ({...current, ...part}));
+  const form = useForm<SmsDraft>({resolver: zodResolver(buildSmsSchema(t)), defaultValues: readSmsDraft(provider)});
+  const errors = form.formState.errors;
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (draft: SmsDraft) =>
       readData(
         kagi.PUT("/v1/messaging/sms", {
           body: {
@@ -360,149 +386,162 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
 
   return (
     <form
-      className="grid gap-4 rounded-lg border bg-card p-4"
+      className="flex flex-col gap-6"
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        const found = checkSmsDraft(
-          draft,
-          t("notifications.required"),
-          t("notifications.invalidUrl"),
-          t("notifications.missingCode"),
-        );
-        setErrors(found);
-        if (Object.keys(found).length === 0) save.mutate();
-      }}
+      onSubmit={(event) => void form.handleSubmit((draft) => save.mutate(draft))(event)}
     >
       <ProblemAlert error={save.error} />
-      <div className="grid gap-4 sm:grid-cols-[3fr_1fr]">
-        <Field
-          id="sms-endpoint"
-          label={t("notifications.endpoint")}
-          hint={t("notifications.endpointHint")}
-          error={errors.endpoint}
-        >
-          <Input
+      <FieldSet className="gap-4">
+        <FieldLegend variant="label">{t("notifications.gateway")}</FieldLegend>
+        <FieldGroup className="grid items-start gap-4 sm:grid-cols-[3fr_1fr]">
+          <FormField
             id="sms-endpoint"
-            autoComplete="off"
-            className="font-mono"
-            placeholder="https://"
-            disabled={!editable}
-            value={draft.endpoint}
-            onChange={(event) => change({endpoint: event.target.value})}
-          />
-        </Field>
-        <Field id="sms-method" label={t("notifications.method")}>
-          <Select
-            items={smsMethods.map((method) => ({value: method, label: method}))}
-            value={draft.method}
-            disabled={!editable}
-            onValueChange={(value) => change({method: smsMethods.find((method) => method === value) ?? "POST"})}
+            label={t("notifications.endpoint")}
+            description={t("notifications.endpointHint")}
+            error={errors.endpoint?.message}
           >
-            <SelectTrigger id="sms-method" className="w-full font-mono">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {smsMethods.map((method) => (
-                  <SelectItem key={method} value={method} className="font-mono">
-                    {method}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field id="sms-content-type" label={t("notifications.contentType")}>
-          <Select
-            items={contentTypes.map((type) => ({value: type, label: type}))}
-            value={draft.contentType}
-            disabled={!editable}
-            onValueChange={(value) =>
-              change({contentType: contentTypes.find((type) => type === value) ?? "application/json"})
+            <Input
+              id="sms-endpoint"
+              autoComplete="off"
+              className="font-mono"
+              placeholder="https://"
+              disabled={!editable}
+              aria-invalid={errors.endpoint ? true : undefined}
+              {...form.register("endpoint")}
+            />
+          </FormField>
+          <FormField id="sms-method" label={t("notifications.method")}>
+            <Controller
+              control={form.control}
+              name="method"
+              render={({field}) => (
+                <Select
+                  items={smsMethods.map((method) => ({value: method, label: method}))}
+                  value={field.value}
+                  disabled={!editable}
+                  onValueChange={(value) => field.onChange(smsMethods.find((method) => method === value) ?? "POST")}
+                >
+                  <SelectTrigger id="sms-method" className="w-full font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {smsMethods.map((method) => (
+                        <SelectItem key={method} value={method} className="font-mono">
+                          {method}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FormField>
+        </FieldGroup>
+        <FieldGroup className="grid items-start gap-4 sm:grid-cols-3">
+          <FormField id="sms-content-type" label={t("notifications.contentType")}>
+            <Controller
+              control={form.control}
+              name="contentType"
+              render={({field}) => (
+                <Select
+                  items={contentTypes.map((type) => ({value: type, label: type}))}
+                  value={field.value}
+                  disabled={!editable}
+                  onValueChange={(value) =>
+                    field.onChange(contentTypes.find((type) => type === value) ?? "application/json")
+                  }
+                >
+                  <SelectTrigger id="sms-content-type" className="w-full font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {contentTypes.map((type) => (
+                        <SelectItem key={type} value={type} className="font-mono">
+                          {type}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </FormField>
+          <FormField id="sms-auth-name" label={t("notifications.authHeaderName")} optional>
+            <Input
+              id="sms-auth-name"
+              autoComplete="off"
+              className="font-mono"
+              placeholder="Authorization"
+              disabled={!editable}
+              {...form.register("authHeaderName")}
+            />
+          </FormField>
+          <FormField
+            id="sms-auth-value"
+            label={t("notifications.authHeaderValue")}
+            optional
+            description={
+              provider?.auth_header_name ? t("notifications.secretKept") : t("notifications.secretWriteOnly")
             }
           >
-            <SelectTrigger id="sms-content-type" className="w-full font-mono">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {contentTypes.map((type) => (
-                  <SelectItem key={type} value={type} className="font-mono">
-                    {type}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field id="sms-auth-name" label={t("notifications.authHeaderName")} optional={t("notifications.optional")}>
-          <Input
-            id="sms-auth-name"
-            autoComplete="off"
-            className="font-mono"
-            placeholder="Authorization"
-            disabled={!editable}
-            value={draft.authHeaderName}
-            onChange={(event) => change({authHeaderName: event.target.value})}
-          />
-        </Field>
-        <Field
-          id="sms-auth-value"
-          label={t("notifications.authHeaderValue")}
-          optional={t("notifications.optional")}
-          hint={provider?.auth_header_name ? t("notifications.secretKept") : t("notifications.secretWriteOnly")}
-        >
-          <Input
-            id="sms-auth-value"
-            type="password"
-            autoComplete="new-password"
-            disabled={!editable}
-            value={draft.authHeaderValue}
-            onChange={(event) => change({authHeaderValue: event.target.value})}
-          />
-        </Field>
-      </div>
-      <Field
-        id="sms-message"
-        label={t("notifications.messageTemplate")}
-        hint={t("notifications.messageTemplateHint")}
-        error={errors.messageTemplate}
-      >
-        <Input
-          id="sms-message"
-          autoComplete="off"
-          disabled={!editable}
-          value={draft.messageTemplate}
-          onChange={(event) => change({messageTemplate: event.target.value})}
-        />
-      </Field>
-      <Field
-        id="sms-body"
-        label={t("notifications.bodyTemplate")}
-        optional={t("notifications.optional")}
-        hint={t("notifications.bodyTemplateHint")}
-      >
-        <Textarea
-          id="sms-body"
-          rows={4}
-          className="font-mono text-[13px]"
-          disabled={!editable}
-          value={draft.bodyTemplate}
-          onChange={(event) => change({bodyTemplate: event.target.value})}
-        />
-      </Field>
+            <Input
+              id="sms-auth-value"
+              type="password"
+              autoComplete="new-password"
+              disabled={!editable}
+              {...form.register("authHeaderValue")}
+            />
+          </FormField>
+        </FieldGroup>
+      </FieldSet>
+      <Separator />
+      <FieldSet className="gap-4">
+        <FieldLegend variant="label">{t("notifications.content")}</FieldLegend>
+        <FieldGroup className="gap-4">
+          <FormField
+            id="sms-message"
+            label={t("notifications.messageTemplate")}
+            description={t("notifications.messageTemplateHint")}
+            error={errors.messageTemplate?.message}
+          >
+            <Input
+              id="sms-message"
+              autoComplete="off"
+              disabled={!editable}
+              aria-invalid={errors.messageTemplate ? true : undefined}
+              {...form.register("messageTemplate")}
+            />
+          </FormField>
+          <FormField
+            id="sms-body"
+            label={t("notifications.bodyTemplate")}
+            optional
+            description={t("notifications.bodyTemplateHint")}
+          >
+            <Textarea
+              id="sms-body"
+              rows={4}
+              className="font-mono text-[13px]"
+              disabled={!editable}
+              {...form.register("bodyTemplate")}
+            />
+          </FormField>
+        </FieldGroup>
+      </FieldSet>
       {editable && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <PendingButton type="submit" pending={save.isPending}>
-            {tc("actions.save")}
-          </PendingButton>
+        <FormFooter
+          operation="kagi.saveSmsProvider"
+          dirty={form.formState.isDirty}
+          pending={save.isPending}
+          onDiscard={() => form.reset()}
+        >
           {provider && <TestMessageDialog channel="sms" />}
           {provider && (
             <ConfirmAction
               destructive
+              variant="ghost"
               icon={<RiDeleteBinLine />}
               label={t("notifications.smsDelete")}
               title={t("notifications.smsDeleteTitle")}
@@ -510,30 +549,46 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
               onConfirm={remove}
             />
           )}
-        </div>
+        </FormFooter>
       )}
     </form>
   );
 }
+
+function buildTestSchema(t: TFunction<"settings">, channel: MessagingChannel) {
+  return z.object({
+    to: z
+      .string()
+      .refine(
+        (to) => (channel === "email" ? emailPattern : /^\+[1-9]\d{6,14}$/).test(to.trim()),
+        channel === "email" ? t("notifications.invalidEmail") : t("notifications.invalidPhone"),
+      ),
+  });
+}
+
+type TestDraft = z.infer<ReturnType<typeof buildTestSchema>>;
 
 // TestMessageDialog sends one message through the saved provider, to see it arrive before people depend on it.
 function TestMessageDialog({channel}: {channel: MessagingChannel}) {
   const {t} = useTranslation("settings");
   const me = useMe();
   const [open, setOpen] = useState(false);
-  const [to, setTo] = useState(channel === "email" ? me.user.email : "");
-  const [invalid, setInvalid] = useState(false);
+  const form = useForm<TestDraft>({
+    resolver: zodResolver(buildTestSchema(t, channel)),
+    defaultValues: {to: channel === "email" ? me.user.email : ""},
+  });
+  const error = form.formState.errors.to?.message;
   const send = useMutation({
-    mutationFn: () =>
+    mutationFn: (to: string) =>
       channel === "email"
-        ? sendCommand(kagi.POST("/v1/messaging/email/test", {body: {to: to.trim()}}))
-        : sendCommand(kagi.POST("/v1/messaging/sms/test", {body: {to: to.trim()}})),
-    onSuccess: () => {
+        ? sendCommand(kagi.POST("/v1/messaging/email/test", {body: {to}}))
+        : sendCommand(kagi.POST("/v1/messaging/sms/test", {body: {to}})),
+    onSuccess: (_, to) => {
       setOpen(false);
-      toast.success(t("notifications.testSent", {to: to.trim()}));
+      toast.success(t("notifications.testSent", {to}));
     },
   });
-  const pattern = channel === "email" ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/ : /^\+[1-9]\d{6,14}$/;
+  const id = `test-${channel}-to`;
   return (
     <FormDialog
       label={t("notifications.test")}
@@ -548,27 +603,22 @@ function TestMessageDialog({channel}: {channel: MessagingChannel}) {
       pending={send.isPending}
       error={send.error}
       submitLabel={t("notifications.testSend")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        const wrong = !pattern.test(to.trim());
-        setInvalid(wrong);
-        if (!wrong) send.mutate();
-      }}
+      onSubmit={(event) => void form.handleSubmit(({to}) => send.mutate(to.trim()))(event)}
     >
-      <Field
-        id={`test-${channel}-to`}
+      <FormField
+        id={id}
         label={channel === "email" ? t("notifications.testTo") : t("notifications.testPhone")}
-        hint={channel === "sms" ? t("notifications.testPhoneHint") : undefined}
-        error={invalid ? (channel === "email" ? t("notifications.invalidEmail") : t("notifications.invalidPhone")) : ""}
+        description={channel === "sms" ? t("notifications.testPhoneHint") : undefined}
+        error={error}
       >
         <Input
-          id={`test-${channel}-to`}
+          id={id}
           type={channel === "email" ? "email" : "tel"}
           autoComplete="off"
-          value={to}
-          onChange={(event) => setTo(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          {...form.register("to")}
         />
-      </Field>
+      </FormField>
     </FormDialog>
   );
 }

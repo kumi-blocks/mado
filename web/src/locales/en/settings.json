@@ -276,6 +276,14 @@
     "testPhone": "Phone number",
     "testPhoneHint": "In international format, such as +5511999990000",
     "invalidPhone": "Type the number with + and the country code",
-    "testSent": "Test sent to {{to}}"
+    "testSent": "Test sent to {{to}}",
+    "server": "Server",
+    "sender": "Sender",
+    "gateway": "Gateway",
+    "content": "Content"
+  },
+  "form": {
+    "optional": "(optional)",
+    "discard": "Discard"
   }
 }

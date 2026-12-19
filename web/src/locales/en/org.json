@@ -92,7 +92,10 @@
     "credentialPassword": "Password",
     "credentialPasswordHint": "You set the first password; the person chooses their own at the first sign-in.",
     "credentialSSO": "Sign in with SSO",
-    "credentialSSOHint": "Through the organization's identity provider, with no password. The email must be in a verified domain."
+    "credentialSSOHint": "Through the organization's identity provider, with no password. The email must be in a verified domain.",
+    "person": "Person",
+    "summary": "Summary",
+    "moreProfiles": "+{{count}}"
   },
   "apps": {
     "title": "Apps",
@@ -200,6 +203,17 @@
     "saved": "Profile saved",
     "savedPending": "Profile saved. Sessions open now get the new access within a few minutes.",
     "deleted": "Profile {{name}} deleted",
-    "baseline": "every person has it"
+    "baseline": "every person has it",
+    "summaryPeople": "People with this profile",
+    "summaryScopes": "Scopes given",
+    "summaryUpdated": "Last changed"
+  },
+  "rowActions": {
+    "label": "Actions for {{name}}",
+    "open": "Open",
+    "copyEmail": "Copy email",
+    "copyId": "Copy ID",
+    "copyClientId": "Copy client ID",
+    "copied": "Copied"
   }
 }

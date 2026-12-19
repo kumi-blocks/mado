@@ -64,7 +64,7 @@ describe("the team", () => {
     });
     renderAt(`/org/users`, buildMe(["kagi.listUsers", "kagi.createUser"]));
     const link = await screen.findByRole("link", {name: "ana"});
-    expect(link.closest("td")).toHaveTextContent(/^ana$/);
+    expect(within(link.closest("td") ?? document.body).getByText("Ana")).toBeInTheDocument();
     expect(link.closest("tr")).toHaveTextContent("Active");
 
     const user = userEvent.setup();

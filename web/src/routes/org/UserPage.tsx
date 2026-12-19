@@ -1,4 +1,5 @@
-import {useState} from "react";
+import {type ReactNode, useState} from "react";
+import {cn} from "cn";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
@@ -14,9 +15,13 @@ import {
 } from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
+import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
+import {Card, CardContent} from "@/components/ui/card";
 import {Skeleton} from "@/components/ui/skeleton";
+import {DateTime} from "@/components/data/DateTime";
 import {DetailList} from "@/components/data/DetailList";
+import {CopyButton} from "@/components/CopyField";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
 import {StatusBadge} from "@/components/data/StatusBadge";
@@ -31,6 +36,7 @@ import {readData, sendCommand} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ProfilePicker, ScopePicker} from "./AccessPicker";
 import {type FederatedIdentity, federatedIdentitiesQuery, type User, userQuery} from "./queries";
+import {PersonAvatar} from "./RowParts";
 import {ScopeChips} from "./ScopeChips";
 import {SecondFactorStatus, UserStatus} from "./UsersPage";
 
@@ -87,7 +93,12 @@ export function UserPage() {
     <>
       <PageHeader
         back={<BackLink to="/org/users" label={t("team.back")} />}
-        title={user.display_name || username}
+        title={
+          <span className="flex items-center gap-3">
+            <PersonAvatar name={user.display_name || username} />
+            {user.display_name || username}
+          </span>
+        }
         subtitle={user.email || username}
         badges={<UserStatus user={user} />}
         actions={
@@ -134,31 +145,57 @@ export function UserPage() {
         }
       />
       <div className="grid gap-8">
-        <DetailList
-          items={[
-            {label: t("team.username"), value: username, copy: username},
-            {label: t("team.email"), value: user.email || "—"},
-            {label: t("team.mfa"), value: <SecondFactorStatus user={user} />},
-            {
-              label: t("team.signIn"),
-              value: user.federated ? (
-                <StatusBadge tone="info">{t("team.federated")}</StatusBadge>
-              ) : (
-                t("team.passwordSignIn")
-              ),
-            },
-            {
-              label: t("team.breakGlass"),
-              value: user.break_glass ? (
-                <StatusBadge tone="warning">{t("team.breakGlassOn")}</StatusBadge>
-              ) : (
-                t("team.breakGlassOff")
-              ),
-            },
-            {label: t("team.createdAt"), value: formatDate(user.created_at)},
-            {label: t("team.userId"), value: user.user_id, copy: user.user_id},
-          ]}
-        />
+        <Card size="sm">
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+              <SummaryFact label={t("team.username")}>
+                <span className="flex items-center gap-1 font-mono text-[13px]">
+                  {username}
+                  <CopyButton value={username} label={t("team.username")} />
+                </span>
+              </SummaryFact>
+              <SummaryFact label={t("team.mfa")}>
+                <SecondFactorStatus user={user} />
+              </SummaryFact>
+              <SummaryFact label={t("team.signIn")}>
+                {user.federated ? (
+                  <StatusBadge tone="info">{t("team.federated")}</StatusBadge>
+                ) : (
+                  t("team.passwordSignIn")
+                )}
+              </SummaryFact>
+              <SummaryFact label={t("team.breakGlass")}>
+                {user.break_glass ? (
+                  <StatusBadge tone="warning">{t("team.breakGlassOn")}</StatusBadge>
+                ) : (
+                  t("team.breakGlassOff")
+                )}
+              </SummaryFact>
+              <SummaryFact label={t("team.profiles")}>
+                {(user.profiles ?? []).length === 0 ? (
+                  <span className="text-muted-foreground">{t("team.noProfiles")}</span>
+                ) : (
+                  <span className="flex flex-wrap gap-1">
+                    {(user.profiles ?? []).map((profile) => (
+                      <Badge key={profile} variant="outline" className="font-mono">
+                        {profile}
+                      </Badge>
+                    ))}
+                  </span>
+                )}
+              </SummaryFact>
+              <SummaryFact label={t("team.createdAt")}>
+                <DateTime value={user.created_at} />
+              </SummaryFact>
+              <SummaryFact label={t("team.userId")} wide>
+                <span className="flex min-w-0 items-center gap-1 font-mono text-[13px]">
+                  <span className="truncate">{user.user_id}</span>
+                  <CopyButton value={user.user_id} label={t("team.userId")} />
+                </span>
+              </SummaryFact>
+            </dl>
+          </CardContent>
+        </Card>
         <Section
           title={
             <span className="flex items-baseline gap-2">
@@ -193,6 +230,15 @@ export function UserPage() {
         />
       </div>
     </>
+  );
+}
+
+function SummaryFact({label, wide, children}: {label: string; wide?: boolean; children: ReactNode}) {
+  return (
+    <div className={cn("grid min-w-0 content-start gap-1", wide && "col-span-2")}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-sm">{children}</dd>
+    </div>
   );
 }
 

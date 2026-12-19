@@ -1,8 +1,10 @@
 import {useId} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {RiCashLine, RiLockLine, RiShieldCheckLine} from "@remixicon/react";
+import {RiArrowDownSLine, RiCashLine, RiLockLine, RiShieldCheckLine} from "@remixicon/react";
+import {Badge} from "@/components/ui/badge";
 import {Checkbox} from "@/components/ui/checkbox";
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@/components/ui/collapsible";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {ProblemAlert} from "@/components/ProblemAlert";
@@ -40,7 +42,7 @@ export function ScopeGrid({value, onChange, readOnly}: ScopeGridProps) {
     onChange(on ? [...value, scope].toSorted() : value.filter((name) => name !== scope));
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-3">
       {tables.map((table) => (
         <ModuleTable key={table.module} table={table} selected={selected} readOnly={readOnly} onToggle={toggle} />
       ))}
@@ -60,32 +62,45 @@ function ModuleTable({table, selected, readOnly, onToggle}: ModuleTableProps) {
   const id = useId();
   const cells = table.rows.flatMap((row) => row.cells);
   const chosen = cells.filter((cell) => cell.scope.baseline || selected.has(cell.scope.name)).length;
+  const title = t(`profiles.modules.${table.module}`, {defaultValue: table.module});
   return (
-    <section aria-labelledby={id} className="grid gap-2">
-      <div className="flex items-baseline justify-between gap-2">
+    <Collapsible defaultOpen render={<section aria-labelledby={id} />} className="overflow-hidden rounded-lg border">
+      <div className="flex items-center justify-between gap-2 bg-muted/40 px-3 py-2">
         <h3 id={id} className="text-sm font-semibold">
-          {t(`profiles.modules.${table.module}`, {defaultValue: table.module})}
+          <CollapsibleTrigger className="group/module flex items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+            <RiArrowDownSLine
+              className="size-4 text-muted-foreground transition-transform group-data-[panel-open]/module:rotate-0 -rotate-90"
+              aria-hidden
+            />
+            <span>{title}</span>
+          </CollapsibleTrigger>
         </h3>
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <Badge variant={chosen > 0 ? "secondary" : "outline"} className="tabular-nums">
           {t("scopes.chosen", {chosen, total: cells.length})}
-        </span>
+        </Badge>
       </div>
-      <div className="overflow-hidden rounded-md border">
-        <Table>
-          <TableHeader className="bg-muted/60">
+      <CollapsibleContent className="border-t">
+        <Table className="table-fixed">
+          <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="h-8 px-3 text-xs">{t("profiles.page")}</TableHead>
-              <TableHead className="h-8 w-24 px-3 text-xs">{t("profiles.actions.read")}</TableHead>
-              <TableHead className="h-8 w-24 px-3 text-xs">{t("profiles.actions.write")}</TableHead>
-              <TableHead className="h-8 px-3 text-xs">{t("profiles.otherActions")}</TableHead>
+              <TableHead className="h-8 px-3 text-xs text-muted-foreground">{t("profiles.page")}</TableHead>
+              <TableHead className="h-8 w-20 px-3 text-xs text-muted-foreground">
+                {t("profiles.actions.read")}
+              </TableHead>
+              <TableHead className="h-8 w-20 px-3 text-xs text-muted-foreground">
+                {t("profiles.actions.write")}
+              </TableHead>
+              <TableHead className="h-8 w-2/5 px-3 text-xs text-muted-foreground">
+                {t("profiles.otherActions")}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {table.rows.map((row) => (
               <TableRow key={row.resource}>
                 <TableCell className="px-3 py-2">
-                  <div className="font-medium">{readResourceLabel(row.page, row.resource)}</div>
-                  <div className="font-mono text-xs text-muted-foreground">{`${table.module}:${row.resource}`}</div>
+                  <div className="truncate font-medium">{readResourceLabel(row.page, row.resource)}</div>
+                  <div className="truncate font-mono text-xs text-muted-foreground">{`${table.module}:${row.resource}`}</div>
                 </TableCell>
                 {baseActions.map((action) => {
                   const cell = row.cells.find((c) => c.action === action);
@@ -122,8 +137,8 @@ function ModuleTable({table, selected, readOnly, onToggle}: ModuleTableProps) {
             ))}
           </TableBody>
         </Table>
-      </div>
-    </section>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

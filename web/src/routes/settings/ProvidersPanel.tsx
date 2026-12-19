@@ -1,10 +1,14 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {Controller, useForm, useWatch} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
 import {useTranslation} from "react-i18next";
 import {RiKeyLine, RiPencilLine} from "@remixicon/react";
 import {toast} from "sonner";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
+import {FieldGroup, FieldSeparator} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
@@ -12,7 +16,6 @@ import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {CopyField} from "@/components/CopyField";
-import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {kagi} from "@/api/client";
@@ -26,23 +29,12 @@ import {
   providerTypesQuery,
   providersQuery,
 } from "./queries";
+import {FormField} from "./FormParts";
 
 type ProviderFieldName = ProviderField["name"];
 
-function buildEmpty(type: ProviderRequest["type"] = "oidc"): ProviderRequest {
-  return {
-    name: "",
-    type,
-    display_name: "",
-    issuer: "",
-    client_id: "",
-    client_secret: "",
-    directory_id: "",
-  };
-}
-
 // buildSent keeps only the fields of the chosen type, and leaves an empty secret out so Kagi keeps the stored one.
-function buildSent(form: ProviderRequest, type: ProviderType | undefined): ProviderRequest {
+function buildSent(form: ProviderDraft, type: ProviderType | undefined): ProviderRequest {
   const sent: ProviderRequest = {
     name: form.name,
     type: form.type,
@@ -160,6 +152,50 @@ export function ProvidersPanel() {
   );
 }
 
+const providerTypeNames = ["oidc", "google", "microsoft"] as const satisfies readonly ProviderRequest["type"][];
+
+// buildProviderSchema asks for the name and for the fields the chosen type requires; a stored secret may stay empty.
+function buildProviderSchema(t: TFunction<"settings">, types: ProviderType[], editing: boolean) {
+  return z
+    .object({
+      name: z.string(),
+      type: z.enum(providerTypeNames),
+      display_name: z.string(),
+      issuer: z.string(),
+      client_id: z.string(),
+      client_secret: z.string(),
+      directory_id: z.string(),
+    })
+    .superRefine((draft, context) => {
+      const required = t("sso.required");
+      if (!draft.name.trim()) context.addIssue({code: "custom", path: ["name"], message: required});
+      const type = types.find((candidate) => candidate.type === draft.type);
+      if (!type) {
+        context.addIssue({code: "custom", path: ["type"], message: required});
+        return;
+      }
+      for (const field of type.fields ?? []) {
+        if (field.required && !(field.secret && editing) && !draft[field.name].trim()) {
+          context.addIssue({code: "custom", path: [field.name], message: required});
+        }
+      }
+    });
+}
+
+type ProviderDraft = z.infer<ReturnType<typeof buildProviderSchema>>;
+
+function readProviderDraft(provider?: Provider): ProviderDraft {
+  return {
+    name: provider?.name ?? "",
+    type: provider?.type ?? "oidc",
+    display_name: provider?.display_name ?? "",
+    issuer: provider?.issuer ?? "",
+    client_id: provider?.client_id ?? "",
+    client_secret: "",
+    directory_id: provider?.directory_id ?? "",
+  };
+}
+
 function ProviderDialog({provider}: {provider?: Provider}) {
   const {t} = useTranslation("settings");
   const {t: tc} = useTranslation();
@@ -167,16 +203,12 @@ function ProviderDialog({provider}: {provider?: Provider}) {
   const {data: typesData} = useQuery(providerTypesQuery);
   const types = typesData?.data ?? [];
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<ProviderRequest>(() =>
-    provider ? {...buildEmpty(provider.type), ...provider, client_secret: ""} : buildEmpty(),
-  );
-  const [checked, setChecked] = useState(false);
-  const type = types.find((candidate) => candidate.type === form.type);
-  const isRequired = (field: ProviderField) => field.required && !(field.secret && provider);
-  const missing = (name: "name" | ProviderFieldName) => {
-    if (!checked || (form[name] ?? "").trim()) return false;
-    return name === "name" || (type?.fields ?? []).some((field) => field.name === name && isRequired(field));
-  };
+  const form = useForm<ProviderDraft>({
+    resolver: zodResolver(buildProviderSchema(t, types, provider !== undefined)),
+    defaultValues: readProviderDraft(provider),
+  });
+  const chosen = useWatch({control: form.control, name: "type"});
+  const type = types.find((candidate) => candidate.type === chosen);
   const save = useMutation({
     mutationFn: (body: ProviderRequest) =>
       provider
@@ -193,13 +225,14 @@ function ProviderDialog({provider}: {provider?: Provider}) {
       });
       toast.success(t("sso.saved", {name: saved.name}));
       setOpen(false);
-      if (!provider) setForm(buildEmpty());
+      if (!provider) form.reset(readProviderDraft());
     },
   });
+  const errors = form.formState.errors;
   const fieldErrors = readFieldErrors(save.error);
   const shown = new Set<string>(["name", "type", "display_name", ...(type?.fields ?? []).map((field) => field.name)]);
   const inline = Object.keys(fieldErrors).some((field) => shown.has(field));
-  const readError = (name: "name" | ProviderFieldName) => (missing(name) ? t("sso.required") : fieldErrors[name]);
+  const readError = (name: keyof ProviderDraft) => errors[name]?.message ?? fieldErrors[name];
   const hints: Partial<Record<ProviderFieldName, string>> = {
     issuer: t("sso.issuerHint"),
     directory_id: t("sso.directoryHint"),
@@ -222,75 +255,86 @@ function ProviderDialog({provider}: {provider?: Provider}) {
       pending={save.isPending}
       error={inline ? undefined : save.error}
       submitLabel={tc("actions.save")}
-      onSubmit={(event) => {
-        event.preventDefault();
-        setChecked(true);
-        const required = ["name" as const, ...(type?.fields ?? []).filter(isRequired).map((field) => field.name)];
-        if (!type || required.some((field) => !(form[field] ?? "").trim())) return;
-        save.mutate(buildSent(form, type));
-      }}
+      onSubmit={(event) => void form.handleSubmit((draft) => save.mutate(buildSent(draft, type)))(event)}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field id="sso-type" label={t("sso.type")} error={fieldErrors.type}>
-          <Select
-            items={types.map((candidate) => ({value: candidate.type, label: candidate.display_name}))}
-            value={form.type}
-            onValueChange={(value) => {
-              const chosen = types.find((candidate) => candidate.type === value);
-              if (chosen) setForm({...form, type: chosen.type});
-            }}
-          >
-            <SelectTrigger id="sso-type" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {types.map((candidate) => (
-                  <SelectItem key={candidate.type} value={candidate.type}>
-                    {candidate.display_name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field id="sso-name" label={t("sso.name")} error={readError("name")}>
+      <FieldGroup className="grid items-start gap-4 sm:grid-cols-2">
+        <FormField id="sso-type" label={t("sso.type")} error={readError("type")}>
+          <Controller
+            control={form.control}
+            name="type"
+            render={({field}) => (
+              <Select
+                items={types.map((candidate) => ({value: candidate.type, label: candidate.display_name}))}
+                value={field.value}
+                onValueChange={(value) => {
+                  const picked = types.find((candidate) => candidate.type === value);
+                  if (picked) field.onChange(picked.type);
+                }}
+              >
+                <SelectTrigger id="sso-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {types.map((candidate) => (
+                      <SelectItem key={candidate.type} value={candidate.type}>
+                        {candidate.display_name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
+          />
+        </FormField>
+        <FormField id="sso-name" label={t("sso.name")} error={readError("name")}>
           <Input
             id="sso-name"
-            value={form.name}
+            className="font-mono"
             disabled={provider !== undefined}
-            onChange={(e) => setForm({...form, name: e.target.value})}
+            aria-invalid={readError("name") ? true : undefined}
+            {...form.register("name")}
           />
-        </Field>
-        <Field id="sso-display_name" label={t("sso.display_name")} error={fieldErrors.display_name}>
+        </FormField>
+        <FormField
+          id="sso-display_name"
+          label={t("sso.display_name")}
+          error={readError("display_name")}
+          className="sm:col-span-2"
+        >
           <Input
             id="sso-display_name"
-            value={form.display_name ?? ""}
-            onChange={(e) => setForm({...form, display_name: e.target.value})}
+            aria-invalid={readError("display_name") ? true : undefined}
+            {...form.register("display_name")}
           />
-        </Field>
+        </FormField>
         {(type?.fields ?? []).map((field) => (
-          <Field
+          <FormField
             key={field.name}
             id={`sso-${field.name}`}
             label={t(`sso.${field.name}`)}
-            hint={hints[field.name]}
+            description={hints[field.name]}
             error={readError(field.name)}
+            className={field.name === "issuer" || field.name === "directory_id" ? "sm:col-span-2" : undefined}
           >
             <Input
               id={`sso-${field.name}`}
               type={field.secret ? "password" : "text"}
               autoComplete="off"
-              value={form[field.name] ?? ""}
-              onChange={(e) => setForm({...form, [field.name]: e.target.value})}
+              className={field.secret ? undefined : "font-mono"}
+              aria-invalid={readError(field.name) ? true : undefined}
+              {...form.register(field.name)}
             />
-          </Field>
+          </FormField>
         ))}
-      </div>
+      </FieldGroup>
       {redirectURI && (
-        <Field id="sso-redirect" label={t("sso.redirect_uri")} hint={t("sso.redirectHint")}>
-          <CopyField id="sso-redirect" value={redirectURI} label={t("sso.redirect_uri")} />
-        </Field>
+        <>
+          <FieldSeparator />
+          <FormField id="sso-redirect" label={t("sso.redirect_uri")} description={t("sso.redirectHint")}>
+            <CopyField id="sso-redirect" value={redirectURI} label={t("sso.redirect_uri")} />
+          </FormField>
+        </>
       )}
     </FormDialog>
   );

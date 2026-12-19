@@ -1,23 +1,27 @@
 import {useRef, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useForm} from "react-hook-form";
+import {zodResolver} from "@hookform/resolvers/zod";
+import {z} from "zod";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
-import {RiImageLine} from "@remixicon/react";
+import {RiImageLine, RiUploadLine} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
+import {FieldGroup} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
-import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
-import {Section} from "@/components/data/Section";
 import {SettingsHeading} from "@/components/layout/SettingsHeading";
 import {kagi} from "@/api/client";
 import {readData, sendCommand} from "@/api/problem";
 import {canCall, meQuery, useMe} from "@/api/session";
 import {cn} from "cn";
 import {type LogoVariant, buildLogoPath, checkLogoFile, readLogoFile} from "./logo";
+import {FormField, FormFooter} from "./FormParts";
 import {type Branding, brandingQuery} from "./queries";
 
 // BrandSection is Settings > Brand: the customer's name and logo inside the console, after the sign-in. The
@@ -33,7 +37,7 @@ export function BrandSection() {
       ) : isPending ? (
         <Skeleton className="h-56 w-full" />
       ) : (
-        <div className="grid gap-8">
+        <div className="flex flex-col gap-6">
           <NameForm key={data.display_name ?? ""} branding={data} />
           <LogoSection branding={data} />
         </div>
@@ -51,19 +55,25 @@ function useBrandChanged() {
   };
 }
 
+const nameSchema = z.object({display_name: z.string().max(100)});
+
+type NameDraft = z.infer<typeof nameSchema>;
+
 function NameForm({branding}: {branding: Branding}) {
   const {t} = useTranslation("settings");
-  const {t: tc} = useTranslation();
   const me = useMe();
   const changed = useBrandChanged();
-  const [name, setName] = useState(branding.display_name ?? "");
   const editable = canCall(me, "kagi.updateBranding");
+  const form = useForm<NameDraft>({
+    resolver: zodResolver(nameSchema),
+    defaultValues: {display_name: branding.display_name ?? ""},
+  });
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: ({display_name}: NameDraft) =>
       readData(
         kagi.PUT("/v1/branding", {
           body: {
-            display_name: name,
+            display_name,
             favicon_url: branding.favicon_url,
             background_url: branding.background_url,
             primary_color: branding.primary_color,
@@ -75,37 +85,41 @@ function NameForm({branding}: {branding: Branding}) {
       toast.success(t("brand.saved"));
     },
   });
+  const error = form.formState.errors.display_name?.message;
   return (
-    <form
-      className="grid gap-4"
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        save.mutate();
-      }}
-    >
-      <Section framed title={t("brand.identity")}>
-        <Field id="brand-display_name" label={t("brand.display_name")} hint={t("brand.displayNameHint")}>
-          <Input
+    <form noValidate onSubmit={(event) => void form.handleSubmit((draft) => save.mutate(draft))(event)}>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("brand.identity")}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <ProblemAlert error={save.error} />
+          <FormField
             id="brand-display_name"
-            value={name}
-            maxLength={100}
-            disabled={!editable}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
-      </Section>
-      <ProblemAlert error={save.error} />
-      {editable && (
-        <>
-          <StepUpNotice operation="kagi.updateBranding" />
-          <div>
-            <PendingButton type="submit" pending={save.isPending}>
-              {tc("actions.save")}
-            </PendingButton>
-          </div>
-        </>
-      )}
+            label={t("brand.display_name")}
+            description={t("brand.displayNameHint")}
+            error={error}
+          >
+            <Input
+              id="brand-display_name"
+              maxLength={100}
+              disabled={!editable}
+              aria-invalid={error ? true : undefined}
+              aria-describedby="brand-display_name-description"
+              className="sm:max-w-md"
+              {...form.register("display_name")}
+            />
+          </FormField>
+          {editable && (
+            <FormFooter
+              operation="kagi.updateBranding"
+              dirty={form.formState.isDirty}
+              pending={save.isPending}
+              onDiscard={() => form.reset()}
+            />
+          )}
+        </CardContent>
+      </Card>
     </form>
   );
 }
@@ -115,22 +129,28 @@ function LogoSection({branding}: {branding: Branding}) {
   const me = useMe();
   const editable = canCall(me, "kagi.replaceBrandingLogo");
   return (
-    <Section framed title={t("brand.logos")} description={t("brand.logosHint")}>
-      {!branding.logo_upload ? (
-        <Alert>
-          <RiImageLine className="size-4" />
-          <AlertDescription>{t("brand.uploadOff")}</AlertDescription>
-        </Alert>
-      ) : (
-        <div className="grid gap-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <LogoCard variant="light" branding={branding} editable={editable} />
-            <LogoCard variant="dark" branding={branding} editable={editable} />
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("brand.logos")}</CardTitle>
+        <CardDescription>{t("brand.logosHint")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {!branding.logo_upload ? (
+          <Alert>
+            <RiImageLine />
+            <AlertDescription>{t("brand.uploadOff")}</AlertDescription>
+          </Alert>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <FieldGroup className="grid items-start gap-6 md:grid-cols-2">
+              <LogoField variant="light" branding={branding} editable={editable} />
+              <LogoField variant="dark" branding={branding} editable={editable} />
+            </FieldGroup>
+            {editable && <StepUpNotice operation="kagi.replaceBrandingLogo" />}
           </div>
-          {editable && <StepUpNotice operation="kagi.replaceBrandingLogo" />}
-        </div>
-      )}
-    </Section>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -139,7 +159,7 @@ interface Chosen {
   preview: string;
 }
 
-function LogoCard({variant, branding, editable}: {variant: LogoVariant; branding: Branding; editable: boolean}) {
+function LogoField({variant, branding, editable}: {variant: LogoVariant; branding: Branding; editable: boolean}) {
   const {t} = useTranslation("settings");
   const {t: tc} = useTranslation();
   const changed = useBrandChanged();
@@ -187,79 +207,84 @@ function LogoCard({variant, branding, editable}: {variant: LogoVariant; branding
   const shown = chosen?.preview ?? (current ? buildLogoPath(variant, current.version) : "");
   const id = `brand-logo-${variant}`;
   return (
-    <div className="grid content-start gap-3">
-      <Field id={id} label={t(`brand.logo_${variant}`)} hint={t("brand.logoHint")} error={invalid || undefined}>
-        <div
-          className={cn(
-            "flex h-28 items-center justify-center rounded-md border p-4",
-            variant === "dark" ? "bg-neutral-900" : "bg-white",
-          )}
-        >
-          {shown ? (
-            <img src={shown} alt={t(`brand.logo_${variant}`)} className="max-h-full max-w-full object-contain" />
-          ) : (
-            <span className={cn("text-xs", variant === "dark" ? "text-neutral-400" : "text-neutral-500")}>
-              {t("brand.noLogo")}
-            </span>
-          )}
-        </div>
-        {editable && (
-          <input
-            ref={input}
-            id={id}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="sr-only"
-            onChange={(event) => {
-              void choose(event.target.files?.[0]);
-              event.target.value = "";
-            }}
-          />
+    <FormField
+      id={id}
+      label={t(`brand.logo_${variant}`)}
+      description={t("brand.logoHint")}
+      error={invalid || undefined}
+    >
+      <div
+        className={cn(
+          "flex h-28 items-center justify-center rounded-lg border p-4",
+          variant === "dark" ? "bg-neutral-900" : "bg-white",
         )}
-      </Field>
-      {current && !chosen && (
-        <p className="text-xs text-muted-foreground">
-          {t("brand.logoSize", {width: current.width, height: current.height})}
-        </p>
+      >
+        {shown ? (
+          <img src={shown} alt={t(`brand.logo_${variant}`)} className="max-h-full max-w-full object-contain" />
+        ) : (
+          <span className={cn("text-xs", variant === "dark" ? "text-neutral-400" : "text-neutral-500")}>
+            {t("brand.noLogo")}
+          </span>
+        )}
+      </div>
+      {editable && (
+        <input
+          ref={input}
+          id={id}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="sr-only"
+          aria-describedby={`${id}-description`}
+          onChange={(event) => {
+            void choose(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
       )}
       <ProblemAlert error={upload.error ?? remove.error} />
-      {editable && (
-        <div className="flex flex-wrap gap-2">
-          {chosen ? (
-            <>
-              <PendingButton
-                type="button"
-                size="sm"
-                pending={upload.isPending}
-                onClick={() => upload.mutate(chosen.file)}
-              >
-                {t("brand.upload")}
-              </PendingButton>
-              <Button type="button" size="sm" variant="outline" onClick={() => setChosen(null)}>
-                {tc("actions.cancel")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button type="button" size="sm" variant="outline" onClick={() => input.current?.click()}>
-                {current ? t("brand.replace") : t("brand.choose")}
-              </Button>
-              {current && (
+      {(editable || (current && !chosen)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {editable &&
+            (chosen ? (
+              <>
                 <PendingButton
                   type="button"
                   size="sm"
-                  variant="outline"
-                  className="text-destructive"
-                  pending={remove.isPending}
-                  onClick={() => remove.mutate()}
+                  pending={upload.isPending}
+                  onClick={() => upload.mutate(chosen.file)}
                 >
-                  {t("brand.remove")}
+                  {t("brand.upload")}
                 </PendingButton>
-              )}
-            </>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setChosen(null)}>
+                  {tc("actions.cancel")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" size="sm" variant="outline" onClick={() => input.current?.click()}>
+                  <RiUploadLine data-icon="inline-start" />
+                  {current ? t("brand.replace") : t("brand.choose")}
+                </Button>
+                {current && (
+                  <PendingButton
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    pending={remove.isPending}
+                    onClick={() => remove.mutate()}
+                  >
+                    {t("brand.remove")}
+                  </PendingButton>
+                )}
+              </>
+            ))}
+          {current && !chosen && (
+            <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+              {t("brand.logoSize", {width: current.width, height: current.height})}
+            </span>
           )}
         </div>
       )}
-    </div>
+    </FormField>
   );
 }

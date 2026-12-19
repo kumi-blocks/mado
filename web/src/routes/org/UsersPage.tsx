@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {Controller, useForm, useWatch} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -9,14 +9,16 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiGroupLine} from "@remixicon/react";
 import {toast} from "sonner";
+import {Badge} from "@/components/ui/badge";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {RadioGroup, RadioGroupItem} from "@/components/ui/radio-group";
 import {DataTable} from "@/components/data/DataTable";
+import {DateTime} from "@/components/data/DateTime";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {kagi} from "@/api/client";
 import {readData} from "@/api/problem";
@@ -24,6 +26,7 @@ import {canCall, useMe} from "@/api/session";
 import {ProfilePicker} from "./AccessPicker";
 import {providersQuery} from "@/routes/settings/queries";
 import {type User, usersQuery} from "./queries";
+import {MetaLine, PersonAvatar, RowMenu} from "./RowParts";
 
 type UserState = "enabled" | "disabled" | "locked";
 
@@ -52,23 +55,47 @@ export function SecondFactorStatus({user}: {user: User}) {
   );
 }
 
-function buildUserColumns(t: TFunction<"org">): ColumnDef<User>[] {
+function ProfileBadges({profiles}: {profiles: string[]}) {
+  const {t} = useTranslation("org");
+  if (profiles.length === 0) return <span className="text-muted-foreground">{t("team.noProfiles")}</span>;
+  const shown = profiles.slice(0, 2);
+  const rest = profiles.length - shown.length;
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {shown.map((profile) => (
+        <Badge key={profile} variant="outline" className="font-mono">
+          {profile}
+        </Badge>
+      ))}
+      {rest > 0 && (
+        <Badge variant="secondary" title={profiles.slice(2).join(", ")}>
+          {t("team.moreProfiles", {count: rest})}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
+function buildUserColumns(t: TFunction<"org">, open: (user: User) => void): ColumnDef<User>[] {
   return [
     {
       accessorKey: "username",
-      header: t("team.username"),
+      header: t("team.person"),
       enableSorting: true,
-      cell: ({row}) => (
-        <Link to="/org/users/$userId" params={{userId: row.original.user_id}} className="link">
-          {row.original.username}
-        </Link>
-      ),
-    },
-    {
-      id: "name",
-      accessorFn: (user) => user.display_name ?? "",
-      header: t("team.displayName"),
-      enableSorting: true,
+      cell: ({row}) => {
+        const user = row.original;
+        return (
+          <span className="flex items-center gap-3">
+            <PersonAvatar name={user.display_name || user.username} />
+            <span className="min-w-0">
+              <Link to="/org/users/$userId" params={{userId: user.user_id}} className="link font-medium">
+                {user.username}
+              </Link>
+              {user.display_name && <MetaLine>{user.display_name}</MetaLine>}
+            </span>
+          </span>
+        );
+      },
     },
     {
       id: "email",
@@ -81,11 +108,7 @@ function buildUserColumns(t: TFunction<"org">): ColumnDef<User>[] {
       id: "profiles",
       accessorFn: (user) => (user.profiles ?? []).join(", "),
       header: t("team.profiles"),
-      cell: ({row}) => {
-        const profiles = row.original.profiles ?? [];
-        if (profiles.length === 0) return <span className="text-muted-foreground">{t("team.noProfiles")}</span>;
-        return <span className="font-mono text-xs">{profiles.join(", ")}</span>;
-      },
+      cell: ({row}) => <ProfileBadges profiles={row.original.profiles ?? []} />,
     },
     {
       id: "mfa",
@@ -106,7 +129,22 @@ function buildUserColumns(t: TFunction<"org">): ColumnDef<User>[] {
       header: t("team.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} format="day" />,
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">{t("rowActions.open")}</span>,
+      meta: {align: "right", className: "w-10"},
+      cell: ({row}) => (
+        <RowMenu
+          name={row.original.username}
+          onOpen={() => open(row.original)}
+          copies={[
+            ...(row.original.email ? [{label: t("rowActions.copyEmail"), value: row.original.email}] : []),
+            {label: t("rowActions.copyId"), value: row.original.user_id},
+          ]}
+        />
+      ),
     },
   ];
 }
@@ -117,7 +155,11 @@ export function UsersPage() {
   const me = useMe();
   const query = useInfiniteQuery(usersQuery);
   const users = query.data?.pages.flatMap((page) => page.data ?? []) ?? [];
-  const columns = buildUserColumns(t);
+  const navigate = useNavigate();
+  const columns = buildUserColumns(
+    t,
+    (user) => void navigate({to: "/org/users/$userId", params: {userId: user.user_id}}),
+  );
 
   return (
     <>

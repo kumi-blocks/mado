@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
@@ -12,9 +12,11 @@ import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {DataTable} from "@/components/data/DataTable";
+import {DateTime} from "@/components/data/DateTime";
+import {CopyButton} from "@/components/CopyField";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {SecretReveal} from "@/components/SecretReveal";
 import {kagi} from "@/api/client";
@@ -22,33 +24,72 @@ import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {ScopePicker} from "./AccessPicker";
 import {type App, appsQuery} from "./queries";
+import {RowMenu} from "./RowParts";
 
-function buildAppColumns(t: TFunction<"org">): ColumnDef<App>[] {
+// readClientIdTail drops the tenant prefix every client ID of the organization shares, keeping the part that tells
+// the apps apart; the full ID stays in the title and the copy button.
+function readClientIdTail(clientId: string): string {
+  const dot = clientId.indexOf(".");
+  return dot < 0 ? clientId : `…${clientId.slice(dot)}`;
+}
+
+function buildAppColumns(t: TFunction<"org">, open: (app: App) => void): ColumnDef<App>[] {
   return [
     {
       accessorKey: "name",
       header: t("apps.name"),
       enableSorting: true,
       cell: ({row}) => (
-        <Link to="/org/apps/$appId" params={{appId: row.original.app_id}} className="link">
-          {row.original.name}
-        </Link>
+        <span className="flex items-center gap-3">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground">
+            <RiWindow2Line className="size-4" aria-hidden />
+          </span>
+          <Link to="/org/apps/$appId" params={{appId: row.original.app_id}} className="link font-medium">
+            {row.original.name}
+          </Link>
+        </span>
       ),
     },
-    {accessorKey: "client_id", header: t("apps.clientId"), meta: {mono: true}},
+    {
+      accessorKey: "client_id",
+      header: t("apps.clientId"),
+      cell: ({row}) => (
+        <span className="flex items-center gap-1">
+          <span title={row.original.client_id} className="max-w-80 truncate font-mono text-xs text-muted-foreground">
+            {readClientIdTail(row.original.client_id)}
+          </span>
+          <CopyButton value={row.original.client_id} label={t("apps.clientId")} />
+        </span>
+      ),
+    },
     {
       id: "scopes",
       accessorFn: (app) => (app.scopes ?? []).length,
       header: t("apps.scopes"),
       enableSorting: true,
-      meta: {align: "right"},
+      meta: {align: "right", className: "tabular-nums"},
     },
     {
       accessorKey: "created_at",
       header: t("apps.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} format="day" />,
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">{t("rowActions.open")}</span>,
+      meta: {align: "right", className: "w-10"},
+      cell: ({row}) => (
+        <RowMenu
+          name={row.original.name}
+          onOpen={() => open(row.original)}
+          copies={[
+            {label: t("rowActions.copyClientId"), value: row.original.client_id},
+            {label: t("rowActions.copyId"), value: row.original.app_id},
+          ]}
+        />
+      ),
     },
   ];
 }
@@ -61,7 +102,8 @@ export function AppsPage() {
   const query = useInfiniteQuery(appsQuery);
   const apps = query.data?.pages.flatMap((page) => page.data ?? []) ?? [];
   const creates = canCall(me, "kagi.createApp");
-  const columns = buildAppColumns(t);
+  const navigate = useNavigate();
+  const columns = buildAppColumns(t, (app) => void navigate({to: "/org/apps/$appId", params: {appId: app.app_id}}));
 
   return (
     <>
