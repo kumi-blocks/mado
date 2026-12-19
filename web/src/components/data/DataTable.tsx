@@ -24,7 +24,7 @@ import {
 } from "@remixicon/react";
 import {cn} from "cn";
 import {Button} from "@/components/ui/button";
-import {Input} from "@/components/ui/input";
+import {InputGroup, InputGroupAddon, InputGroupInput} from "@/components/ui/input-group";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
@@ -148,12 +148,11 @@ export function DataTable<T>({
       {showToolbar && (
         <div className="flex flex-wrap items-center gap-2">
           {search && (
-            <div className="relative w-full sm:w-72">
-              <RiSearchLine
-                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
+            <InputGroup className="w-full sm:w-72">
+              <InputGroupAddon>
+                <RiSearchLine aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
                 type="search"
                 value={query}
                 onChange={(event) => {
@@ -162,9 +161,8 @@ export function DataTable<T>({
                 }}
                 placeholder={search.placeholder}
                 aria-label={search.placeholder}
-                className="pl-8"
               />
-            </div>
+            </InputGroup>
           )}
           {filters.map((filter) => {
             const chosen = columnFilters.find((f) => f.id === filter.columnId)?.value;
@@ -207,9 +205,9 @@ export function DataTable<T>({
           {toolbar && <div className="ml-auto flex flex-wrap items-center gap-2">{toolbar}</div>}
         </div>
       )}
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="overflow-hidden rounded-xl border bg-card">
         <Table aria-label={label}>
-          <TableHeader className="bg-muted/60">
+          <TableHeader className="bg-muted/40">
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id} className="hover:bg-transparent">
                 {group.headers.map((header) => {
@@ -223,7 +221,7 @@ export function DataTable<T>({
                       key={header.id}
                       aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                       className={cn(
-                        "h-8 px-3 text-xs font-medium text-muted-foreground",
+                        "h-9 px-3 text-xs font-medium text-muted-foreground",
                         meta?.align === "right" && "text-right",
                         meta?.className,
                       )}
@@ -302,7 +300,7 @@ export function DataTable<T>({
                       <TableCell
                         key={cell.id}
                         className={cn(
-                          "h-9 px-3 py-1.5",
+                          "h-10 px-3 py-2",
                           meta?.align === "right" && "text-right tabular-nums",
                           meta?.mono && "font-mono text-[13px]",
                           meta?.className,

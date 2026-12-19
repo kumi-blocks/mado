@@ -13,6 +13,7 @@ import {
   RiSmartphoneLine,
 } from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
+import {useCopy} from "@/hooks/use-copy";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Separator} from "@/components/ui/separator";
@@ -674,12 +675,8 @@ function PasscodeField({
 
 function RecoveryCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   const {t} = useTranslation("signIn");
-  const [copied, setCopied] = useState(false);
-  const copy = () =>
-    void navigator.clipboard.writeText(codes.join("\n")).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    });
+  const {copied, copy: copyText} = useCopy(2000);
+  const copy = () => copyText(codes.join("\n"));
   return (
     <div className="grid gap-4">
       <Alert>
