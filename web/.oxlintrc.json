@@ -9,7 +9,7 @@
     "browser": true,
     "es2024": true
   },
-  "ignorePatterns": ["dist", "src/api/schema", "src/components/ui"],
+  "ignorePatterns": ["dist", "src/api/schema", "src/components/ui", ".agents", ".claude"],
   "rules": {
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",

@@ -2,7 +2,7 @@ import {useNavigate, useSearch} from "@tanstack/react-router";
 import {isSettingsSection, type SettingsSectionKey} from "@/lib/nav";
 
 // The Settings dialog lives in the URL as ?settings=<section>, on any page, so a link, a reload and the sign-in a
-// step-up asks for all come back to it (DESIGN.md, shell and navigation).
+// step-up asks for all come back to it.
 
 export function useSettingsSection(): SettingsSectionKey | undefined {
   const search: {settings?: unknown} = useSearch({strict: false});

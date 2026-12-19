@@ -56,7 +56,7 @@ import {SettingsDialog} from "@/components/layout/SettingsDialog";
 import {useOpenSettings} from "@/components/layout/settingsLink";
 
 // AppShell is the frame of every signed-in page: the sidebar with the daily work, the top bar with the page's
-// place, "Go to" and Settings, and the Settings dialog (DESIGN.md, shell and navigation).
+// place, "Go to" and Settings, and the Settings dialog.
 export function AppShell({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const [commandOpen, setCommandOpen] = useState(false);

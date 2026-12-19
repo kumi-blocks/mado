@@ -68,7 +68,7 @@ export const securityOperations = [
 ];
 
 // The main menu holds the daily work: the products, the access to them and, for Kumi's operators, the tenants.
-// What is configured once and rarely changed lives in the Settings dialog (DESIGN.md, shell and navigation).
+// What is configured once and rarely changed lives in the Settings dialog.
 // The operations come from contract ∩ installed ∩ scopes (ADR 24, section 8).
 const sections: NavSection[] = [
   {

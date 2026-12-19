@@ -73,8 +73,6 @@ O `kumi-runtime` lê `config/<KUMI_ENV>.env`. Os valores do chart sobrescrevem o
 | `MADO_SIGN_IN_RATE_PER_MINUTE` | `120` | pedidos de login por minuto por endereço. `0` desliga |
 | `MADO_SWEEP_EVERY` | `5m` | ciclo da limpeza de sessões |
 
-O desenho visual da SPA está em `web/DESIGN.md`.
-
 ## ADRs
 
 - [24: Mado, o console web da Kumi](https://github.com/kumi-blocks/architecture/blob/develop/adr/24-mado-console-web.md)

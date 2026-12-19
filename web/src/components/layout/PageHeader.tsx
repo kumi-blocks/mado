@@ -10,7 +10,7 @@ interface PageHeaderProps {
   actions?: ReactNode;
 }
 
-// PageHeader opens every page: where it comes from, what it is, its state and its actions (DESIGN.md, part 3).
+// PageHeader opens every page: where it comes from, what it is, its state and its actions.
 export function PageHeader({title, subtitle, back, badges, actions}: PageHeaderProps) {
   return (
     <header className="mb-6 flex flex-col gap-3">

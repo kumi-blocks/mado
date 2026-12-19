@@ -26,7 +26,7 @@ function leavesForLogin(error: unknown): boolean {
 }
 
 // ProblemAlert shows a problem where it happened: in place of what failed to load, or at the top of the form or
-// confirmation whose action failed (DESIGN.md, part 3).
+// confirmation whose action failed.
 export function ProblemAlert({error, onRetry, className}: {error: unknown; onRetry?: () => void; className?: string}) {
   const {t} = useTranslation();
   if (!error || leavesForLogin(error)) return null;

@@ -34,7 +34,7 @@ interface FormDialogProps {
 }
 
 // FormDialog is every create and short edit form: fields stacked, the request's problem on top, Cancel and the
-// action named for what it does (DESIGN.md, part 3).
+// action named for what it does.
 export function FormDialog({
   label,
   description,

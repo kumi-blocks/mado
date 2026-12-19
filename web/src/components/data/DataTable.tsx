@@ -67,7 +67,7 @@ function matchesFilter<T>(row: Row<T>, columnId: string, value: unknown): boolea
 }
 
 // DataTable is every list of the console: sortable columns, a search over the loaded rows, filters for the
-// columns with few values, pages, and the server's next cursor page past the last loaded row (DESIGN.md, part 3).
+// columns with few values, pages, and the server's next cursor page past the last loaded row.
 // Columns sort only with enableSorting: true.
 export function DataTable<T>({
   label,

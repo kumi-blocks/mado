@@ -57,7 +57,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Kumi tokens: ledger paper and indigo ink (DESIGN.md, part 3). */
+/* Kumi tokens: ledger paper and indigo ink. */
 :root {
   --background: #f6f7f9;
   --foreground: #172033;

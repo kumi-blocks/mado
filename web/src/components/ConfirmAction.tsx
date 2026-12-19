@@ -34,7 +34,7 @@ interface ConfirmActionProps {
 }
 
 // ConfirmAction asks before an action that cannot be undone, or that changes access or money. The question says
-// what happens; a failure shows inside and the confirmation stays open (DESIGN.md, part 3).
+// what happens; a failure shows inside and the confirmation stays open.
 export function ConfirmAction({
   label,
   title,

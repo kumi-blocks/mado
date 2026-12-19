@@ -11,7 +11,7 @@ interface EmptyStateProps {
   className?: string;
 }
 
-// EmptyState says what belongs here, why there is none yet and how to start (DESIGN.md, part 3).
+// EmptyState says what belongs here, why there is none yet and how to start.
 export function EmptyState({title, description, icon: Icon = Inbox, action, className}: EmptyStateProps) {
   return (
     <Empty className={className ?? "py-10"}>
