@@ -70,3 +70,25 @@ export function eventsQuery(type: string) {
     getNextPageParam: (last) => (last.has_more ? last.next_cursor : undefined),
   });
 }
+
+export type DeliveryAttempt = components["schemas"]["DeliveryAttempt"];
+
+export function deliveryQuery(subscriptionId: string, deliveryId: string) {
+  return queryOptions({
+    queryKey: ["nagare", "deliveries", subscriptionId, "detail", deliveryId],
+    queryFn: () =>
+      readData(
+        nagare.GET("/nagare/v1/subscriptions/{subscription_id}/deliveries/{delivery_id}", {
+          params: {path: {subscription_id: subscriptionId, delivery_id: deliveryId}},
+        }),
+      ),
+  });
+}
+
+export function eventQuery(eventId: string) {
+  return queryOptions({
+    queryKey: ["nagare", "event", eventId],
+    queryFn: () => readData(nagare.GET("/nagare/v1/events/{event_id}", {params: {path: {event_id: eventId}}})),
+    staleTime: 10 * 60_000,
+  });
+}

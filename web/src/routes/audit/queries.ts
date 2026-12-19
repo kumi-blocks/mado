@@ -14,6 +14,7 @@ export type ExportFormat = Export["format"];
 export interface EntryFilter {
   kind?: "change" | "access";
   result?: "success" | "failure";
+  source?: string;
   actor?: string;
   action?: string;
   from?: string;

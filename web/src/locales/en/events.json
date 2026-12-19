@@ -53,7 +53,18 @@
     "editHint": "Changes apply to the next deliveries.",
     "saveChanges": "Save changes",
     "moreTypes": "+{{count}} more",
-    "summary": "Summary"
+    "summary": "Summary",
+    "newHint": "Kumi signs each delivery with a secret shown once, after you add the webhook.",
+    "pickAll": "Select all",
+    "pickNone": "Clear",
+    "copied": "Copied to the clipboard",
+    "open": "Open webhook",
+    "copyURL": "Copy URL",
+    "copyID": "Copy webhook ID",
+    "actions": "Actions",
+    "actionsFor": "Actions for {{url}}",
+    "more": "More actions",
+    "editAction": "Edit"
   },
   "deliveries": {
     "title": "Deliveries",
@@ -69,18 +80,41 @@
     "dead": "Dead",
     "all": "All",
     "retry": "Retry",
-    "retryLabel": "Retry the delivery of {{type}}",
     "retried": "Delivery queued again",
     "replay": "Replay dead deliveries",
     "replayHint": "Queues again every dead delivery created in this period.",
     "since": "From",
     "until": "To",
-    "rangeError": "The end must come after the start",
+    "rangeError": "Pick the days to replay",
     "replayed": "{{count}} deliveries queued again",
     "empty": "No deliveries yet",
     "emptyHint": "Deliveries appear here when an event of the picked types happens.",
     "emptyStatus": "No deliveries with this status",
-    "emptyStatusHint": "Pick another status, or All, to see the other deliveries."
+    "emptyStatusHint": "Pick another status, or All, to see the other deliveries.",
+    "open": "Open the delivery of {{type}}",
+    "view": "View details",
+    "actions": "Actions",
+    "actionsFor": "Actions for the delivery of {{type}}",
+    "id": "Delivery ID",
+    "deliveredAt": "Delivered",
+    "nextAttempt": "Next attempt",
+    "attemptsTitle": "Attempts",
+    "noAttempts": "No attempt yet.",
+    "noResponse": "No response",
+    "duration": "{{ms}} ms",
+    "payload": "Payload",
+    "sheetHint": "Delivery created {{time}}",
+    "replaySubmit": "Replay",
+    "period": "Period",
+    "windows": {
+      "1h": "Last hour",
+      "24h": "24 hours",
+      "7d": "7 days",
+      "custom": "Custom"
+    },
+    "windowHint": "Counted back from now.",
+    "days": "Days",
+    "daysHint": "Whole days, from the start of the first to the end of the last."
   },
   "events": {
     "title": "Event stream",
@@ -105,6 +139,28 @@
     "subscription": "Webhook",
     "pickSubscription": "Pick a webhook",
     "noSubscriptions": "There is no webhook to deliver to. Add one in Webhooks.",
-    "redelivered": "Event queued for delivery"
+    "redelivered": "Event queued for delivery",
+    "seq": "Sequence",
+    "subscriptionHint": "Only webhooks that receive this event type are listed."
+  },
+  "products": {
+    "kura": "Ledger",
+    "kagi": "Identity and access",
+    "kanri": "Control plane",
+    "nagare": "Webhooks",
+    "kiroku": "Audit"
+  },
+  "health": {
+    "title": "Delivery health",
+    "rate": "Success rate",
+    "window_one": "Over the last {{count}} delivery",
+    "window_other": "Over the last {{count}} deliveries",
+    "lastDelivered": "Last delivered",
+    "lastDeliveredHint": "Most recent successful delivery",
+    "pending": "Pending",
+    "pendingHint": "Waiting for an attempt or a retry",
+    "dead": "Dead",
+    "deadHint": "Gave up after every retry",
+    "failing": "Failing"
   }
 }
