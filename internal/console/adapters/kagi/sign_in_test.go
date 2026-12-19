@@ -54,7 +54,7 @@ func startSignInAPI(t *testing.T, answer func(path string) (int, any)) (*Client,
 		_ = json.NewEncoder(w).Encode(body)
 	}))
 	t.Cleanup(server.Close)
-	client = NewClient(Config{Issuer: server.URL, ClientRing: "mado-client"}, "https://console.test", k.Signer(), clock.System())
+	client = NewClient(Config{Issuer: server.URL, ClientRing: "mado-client"}, "https://console.test", server.URL, k.Signer(), clock.System())
 	if err := client.EnsureClientKey(context.Background()); err != nil {
 		t.Fatal(err)
 	}

@@ -300,7 +300,7 @@ func startE2EConsole(ctx context.Context, t *testing.T, listener net.Listener, o
 	t.Cleanup(pool.Close)
 	keys, _ := keystest.NewKeys(t, "mado-sessions")
 	store := sessionspg.NewStore(pgtx.New(pool), keys.Cipher())
-	identity := kagi.NewClient(kagi.Config{Issuer: k.url, ClientRing: "mado-client"}, origin, keys.Signer(), clock.System())
+	identity := kagi.NewClient(kagi.Config{Issuer: k.url, ClientRing: "mado-client"}, origin, k.url, keys.Signer(), clock.System())
 	if err = identity.EnsureClientKey(ctx); err != nil {
 		t.Fatal(err)
 	}

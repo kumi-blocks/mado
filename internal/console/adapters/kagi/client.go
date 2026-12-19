@@ -76,11 +76,40 @@ type discovery struct {
 var _ domain.IdentityProvider = (*Client)(nil)
 
 // NewClient builds the client; publicOrigin is the console's own origin, whose /bff/callback is the fixed
-// redirect_uri of the console app the codes of Kagi's sign-in API are issued for (ADR 30, point 5).
-func NewClient(cfg Config, publicOrigin string, signer keys.Signer, c clock.Clock) *Client {
+// redirect_uri of the console app the codes of Kagi's sign-in API are issued for (ADR 30, point 5). upstreamURL is
+// where the console reaches Kagi inside the installation: a request to the issuer's origin goes there instead, with
+// the issuer's Host, so the URLs Kagi advertises, signs and checks (iss, aud, the DPoP htu) stay the public ones.
+func NewClient(cfg Config, publicOrigin, upstreamURL string, signer keys.Signer, c clock.Clock) *Client {
 	origin := strings.TrimSuffix(publicOrigin, "/")
-	return &Client{issuer: strings.TrimSuffix(cfg.Issuer, "/"), redirectURI: origin + "/bff/callback", ring: cfg.ClientRing,
-		signer: signer, http: &http.Client{Timeout: requestTimeout}, clock: c}
+	issuer := strings.TrimSuffix(cfg.Issuer, "/")
+	return &Client{issuer: issuer, redirectURI: origin + "/bff/callback", ring: cfg.ClientRing, signer: signer,
+		http: &http.Client{Timeout: requestTimeout, Transport: newUpstreamTransport(issuer, upstreamURL)}, clock: c}
+}
+
+// upstreamTransport sends the requests addressed to the issuer's origin to Kagi's upstream origin.
+type upstreamTransport struct {
+	issuer   *url.URL
+	upstream *url.URL
+	base     http.RoundTripper
+}
+
+func newUpstreamTransport(issuer, upstreamURL string) http.RoundTripper {
+	from, errFrom := url.Parse(issuer)
+	to, errTo := url.Parse(upstreamURL)
+	if upstreamURL == "" || errFrom != nil || errTo != nil || to.Host == "" || (from.Scheme == to.Scheme && from.Host == to.Host) {
+		return http.DefaultTransport
+	}
+	return &upstreamTransport{issuer: from, upstream: to, base: http.DefaultTransport}
+}
+
+func (t *upstreamTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Scheme != t.issuer.Scheme || req.URL.Host != t.issuer.Host {
+		return t.base.RoundTrip(req)
+	}
+	routed := req.Clone(req.Context())
+	routed.URL.Scheme, routed.URL.Host = t.upstream.Scheme, t.upstream.Host
+	routed.Host = req.URL.Host
+	return t.base.RoundTrip(routed)
 }
 
 // EnsureClientKey creates the signing ring of the console on its first start.

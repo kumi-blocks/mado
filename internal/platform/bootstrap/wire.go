@@ -200,7 +200,7 @@ func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store
 	if err != nil {
 		return err
 	}
-	identity := kagi.NewClient(cfg.Kagi, cfg.PublicOrigin, signer, clock.System())
+	identity := kagi.NewClient(cfg.Kagi, cfg.PublicOrigin, cfg.KagiURL, signer, clock.System())
 	if err = identity.EnsureClientKey(ctx); err != nil {
 		return err
 	}

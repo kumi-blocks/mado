@@ -88,7 +88,7 @@ func newHarness(t *testing.T) *harness {
 	var product *httptest.Server
 	product = httptest.NewServer(newFakeProduct(t, func() string { return product.URL }))
 	t.Cleanup(product.Close)
-	identity := kagi.NewClient(kagi.Config{Issuer: h.kagi.URL(), ClientRing: "mado-client"}, h.mado.URL, k.Signer(), clock.System())
+	identity := kagi.NewClient(kagi.Config{Issuer: h.kagi.URL(), ClientRing: "mado-client"}, h.mado.URL, h.kagi.URL(), k.Signer(), clock.System())
 	if err = identity.EnsureClientKey(ctx); err != nil {
 		t.Fatal(err)
 	}
