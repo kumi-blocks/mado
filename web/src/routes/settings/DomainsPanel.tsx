@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {Globe, RefreshCw} from "lucide-react";
+import {RiGlobalLine, RiRefreshLine} from "@remixicon/react";
 import {toast} from "sonner";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
@@ -114,7 +114,7 @@ function VerifyButton({domain}: {domain: IdentityDomain}) {
   });
   return (
     <PendingButton variant="outline" size="sm" pending={verify.isPending} onClick={() => verify.mutate()}>
-      {!verify.isPending && <RefreshCw />}
+      {!verify.isPending && <RiRefreshLine />}
       {t("domains.verify")}
     </PendingButton>
   );
@@ -150,7 +150,7 @@ export function DomainsPanel() {
         error={error}
         onRetry={() => void refetch()}
         getRowId={(domain) => domain.domain}
-        empty={<EmptyState icon={Globe} title={t("domains.empty")} description={t("domains.emptyHint")} />}
+        empty={<EmptyState icon={RiGlobalLine} title={t("domains.empty")} description={t("domains.emptyHint")} />}
       />
     </Section>
   );

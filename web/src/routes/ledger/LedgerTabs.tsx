@@ -4,7 +4,7 @@ import {Link, useNavigate} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {CalendarCheck, CalendarClock, Plus, Route as RouteIcon} from "lucide-react";
+import {RiAddLine, RiCalendarCheckLine, RiCalendarScheduleLine, RiRouteLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -109,13 +109,13 @@ export function RoutesTab({ledgerId}: {ledgerId: string}) {
       fetchNextPage={fetchNextPage}
       empty={
         <EmptyState
-          icon={RouteIcon}
+          icon={RiRouteLine}
           title={t("routes.empty")}
           description={t("routes.emptyHint")}
           action={
             creatable && (
               <Button variant="outline" onClick={() => setCreating(true)}>
-                <Plus />
+                <RiAddLine />
                 {t("routes.new")}
               </Button>
             )
@@ -298,7 +298,9 @@ export function ScheduledTab({ledgerId}: {ledgerId: string}) {
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}
-      empty={<EmptyState icon={CalendarClock} title={t("scheduled.empty")} description={t("scheduled.emptyHint")} />}
+      empty={
+        <EmptyState icon={RiCalendarScheduleLine} title={t("scheduled.empty")} description={t("scheduled.emptyHint")} />
+      }
     />
   );
 }
@@ -367,7 +369,7 @@ export function ClosesTab({ledgerId}: {ledgerId: string}) {
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}
-      empty={<EmptyState icon={CalendarCheck} title={t("closes.empty")} description={t("closes.emptyHint")} />}
+      empty={<EmptyState icon={RiCalendarCheckLine} title={t("closes.empty")} description={t("closes.emptyHint")} />}
     />
   );
 }

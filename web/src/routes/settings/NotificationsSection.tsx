@@ -2,9 +2,9 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
-import {SendIcon, Trash2Icon} from "lucide-react";
+import {RiDeleteBinLine, RiSendPlaneLine} from "@remixicon/react";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
 import {ConfirmAction} from "@/components/ConfirmAction";
@@ -182,6 +182,7 @@ function EmailForm({provider}: {provider: EmailProvider | null}) {
         </Field>
         <Field id="email-tls" label={t("notifications.tls")}>
           <Select
+            items={tlsModes.map((mode) => ({value: mode, label: t(`notifications.tlsModes.${mode}`)}))}
             value={draft.tls}
             disabled={!editable}
             onValueChange={(value) => change({tls: tlsModes.find((mode) => mode === value) ?? "starttls"})}
@@ -190,11 +191,13 @@ function EmailForm({provider}: {provider: EmailProvider | null}) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {tlsModes.map((mode) => (
-                <SelectItem key={mode} value={mode}>
-                  {t(`notifications.tlsModes.${mode}`)}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {tlsModes.map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {t(`notifications.tlsModes.${mode}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -253,7 +256,7 @@ function EmailForm({provider}: {provider: EmailProvider | null}) {
           {provider && (
             <ConfirmAction
               destructive
-              icon={<Trash2Icon />}
+              icon={<RiDeleteBinLine />}
               label={t("notifications.emailDelete")}
               title={t("notifications.emailDeleteTitle")}
               description={t("notifications.emailDeleteHint")}
@@ -391,6 +394,7 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
         </Field>
         <Field id="sms-method" label={t("notifications.method")}>
           <Select
+            items={smsMethods.map((method) => ({value: method, label: method}))}
             value={draft.method}
             disabled={!editable}
             onValueChange={(value) => change({method: smsMethods.find((method) => method === value) ?? "POST"})}
@@ -399,11 +403,13 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {smsMethods.map((method) => (
-                <SelectItem key={method} value={method} className="font-mono">
-                  {method}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {smsMethods.map((method) => (
+                  <SelectItem key={method} value={method} className="font-mono">
+                    {method}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -411,6 +417,7 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
       <div className="grid gap-4 sm:grid-cols-3">
         <Field id="sms-content-type" label={t("notifications.contentType")}>
           <Select
+            items={contentTypes.map((type) => ({value: type, label: type}))}
             value={draft.contentType}
             disabled={!editable}
             onValueChange={(value) =>
@@ -421,11 +428,13 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {contentTypes.map((type) => (
-                <SelectItem key={type} value={type} className="font-mono">
-                  {type}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {contentTypes.map((type) => (
+                  <SelectItem key={type} value={type} className="font-mono">
+                    {type}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -494,7 +503,7 @@ function SmsForm({provider}: {provider: SmsProvider | null}) {
           {provider && (
             <ConfirmAction
               destructive
-              icon={<Trash2Icon />}
+              icon={<RiDeleteBinLine />}
               label={t("notifications.smsDelete")}
               title={t("notifications.smsDeleteTitle")}
               description={t("notifications.smsDeleteHint")}
@@ -529,7 +538,7 @@ function TestMessageDialog({channel}: {channel: MessagingChannel}) {
     <FormDialog
       label={t("notifications.test")}
       description={channel === "email" ? t("notifications.testEmailHint") : t("notifications.testSmsHint")}
-      icon={<SendIcon />}
+      icon={<RiSendPlaneLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {

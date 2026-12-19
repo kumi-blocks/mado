@@ -3,11 +3,11 @@ import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-que
 import {useNavigate} from "@tanstack/react-router";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Plus, Trash2Icon} from "lucide-react";
+import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {StepUpNotice} from "@/components/StepUpNotice";
@@ -271,7 +271,7 @@ export function TransactionDialog({ledgerId, scheduled = false}: {ledgerId: stri
             size="sm"
             onClick={() => setDrafts((current) => [...current, buildLeg("debit")])}
           >
-            <Plus />
+            <RiAddLine />
             {t("transactions.addLeg")}
           </Button>
           {totals.length > 0 && <LegTotals totals={totals} assets={assets} />}
@@ -337,36 +337,52 @@ function LegRow({index, draft, accounts, assets, errors, canRemove, onChange, on
       <legend className="sr-only">{t("transactions.leg", {number: index + 1})}</legend>
       <div className="col-span-2 sm:col-span-1">
         <Field id={`${prefix}-account`} label={t("transactions.account")} error={errors?.account}>
-          <Select value={draft.accountId} onValueChange={(accountId) => onChange({accountId})}>
+          <Select
+            items={accounts.map((account) => ({value: account.id, label: `${account.name} (${account.alias})`}))}
+            value={draft.accountId}
+            onValueChange={(accountId) => onChange({accountId: accountId ?? ""})}
+          >
             <SelectTrigger id={`${prefix}-account`} className="w-full">
               <SelectValue placeholder={t("transactions.pickAccount")} />
             </SelectTrigger>
             <SelectContent>
-              {accounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {`${account.name} (${account.alias})`}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {`${account.name} (${account.alias})`}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
       </div>
       <Field id={`${prefix}-asset`} label={t("transactions.asset")} error={errors?.asset}>
-        <Select value={draft.asset} onValueChange={(asset) => onChange({asset})}>
+        <Select
+          items={assets.map((asset) => ({value: asset.code, label: asset.code}))}
+          value={draft.asset}
+          onValueChange={(asset) => onChange({asset: asset ?? ""})}
+        >
           <SelectTrigger id={`${prefix}-asset`} className="w-full">
             <SelectValue placeholder={t("transactions.pickAsset")} />
           </SelectTrigger>
           <SelectContent>
-            {assets.map((asset) => (
-              <SelectItem key={asset.code} value={asset.code}>
-                {asset.code}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {assets.map((asset) => (
+                <SelectItem key={asset.code} value={asset.code}>
+                  {asset.code}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
       <Field id={`${prefix}-direction`} label={t("transactions.direction")}>
         <Select
+          items={[
+            {value: "debit", label: t("accounts.debit")},
+            {value: "credit", label: t("accounts.credit")},
+          ]}
           value={draft.direction}
           onValueChange={(direction) => onChange({direction: direction === "credit" ? "credit" : "debit"})}
         >
@@ -374,8 +390,10 @@ function LegRow({index, draft, accounts, assets, errors, canRemove, onChange, on
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
-            <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
+              <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -400,7 +418,7 @@ function LegRow({index, draft, accounts, assets, errors, canRemove, onChange, on
         onClick={onRemove}
         className="self-end justify-self-end sm:mt-6 sm:self-start"
       >
-        <Trash2Icon />
+        <RiDeleteBinLine />
       </Button>
     </fieldset>
   );

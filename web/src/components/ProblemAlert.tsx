@@ -1,6 +1,6 @@
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {OctagonX, RotateCw} from "lucide-react";
+import {RiProhibitedLine, RiRestartLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
@@ -33,7 +33,7 @@ export function ProblemAlert({error, onRetry, className}: {error: unknown; onRet
   const traceId = error instanceof ApiError ? error.traceId : "";
   return (
     <Alert variant="destructive" role="alert" className={className}>
-      <OctagonX className="size-4" />
+      <RiProhibitedLine className="size-4" />
       <AlertTitle className="line-clamp-none">{translateProblem(error, t)}</AlertTitle>
       {(traceId || onRetry) && (
         <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -45,7 +45,7 @@ export function ProblemAlert({error, onRetry, className}: {error: unknown; onRet
           )}
           {onRetry && (
             <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-              <RotateCw />
+              <RiRestartLine />
               {t("actions.retry")}
             </Button>
           )}

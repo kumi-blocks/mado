@@ -5,20 +5,20 @@ import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {
-  CheckCheckIcon,
-  ClockIcon,
-  FileSignatureIcon,
-  PackageIcon,
-  PauseIcon,
-  PlayIcon,
-  ShieldCheckIcon,
-  UserPlusIcon,
-  XCircleIcon,
-} from "lucide-react";
+  RiBox3Line,
+  RiCheckDoubleLine,
+  RiCloseCircleLine,
+  RiPauseLine,
+  RiPlayLine,
+  RiQuillPenLine,
+  RiShieldCheckLine,
+  RiTimeLine,
+  RiUserAddLine,
+} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
 import {DataTable} from "@/components/data/DataTable";
@@ -150,11 +150,7 @@ export function TenantPage() {
             isPending={false}
             getRowId={(row) => row.name}
             empty={
-              <EmptyState
-                icon={PackageIcon}
-                title={t("tenants.noProducts")}
-                description={t("tenants.noProductsHint")}
-              />
+              <EmptyState icon={RiBox3Line} title={t("tenants.noProducts")} description={t("tenants.noProductsHint")} />
             }
           />
         </Section>
@@ -163,11 +159,14 @@ export function TenantPage() {
             title={t("tenants.people")}
             description={t("tenants.peopleHint")}
             actions={
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/ops/people" search={{tenant: data.id}}>
-                  <UserPlusIcon />
-                  {t("people.add")}
-                </Link>
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link to="/ops/people" search={{tenant: data.id}} />}
+              >
+                <RiUserAddLine />
+                {t("people.add")}
               </Button>
             }
           >
@@ -293,7 +292,7 @@ function Lifecycle({
     <Section title={t("tenants.lifecycle")} description={t("tenants.lifecycleHint")}>
       {!me.mfa && (
         <Alert>
-          <ShieldCheckIcon />
+          <RiShieldCheckLine />
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {t("tenants.lifecycleMfa")}
             <Button size="sm" variant="outline" onClick={() => signInAgain(readCurrentPath())}>
@@ -320,7 +319,7 @@ function Lifecycle({
             notice={
               closeRequest && (
                 <Alert>
-                  <ClockIcon />
+                  <RiTimeLine />
                   <AlertDescription>
                     {t("tenants.closeRequested", {expires: formatDate(closeRequest.expires_at)})}
                   </AlertDescription>
@@ -332,7 +331,7 @@ function Lifecycle({
             {canApproveClose && (
               <ConfirmAction
                 destructive
-                icon={<CheckCheckIcon />}
+                icon={<RiCheckDoubleLine />}
                 label={t("tenants.approveClose")}
                 title={t("tenants.approveCloseTitle", {name: tenant.name})}
                 description={t("tenants.approveCloseHint")}
@@ -373,7 +372,7 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
     <FormDialog
       label={t("tenants.suspend")}
       description={t("tenants.suspendHint")}
-      icon={<PauseIcon />}
+      icon={<RiPauseLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -389,6 +388,7 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
     >
       <Field id="suspend-reason" label={t("tenants.reason")}>
         <Select
+          items={suspendReasons.map((r) => ({value: r, label: t(`tenants.${r}`)}))}
           value={reason}
           onValueChange={(value) => setReason(suspendReasons.find((r) => r === value) ?? "request")}
         >
@@ -396,11 +396,13 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {suspendReasons.map((r) => (
-              <SelectItem key={r} value={r}>
-                {t(`tenants.${r}`)}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {suspendReasons.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {t(`tenants.${r}`)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -435,7 +437,7 @@ function ReactivateDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Te
     <FormDialog
       label={t("tenants.reactivate")}
       description={t("tenants.reactivateHint")}
-      icon={<PlayIcon />}
+      icon={<RiPlayLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -488,7 +490,7 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
     <FormDialog
       label={t("tenants.requestClose")}
       description={t("tenants.requestCloseHint")}
-      icon={<XCircleIcon />}
+      icon={<RiCloseCircleLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -544,7 +546,7 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
     <FormDialog
       label={t("tenants.changeContract")}
       description={t("tenants.changeContractHint")}
-      icon={<FileSignatureIcon />}
+      icon={<RiQuillPenLine />}
       triggerVariant="outline"
       triggerSize="sm"
       open={open}

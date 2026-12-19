@@ -1,6 +1,6 @@
 import type {ReactNode} from "react";
 import {Link, type LinkProps} from "@tanstack/react-router";
-import {ChevronLeft} from "lucide-react";
+import {RiArrowLeftSLine} from "@remixicon/react";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -36,7 +36,7 @@ export function BackLink({label, ...link}: Pick<LinkProps, "to" | "params" | "se
       {...link}
       className="-ml-1 inline-flex w-fit items-center gap-1 rounded-md px-1 text-sm text-muted-foreground hover:text-foreground"
     >
-      <ChevronLeft className="size-4" aria-hidden />
+      <RiArrowLeftSLine className="size-4" aria-hidden />
       {label}
     </Link>
   );

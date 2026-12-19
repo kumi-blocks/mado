@@ -1,6 +1,6 @@
 import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {ChevronRight} from "lucide-react";
+import {RiArrowRightSLine} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {CopyField} from "@/components/CopyField";
@@ -42,7 +42,7 @@ export function OverviewPage() {
               me.area === "tenant" && (
                 <Button variant="ghost" size="sm" onClick={() => openSettings("products")}>
                   {t("settings.products")}
-                  <ChevronRight />
+                  <RiArrowRightSLine />
                 </Button>
               )
             }

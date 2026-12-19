@@ -1,6 +1,6 @@
 import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {ShieldCheckIcon} from "lucide-react";
+import {RiShieldCheckLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
@@ -113,7 +113,7 @@ export function MoneyStepUp({label}: {label: string}) {
   if (me.mfa || !me.mfa_required) return null;
   return (
     <Button variant="outline" title={t("transactions.stepUpHint")} onClick={() => signInAgain(readCurrentPath())}>
-      <ShieldCheckIcon />
+      <RiShieldCheckLine />
       {label}
     </Button>
   );

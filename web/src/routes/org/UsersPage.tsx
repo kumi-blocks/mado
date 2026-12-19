@@ -7,7 +7,7 @@ import {z} from "zod";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Users} from "lucide-react";
+import {RiGroupLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
@@ -164,7 +164,7 @@ export function UsersPage() {
         hasNextPage={query.hasNextPage}
         isFetchingNextPage={query.isFetchingNextPage}
         fetchNextPage={query.fetchNextPage}
-        empty={<EmptyState icon={Users} title={t("team.empty")} description={t("team.emptyHint")} />}
+        empty={<EmptyState icon={RiGroupLine} title={t("team.empty")} description={t("team.emptyHint")} />}
       />
     </>
   );

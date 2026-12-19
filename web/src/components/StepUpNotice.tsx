@@ -1,5 +1,5 @@
 import {useTranslation} from "react-i18next";
-import {ShieldCheck} from "lucide-react";
+import {RiShieldCheckLine} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {useAsksForStepUp} from "@/lib/stepUp";
 
@@ -9,7 +9,7 @@ export function StepUpNotice({operation}: {operation: string}) {
   if (!useAsksForStepUp(operation)) return null;
   return (
     <Alert>
-      <ShieldCheck className="size-4" />
+      <RiShieldCheckLine className="size-4" />
       <AlertDescription>{t("stepUp.notice")}</AlertDescription>
     </Alert>
   );

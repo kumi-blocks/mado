@@ -97,8 +97,11 @@ describe("the profiles", () => {
     });
     renderAt("/org/new-profile", admin);
     const reverse = await screen.findByRole("checkbox", {name: "kura:transactions:reverse"});
-    expect(reverse).toBeDisabled();
-    expect(screen.getByRole("checkbox", {name: "kura:transactions:write"})).toBeEnabled();
+    expect(reverse).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("checkbox", {name: "kura:transactions:write"})).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     const ledger = screen.getByRole("region", {name: "Ledger"});
     expect(within(ledger).getByText("Transactions").closest("td")).toHaveTextContent("kura:transactions");
     expect(within(screen.getByRole("region", {name: "Access"})).getByText("Users")).toBeInTheDocument();
@@ -106,7 +109,7 @@ describe("the profiles", () => {
     expect(screen.getAllByTitle("Moves money").length).toBeGreaterThan(0);
     const baseline = screen.getByRole("checkbox", {name: "kanri:tenant:read"});
     expect(baseline).toBeChecked();
-    expect(baseline).toBeDisabled();
+    expect(baseline).toHaveAttribute("aria-disabled", "true");
     expect(baseline.closest("label")).toHaveAttribute("title", "Can kanri:tenant:read — every person has it");
 
     const user = userEvent.setup();
@@ -189,7 +192,7 @@ describe("the profiles", () => {
     );
     renderAt("/org/profiles/viewer", admin);
     expect(await screen.findByText(/System profiles come with the console/)).toBeInTheDocument();
-    expect(await screen.findByRole("checkbox", {name: "kagi:users:read"})).toBeDisabled();
+    expect(await screen.findByRole("checkbox", {name: "kagi:users:read"})).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByRole("button", {name: "Save"})).not.toBeInTheDocument();
     expect(screen.queryByRole("button", {name: "Delete profile"})).not.toBeInTheDocument();
   });

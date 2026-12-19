@@ -3,7 +3,15 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useSearch} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {QRCodeSVG} from "qrcode.react";
-import {Check, Copy, LogIn, MailCheck, RotateCcw, ShieldAlert, Smartphone} from "lucide-react";
+import {
+  RiArrowGoBackLine,
+  RiCheckLine,
+  RiFileCopyLine,
+  RiLoginBoxLine,
+  RiMailCheckLine,
+  RiShieldFlashLine,
+  RiSmartphoneLine,
+} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -187,14 +195,14 @@ function SignInFlow({
   if (restarted) {
     notice = (
       <Alert>
-        <RotateCcw />
+        <RiArrowGoBackLine />
         <AlertDescription>{t("restarted")}</AlertDescription>
       </Alert>
     );
   } else if (providerError && stage === "email") {
     notice = (
       <Alert variant="destructive">
-        <ShieldAlert />
+        <RiShieldFlashLine />
         <AlertDescription>{t(`sso.errors.${providerError}`)}</AlertDescription>
       </Alert>
     );
@@ -412,7 +420,7 @@ function ProviderButton({provider, onError}: {provider: SSOProvider; onError: (e
     <div className="grid gap-3">
       <ProblemAlert error={start.error} />
       <PendingButton type="button" className="w-full" pending={leaving} onClick={() => start.mutate()}>
-        {!leaving && <LogIn />}
+        {!leaving && <RiLoginBoxLine />}
         {t("sso.continue", {name: provider.display_name})}
       </PendingButton>
     </div>
@@ -455,7 +463,7 @@ function ForgotSent({email, onBack}: {email: string; onBack: () => void}) {
   return (
     <div className="grid gap-4">
       <Alert>
-        <MailCheck />
+        <RiMailCheckLine />
         <AlertDescription className="text-foreground">{t("forgot.sent", {email})}</AlertDescription>
       </Alert>
       <Button type="button" variant="outline" className="w-full" onClick={onBack}>
@@ -559,7 +567,7 @@ function MFASetupStep(props: StepProps) {
     return (
       <div className="grid gap-4">
         <div className="flex items-start gap-3 rounded-md border bg-muted/50 p-3">
-          <Smartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <RiSmartphoneLine className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <p className="text-sm">{t("mfaSetup.intro")}</p>
         </div>
         <ProblemAlert error={start.error} />
@@ -675,7 +683,7 @@ function RecoveryCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
   return (
     <div className="grid gap-4">
       <Alert>
-        <ShieldAlert />
+        <RiShieldFlashLine />
         <AlertDescription className="text-foreground">{t("recovery.hint")}</AlertDescription>
       </Alert>
       <ol
@@ -689,7 +697,7 @@ function RecoveryCodes({codes, onDone}: {codes: string[]; onDone: () => void}) {
         ))}
       </ol>
       <Button type="button" variant="outline" className="w-full" onClick={copy}>
-        {copied ? <Check className="text-success" /> : <Copy />}
+        {copied ? <RiCheckLine className="text-success" /> : <RiFileCopyLine />}
         {copied ? t("recovery.copied") : t("recovery.copy")}
       </Button>
       <Button className="w-full" onClick={onDone}>

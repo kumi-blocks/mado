@@ -4,8 +4,8 @@ import {Link, useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ReceiptText, Scale} from "lucide-react";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {RiBillLine, RiScales3Line} from "@remixicon/react";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -243,7 +243,11 @@ function BalancesSection({account}: {account: Account}) {
           onRetry={() => void balances.refetch()}
           getRowId={(balance) => `${balance.asset}/${balance.balance_key}`}
           empty={
-            <EmptyState icon={Scale} title={t("accounts.noBalances")} description={t("accounts.noBalancesHint")} />
+            <EmptyState
+              icon={RiScales3Line}
+              title={t("accounts.noBalances")}
+              description={t("accounts.noBalancesHint")}
+            />
           }
         />
       </Section>
@@ -255,16 +259,22 @@ function BalancesSection({account}: {account: Account}) {
           title={t("accounts.statement")}
           description={t("accounts.statementHint")}
           actions={
-            <Select value={asset} onValueChange={setPicked}>
+            <Select
+              items={codes.map((code) => ({value: code, label: code}))}
+              value={asset}
+              onValueChange={(value) => value && setPicked(value)}
+            >
               <SelectTrigger aria-label={t("accounts.statementAsset")} className="w-40 font-mono">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {codes.map((code) => (
-                  <SelectItem key={code} value={code} className="font-mono">
-                    {code}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {codes.map((code) => (
+                    <SelectItem key={code} value={code} className="font-mono">
+                      {code}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           }
@@ -302,9 +312,7 @@ function StatementTable({accountId, asset, scale}: {accountId: string; asset: st
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}
-      empty={
-        <EmptyState icon={ReceiptText} title={t("accounts.noEntries")} description={t("accounts.noEntriesHint")} />
-      }
+      empty={<EmptyState icon={RiBillLine} title={t("accounts.noEntries")} description={t("accounts.noEntriesHint")} />}
     />
   );
 }

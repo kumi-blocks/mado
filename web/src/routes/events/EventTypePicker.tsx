@@ -50,7 +50,7 @@ export function EventTypePicker({id, label, value, onChange, disabled, invalid}:
                   disabled={disabled}
                   aria-label={type.type}
                   onCheckedChange={(on) =>
-                    onChange(on === true ? [...value, type.type].toSorted() : value.filter((v) => v !== type.type))
+                    onChange(on ? [...value, type.type].toSorted() : value.filter((v) => v !== type.type))
                   }
                 />
                 <span className="grid gap-0.5">

@@ -1,29 +1,29 @@
-import type {LucideIcon} from "lucide-react";
+import type {RemixiconComponentType} from "@remixicon/react";
 import {
-  AppWindow,
-  Archive,
-  BellRing,
-  BookOpenCheck,
-  Building2,
-  Coins,
-  DatabaseZap,
-  FileClock,
-  Hourglass,
-  IdCard,
-  KeyRound,
-  LayoutDashboard,
-  Library,
-  Package,
-  Palette,
-  Radio,
-  ScrollText,
-  Settings2,
-  ShieldCheck,
-  UserRound,
-  Users,
-  UsersRound,
-  Webhook,
-} from "lucide-react";
+  RiArchiveLine,
+  RiBaseStationLine,
+  RiBookReadLine,
+  RiBookShelfLine,
+  RiBox3Line,
+  RiBuilding2Line,
+  RiCoinsLine,
+  RiDashboardLine,
+  RiDatabase2Line,
+  RiFileHistoryLine,
+  RiFileList3Line,
+  RiGroupLine,
+  RiHourglassLine,
+  RiKey2Line,
+  RiNotification3Line,
+  RiPaletteLine,
+  RiProfileLine,
+  RiSettings4Line,
+  RiShieldCheckLine,
+  RiTeamLine,
+  RiUserLine,
+  RiWebhookLine,
+  RiWindow2Line,
+} from "@remixicon/react";
 import type {Me} from "@/api/session";
 import {canCall} from "@/api/session";
 
@@ -39,7 +39,7 @@ export interface NavItem extends Offer {
   key: string;
   label: string;
   to: string;
-  icon: LucideIcon;
+  icon: RemixiconComponentType;
 }
 
 export interface NavSection {
@@ -53,7 +53,7 @@ export type SettingsSectionKey = "account" | "system" | "brand" | "security" | "
 export interface SettingsSection extends Offer {
   key: SettingsSectionKey;
   label: string;
-  icon: LucideIcon;
+  icon: RemixiconComponentType;
 }
 
 // securityOperations are the parts of Settings > Security; the section shows with any of them (ADR 32, point 1).
@@ -74,16 +74,16 @@ const sections: NavSection[] = [
   {
     key: "home",
     label: "nav.overview",
-    items: [{key: "overview", label: "nav.overview", to: "/", icon: LayoutDashboard}],
+    items: [{key: "overview", label: "nav.overview", to: "/", icon: RiDashboardLine}],
   },
   {
     key: "ledger",
     label: "nav.ledger",
     items: [
-      {key: "ledgers", label: "nav.ledgers", to: "/ledger", icon: Library, operation: "kura.listLedgers"},
-      {key: "assets", label: "nav.assets", to: "/ledger/assets", icon: Coins, operation: "kura.listAssets"},
-      {key: "holders", label: "nav.holders", to: "/ledger/holders", icon: UsersRound, operation: "kura.listHolders"},
-      {key: "holds", label: "nav.holds", to: "/ledger/holds", icon: Hourglass, operation: "kura.listHolds"},
+      {key: "ledgers", label: "nav.ledgers", to: "/ledger", icon: RiBookShelfLine, operation: "kura.listLedgers"},
+      {key: "assets", label: "nav.assets", to: "/ledger/assets", icon: RiCoinsLine, operation: "kura.listAssets"},
+      {key: "holders", label: "nav.holders", to: "/ledger/holders", icon: RiTeamLine, operation: "kura.listHolders"},
+      {key: "holds", label: "nav.holds", to: "/ledger/holds", icon: RiHourglassLine, operation: "kura.listHolds"},
     ],
   },
   {
@@ -94,22 +94,22 @@ const sections: NavSection[] = [
         key: "subscriptions",
         label: "nav.subscriptions",
         to: "/events/subscriptions",
-        icon: Webhook,
+        icon: RiWebhookLine,
         operation: "nagare.listSubscriptions",
       },
-      {key: "stream", label: "nav.stream", to: "/events", icon: Radio, operation: "nagare.listEvents"},
+      {key: "stream", label: "nav.stream", to: "/events", icon: RiBaseStationLine, operation: "nagare.listEvents"},
     ],
   },
   {
     key: "audit",
     label: "nav.audit",
     items: [
-      {key: "trail", label: "nav.trail", to: "/audit", icon: FileClock, operation: "kiroku.listEntries"},
+      {key: "trail", label: "nav.trail", to: "/audit", icon: RiFileHistoryLine, operation: "kiroku.listEntries"},
       {
         key: "platformTrail",
         label: "nav.platformTrail",
         to: "/audit/platform",
-        icon: ScrollText,
+        icon: RiFileList3Line,
         operation: "kagi.listAudit",
         area: "platform",
       },
@@ -119,50 +119,56 @@ const sections: NavSection[] = [
     key: "access",
     label: "nav.access",
     items: [
-      {key: "team", label: "nav.team", to: "/org/users", icon: Users, operation: "kagi.listUsers"},
-      {key: "profiles", label: "nav.profiles", to: "/org/profiles", icon: IdCard, operation: "kagi.listProfiles"},
-      {key: "apps", label: "nav.apps", to: "/org/apps", icon: AppWindow, operation: "kagi.listApps"},
+      {key: "team", label: "nav.team", to: "/org/users", icon: RiGroupLine, operation: "kagi.listUsers"},
+      {
+        key: "profiles",
+        label: "nav.profiles",
+        to: "/org/profiles",
+        icon: RiProfileLine,
+        operation: "kagi.listProfiles",
+      },
+      {key: "apps", label: "nav.apps", to: "/org/apps", icon: RiWindow2Line, operation: "kagi.listApps"},
     ],
   },
   {
     key: "operations",
     label: "nav.operations",
     items: [
-      {key: "tenants", label: "nav.tenants", to: "/ops/tenants", icon: Building2, operation: "kanri.listTenants"},
-      {key: "plans", label: "nav.plans", to: "/ops/plans", icon: BookOpenCheck, operation: "kanri.listPlans"},
+      {key: "tenants", label: "nav.tenants", to: "/ops/tenants", icon: RiBuilding2Line, operation: "kanri.listTenants"},
+      {key: "plans", label: "nav.plans", to: "/ops/plans", icon: RiBookReadLine, operation: "kanri.listPlans"},
       {
         key: "people",
         label: "nav.clientPeople",
         to: "/ops/people",
-        icon: UsersRound,
+        icon: RiTeamLine,
         operation: "kagi.listOnboardings",
       },
       {
         key: "registry",
         label: "nav.registry",
         to: "/ops/registry",
-        icon: DatabaseZap,
+        icon: RiDatabase2Line,
         anyOf: ["kanri.getRegistryFile", "kanri.republishRegistry"],
       },
-      {key: "keys", label: "nav.signingKeys", to: "/ops/keys", icon: KeyRound, operation: "kagi.listSigningKeys"},
+      {key: "keys", label: "nav.signingKeys", to: "/ops/keys", icon: RiKey2Line, operation: "kagi.listSigningKeys"},
     ],
   },
 ];
 
 // The sections of the Settings dialog, in the order the dialog lists them (ADR 32, point 1).
 export const settingsSections: SettingsSection[] = [
-  {key: "account", label: "settings.account", icon: UserRound},
-  {key: "system", label: "settings.system", icon: Settings2},
-  {key: "brand", label: "settings.brand", icon: Palette, operation: "kagi.updateBranding"},
-  {key: "security", label: "settings.security", icon: ShieldCheck, anyOf: securityOperations},
+  {key: "account", label: "settings.account", icon: RiUserLine},
+  {key: "system", label: "settings.system", icon: RiSettings4Line},
+  {key: "brand", label: "settings.brand", icon: RiPaletteLine, operation: "kagi.updateBranding"},
+  {key: "security", label: "settings.security", icon: RiShieldCheckLine, anyOf: securityOperations},
   {
     key: "notifications",
     label: "settings.notifications",
-    icon: BellRing,
+    icon: RiNotification3Line,
     anyOf: ["kagi.getEmailProvider", "kagi.getSmsProvider"],
   },
-  {key: "products", label: "settings.products", icon: Package, area: "tenant"},
-  {key: "audit", label: "settings.audit", icon: Archive, operation: "kiroku.getSettings"},
+  {key: "products", label: "settings.products", icon: RiBox3Line, area: "tenant"},
+  {key: "audit", label: "settings.audit", icon: RiArchiveLine, operation: "kiroku.getSettings"},
 ];
 
 function isOffered(me: Me, offer: Offer): boolean {

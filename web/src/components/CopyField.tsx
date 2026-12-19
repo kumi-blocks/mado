@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useTranslation} from "react-i18next";
-import {CheckIcon, CopyIcon} from "lucide-react";
+import {RiCheckLine, RiFileCopyLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
@@ -16,17 +16,19 @@ export function CopyButton({value, label}: {value: string; label: string}) {
     });
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`${t("actions.copy")} ${label}`}
-          onClick={copy}
-          className="text-muted-foreground"
-        >
-          {copied ? <CheckIcon className="text-success" /> : <CopyIcon />}
-        </Button>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`${t("actions.copy")} ${label}`}
+            onClick={copy}
+            className="text-muted-foreground"
+          />
+        }
+      >
+        {copied ? <RiCheckLine className="text-success" /> : <RiFileCopyLine />}
       </TooltipTrigger>
       <TooltipContent>{copied ? t("actions.copied") : t("actions.copy")}</TooltipContent>
     </Tooltip>
@@ -45,7 +47,7 @@ export function CopyField({value, label, id}: {value: string; label: string; id?
     <div className="flex items-center gap-2">
       <Input id={id} readOnly value={value} className="font-mono text-[13px]" aria-label={label} />
       <Button type="button" variant="outline" aria-label={t("actions.copy")} onClick={copy}>
-        {copied ? <CheckIcon className="text-success" /> : <CopyIcon />}
+        {copied ? <RiCheckLine className="text-success" /> : <RiFileCopyLine />}
         <span className="sr-only sm:not-sr-only">{copied ? t("actions.copied") : t("actions.copy")}</span>
       </Button>
     </div>

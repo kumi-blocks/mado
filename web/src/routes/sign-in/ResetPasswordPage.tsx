@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {CircleCheck, RotateCcw} from "lucide-react";
+import {RiArrowGoBackLine, RiCheckboxCircleLine} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {ProblemAlert} from "@/components/ProblemAlert";
@@ -49,7 +49,7 @@ export function ResetPasswordPage() {
     body = (
       <div className="grid gap-4">
         <Alert>
-          <CircleCheck className="text-success" />
+          <RiCheckboxCircleLine className="text-success" />
           <AlertDescription className="text-foreground">{t("reset.done")}</AlertDescription>
         </Alert>
         <Button className="w-full" onClick={() => goTo("/sign-in")}>
@@ -61,7 +61,7 @@ export function ResetPasswordPage() {
     body = (
       <div className="grid gap-4">
         <Alert variant="destructive">
-          <RotateCcw />
+          <RiArrowGoBackLine />
           <AlertDescription>{t("reset.expired")}</AlertDescription>
         </Alert>
         <Button className="w-full" onClick={() => goTo("/sign-in")}>
@@ -89,7 +89,7 @@ export function ResetPasswordPage() {
       notice={
         restarted && (
           <Alert>
-            <RotateCcw />
+            <RiArrowGoBackLine />
             <AlertDescription>{t("reset.restarted")}</AlertDescription>
           </Alert>
         )

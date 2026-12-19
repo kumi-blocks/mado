@@ -3,7 +3,7 @@ import {Link} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {IdCard, Plus} from "lucide-react";
+import {RiAddLine, RiProfileLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -81,11 +81,9 @@ export function ProfilesPage() {
         subtitle={t("profiles.subtitle")}
         actions={
           canCall(me, "kagi.createProfile") ? (
-            <Button asChild>
-              <Link to="/org/new-profile">
-                <Plus />
-                {t("profiles.new")}
-              </Link>
+            <Button nativeButton={false} render={<Link to="/org/new-profile" />}>
+              <RiAddLine />
+              {t("profiles.new")}
             </Button>
           ) : undefined
         }
@@ -113,7 +111,7 @@ export function ProfilesPage() {
             ],
           },
         ]}
-        empty={<EmptyState icon={IdCard} title={t("profiles.empty")} description={t("profiles.emptyHint")} />}
+        empty={<EmptyState icon={RiProfileLine} title={t("profiles.empty")} description={t("profiles.emptyHint")} />}
       />
     </>
   );

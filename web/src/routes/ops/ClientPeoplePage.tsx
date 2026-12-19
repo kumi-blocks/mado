@@ -6,7 +6,14 @@ import {zodResolver} from "@hookform/resolvers/zod";
 import type {TFunction} from "i18next";
 import {Controller, useForm} from "react-hook-form";
 import {useTranslation} from "react-i18next";
-import {Building2, KeyRoundIcon, RotateCcwIcon, UserPlusIcon, UsersIcon, XIcon} from "lucide-react";
+import {
+  RiArrowGoBackLine,
+  RiBuilding2Line,
+  RiCloseLine,
+  RiGroupLine,
+  RiKey2Line,
+  RiUserAddLine,
+} from "@remixicon/react";
 import {toast} from "sonner";
 import {z} from "zod";
 import {canCall, useMe} from "@/api/session";
@@ -134,7 +141,7 @@ function buildOnboardingColumns(
               <ConfirmAction
                 size="sm"
                 variant="ghost"
-                icon={<RotateCcwIcon />}
+                icon={<RiArrowGoBackLine />}
                 label={t("people.reissue")}
                 title={t("people.reissueTitle", {username: person.username})}
                 description={t("people.reissueHint")}
@@ -146,7 +153,7 @@ function buildOnboardingColumns(
                 destructive
                 size="sm"
                 variant="ghost"
-                icon={<XIcon />}
+                icon={<RiCloseLine />}
                 label={t("people.cancel")}
                 title={t("people.cancelTitle", {username: person.username})}
                 description={t("people.cancelHint")}
@@ -250,11 +257,15 @@ export function ClientPeoplePage() {
             hasNextPage={hasNextPage}
             isFetchingNextPage={isFetchingNextPage}
             fetchNextPage={fetchNextPage}
-            empty={<EmptyState icon={UsersIcon} title={t("people.empty")} description={t("people.emptyHint")} />}
+            empty={<EmptyState icon={RiGroupLine} title={t("people.empty")} description={t("people.emptyHint")} />}
           />
         ) : (
           <div className="rounded-lg border bg-card">
-            <EmptyState icon={Building2} title={t("people.chooseTenant")} description={t("people.chooseTenantHint")} />
+            <EmptyState
+              icon={RiBuilding2Line}
+              title={t("people.chooseTenant")}
+              description={t("people.chooseTenantHint")}
+            />
           </div>
         )}
       </div>
@@ -274,7 +285,7 @@ function IssuedPassword({person, onClose}: {person: Onboarding; onClose: () => v
     >
       <div className="flex items-start gap-3">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-          <KeyRoundIcon className="size-4" aria-hidden />
+          <RiKey2Line className="size-4" aria-hidden />
         </span>
         <div className="grid gap-1">
           <h2 id={titleId} className="text-[15px] leading-6 font-semibold">
@@ -335,7 +346,7 @@ function CreatePersonDialog({tenantId, onIssued}: {tenantId: string; onIssued: (
       pending={create.isPending}
       error={create.error}
       submitLabel={t("people.create")}
-      icon={<UserPlusIcon />}
+      icon={<RiUserAddLine />}
       onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
     >
       <Field
@@ -373,7 +384,7 @@ function CreatePersonDialog({tenantId, onIssued}: {tenantId: string; onIssued: (
                 <Label
                   key={profile}
                   htmlFor={`person-profile-${profile}`}
-                  className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-data-[state=checked]:border-primary/50 has-data-[state=checked]:bg-accent/40"
+                  className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-data-checked:border-primary/50 has-data-checked:bg-accent/40"
                 >
                   <RadioGroupItem id={`person-profile-${profile}`} value={profile} className="mt-0.5" />
                   <span className="grid gap-0.5">

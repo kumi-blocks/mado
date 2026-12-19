@@ -2,7 +2,17 @@ import {type ReactNode, useEffect, useState} from "react";
 import {Link, useLocation, useNavigate} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {useTheme} from "next-themes";
-import {ChevronsUpDown, LogOut, Monitor, Moon, Search, Settings, ShieldAlert, ShieldCheck, Sun} from "lucide-react";
+import {
+  RiComputerLine,
+  RiExpandUpDownLine,
+  RiLogoutBoxRLine,
+  RiMoonLine,
+  RiSearchLine,
+  RiSettings3Line,
+  RiShieldCheckLine,
+  RiShieldFlashLine,
+  RiSunLine,
+} from "@remixicon/react";
 import {cn} from "cn";
 import {Button} from "@/components/ui/button";
 import {
@@ -56,7 +66,7 @@ import {SettingsDialog} from "@/components/layout/SettingsDialog";
 import {useOpenSettings} from "@/components/layout/settingsLink";
 
 // AppShell is the frame of every signed-in page: the sidebar with the daily work, the top bar with the page's
-// place, "Go to" and Settings, and the Settings dialog.
+// place, "Go to" and RiSettings3Line, and the RiSettings3Line dialog.
 export function AppShell({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const [commandOpen, setCommandOpen] = useState(false);
@@ -73,7 +83,7 @@ export function AppShell({children}: {children: ReactNode}) {
   }, []);
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider delay={300}>
       <SidebarProvider>
         <a
           href="#content"
@@ -188,11 +198,13 @@ function AppSidebar() {
                     const Icon = item.icon;
                     return (
                       <SidebarMenuItem key={item.key}>
-                        <SidebarMenuButton asChild isActive={active?.item.key === item.key} tooltip={t(item.label)}>
-                          <Link to={item.to} onClick={() => isMobile && setOpenMobile(false)}>
-                            <Icon aria-hidden />
-                            <span>{t(item.label)}</span>
-                          </Link>
+                        <SidebarMenuButton
+                          isActive={active?.item.key === item.key}
+                          tooltip={t(item.label)}
+                          render={<Link to={item.to} onClick={() => isMobile && setOpenMobile(false)} />}
+                        >
+                          <Icon aria-hidden />
+                          <span>{t(item.label)}</span>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     );
@@ -223,7 +235,7 @@ function UserMenu({me}: {me: Me}) {
   const tokenName = me.user.name !== me.user.subject ? me.user.name : "";
   const personName = usePersonName(me, tokenName ? "" : me.user.subject);
   const name = tokenName || personName || t("session.someone");
-  const SessionIcon = me.mfa ? ShieldCheck : ShieldAlert;
+  const SessionIcon = me.mfa ? RiShieldCheckLine : RiShieldFlashLine;
 
   const signOut = async () => {
     try {
@@ -238,59 +250,63 @@ function UserMenu({me}: {me: Me}) {
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              data-testid="user-menu"
-              aria-label={t("session.menu")}
-              className="data-[state=open]:bg-sidebar-accent"
+          <DropdownMenuTrigger
+            render={
+              <SidebarMenuButton
+                size="lg"
+                data-testid="user-menu"
+                aria-label={t("session.menu")}
+                className="data-popup-open:bg-sidebar-accent"
+              />
+            }
+          >
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold"
             >
-              <span
-                aria-hidden
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold"
-              >
-                {readInitials(name)}
+              {readInitials(name)}
+            </span>
+            <span className="grid min-w-0 flex-1 text-left leading-tight">
+              <span className="truncate text-sm font-medium" title={me.user.subject}>
+                {name}
               </span>
-              <span className="grid min-w-0 flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-medium" title={me.user.subject}>
-                  {name}
-                </span>
-                <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                  <SessionIcon className={cn("size-3", me.mfa ? "text-success" : "text-warning")} aria-hidden />
-                  <span className="truncate">{readSessionLine(me, t)}</span>
-                </span>
+              <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                <SessionIcon className={cn("size-3", me.mfa ? "text-success" : "text-warning")} aria-hidden />
+                <span className="truncate">{readSessionLine(me, t)}</span>
               </span>
-              <ChevronsUpDown className="ml-auto size-4 opacity-60" aria-hidden />
-            </SidebarMenuButton>
+            </span>
+            <RiExpandUpDownLine className="ml-auto size-4 opacity-60" aria-hidden />
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-60">
-            <DropdownMenuLabel className="grid font-normal">
-              <span className="truncate text-sm font-medium">{name}</span>
-              {me.user.email && <span className="truncate text-xs text-muted-foreground">{me.user.email}</span>}
-            </DropdownMenuLabel>
+          <DropdownMenuContent side="top" align="start" className="w-(--anchor-width) min-w-60">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="grid font-normal">
+                <span className="truncate text-sm font-medium">{name}</span>
+                {me.user.email && <span className="truncate text-xs text-muted-foreground">{me.user.email}</span>}
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onSelect={() => openSettings("account")}>
-                <Settings />
+              <DropdownMenuItem onClick={() => openSettings("account")}>
+                <RiSettings3Line />
                 {t("settings.open")}
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
-                  <Monitor />
+                  <RiComputerLine />
                   {t("session.theme")}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
                     <DropdownMenuRadioItem value="system">
-                      <Monitor />
+                      <RiComputerLine />
                       {t("session.themes.system")}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value="light">
-                      <Sun />
+                      <RiSunLine />
                       {t("session.themes.light")}
                     </DropdownMenuRadioItem>
                     <DropdownMenuRadioItem value="dark">
-                      <Moon />
+                      <RiMoonLine />
                       {t("session.themes.dark")}
                     </DropdownMenuRadioItem>
                   </DropdownMenuRadioGroup>
@@ -298,8 +314,8 @@ function UserMenu({me}: {me: Me}) {
               </DropdownMenuSub>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void signOut()}>
-              <LogOut />
+            <DropdownMenuItem onClick={() => void signOut()}>
+              <RiLogoutBoxRLine />
               {t("session.signOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -329,12 +345,12 @@ function TopBar({onGoTo}: {onGoTo: () => void}) {
       )}
       <div className="ml-auto flex items-center gap-2">
         <Button variant="outline" size="sm" onClick={onGoTo} className="text-muted-foreground">
-          <Search />
+          <RiSearchLine />
           <span className="hidden sm:inline">{t("shell.goTo")}</span>
           <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
         </Button>
         <Button variant="ghost" size="sm" onClick={() => openSettings("account")}>
-          <Settings />
+          <RiSettings3Line />
           <span>{t("settings.open")}</span>
         </Button>
       </div>

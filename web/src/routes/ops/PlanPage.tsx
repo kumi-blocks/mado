@@ -4,9 +4,9 @@ import {Link, useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Layers, Package, Plus} from "lucide-react";
+import {RiAddLine, RiBox3Line, RiStackLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {DataTable} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
@@ -123,11 +123,9 @@ export function PlanPage() {
   const products: ProductRow[] = shown ? Object.entries(shown.products).map(([name, terms]) => ({name, terms})) : [];
   const canPublish = canCall(me, "kanri.createPlanVersion");
   const newVersion = canPublish && (
-    <Button asChild>
-      <Link to="/ops/plans/$planId/new-version" params={{planId}}>
-        <Plus />
-        {t("plans.newVersion")}
-      </Link>
+    <Button nativeButton={false} render={<Link to="/ops/plans/$planId/new-version" params={{planId}} />}>
+      <RiAddLine />
+      {t("plans.newVersion")}
     </Button>
   );
 
@@ -162,16 +160,25 @@ export function PlanPage() {
               description={t("plans.termsHint")}
               actions={
                 versions.length > 1 && (
-                  <Select value={String(shown.version)} onValueChange={setPicked}>
+                  <Select
+                    items={versions.map((version) => ({
+                      value: String(version.version),
+                      label: t("plans.versionBadge", {version: version.version}),
+                    }))}
+                    value={String(shown.version)}
+                    onValueChange={(value) => value && setPicked(value)}
+                  >
                     <SelectTrigger aria-label={t("plans.pickVersion")} className="w-40">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {versions.toReversed().map((version) => (
-                        <SelectItem key={version.version} value={String(version.version)}>
-                          {t("plans.versionBadge", {version: version.version})}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {versions.toReversed().map((version) => (
+                          <SelectItem key={version.version} value={String(version.version)}>
+                            {t("plans.versionBadge", {version: version.version})}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 )
@@ -184,7 +191,7 @@ export function PlanPage() {
                 isPending={false}
                 getRowId={(row) => row.name}
                 initialSort={[{id: "name", desc: false}]}
-                empty={<EmptyState icon={Package} title={t("plans.noProducts")} />}
+                empty={<EmptyState icon={RiBox3Line} title={t("plans.noProducts")} />}
               />
             </Section>
             <Section title={t("plans.versions")} description={t("plans.versionsHint")}>
@@ -195,13 +202,13 @@ export function PlanPage() {
                 isPending={false}
                 getRowId={(version) => String(version.version)}
                 initialSort={[{id: "version", desc: true}]}
-                empty={<EmptyState icon={Layers} title={t("plans.noVersions")} />}
+                empty={<EmptyState icon={RiStackLine} title={t("plans.noVersions")} />}
               />
             </Section>
           </>
         ) : (
           <EmptyState
-            icon={Layers}
+            icon={RiStackLine}
             title={t("plans.noVersions")}
             description={t("plans.noVersionsHint")}
             action={newVersion}

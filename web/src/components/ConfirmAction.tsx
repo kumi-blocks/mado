@@ -73,16 +73,18 @@ export function ConfirmAction({
         if (!next) setError(null);
       }}
     >
-      <AlertDialogTrigger asChild>
-        <Button
-          variant={variant}
-          size={size}
-          disabled={disabled}
-          className={cn(destructive && variant !== "default" && "text-destructive hover:text-destructive")}
-        >
-          {icon}
-          {label}
-        </Button>
+      <AlertDialogTrigger
+        render={
+          <Button
+            variant={variant}
+            size={size}
+            disabled={disabled}
+            className={cn(destructive && variant !== "default" && "text-destructive hover:text-destructive")}
+          />
+        }
+      >
+        {icon}
+        {label}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

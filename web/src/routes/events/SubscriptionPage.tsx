@@ -4,11 +4,19 @@ import {useNavigate, useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {CircleAlert, History, KeyRoundIcon, PauseIcon, PlayIcon, RotateCcwIcon, Trash2Icon} from "lucide-react";
+import {
+  RiArrowGoBackLine,
+  RiDeleteBinLine,
+  RiErrorWarningLine,
+  RiHistoryLine,
+  RiKey2Line,
+  RiPauseLine,
+  RiPlayLine,
+} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {DataTable} from "@/components/data/DataTable";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
@@ -122,7 +130,7 @@ export function SubscriptionPage() {
           <>
             {writable && subscription.status === "active" && (
               <ConfirmAction
-                icon={<PauseIcon />}
+                icon={<RiPauseLine />}
                 label={t("subscriptions.pause")}
                 title={t("subscriptions.pauseTitle")}
                 description={t("subscriptions.pauseConfirm", {url: subscription.url})}
@@ -131,7 +139,7 @@ export function SubscriptionPage() {
             )}
             {writable && subscription.status !== "active" && (
               <ConfirmAction
-                icon={<PlayIcon />}
+                icon={<RiPlayLine />}
                 label={t("subscriptions.resume")}
                 title={t("subscriptions.resumeTitle")}
                 description={t("subscriptions.resumeConfirm", {url: subscription.url})}
@@ -140,7 +148,7 @@ export function SubscriptionPage() {
             )}
             {canCall(me, "nagare.rotateSubscriptionSecret") && (
               <ConfirmAction
-                icon={<KeyRoundIcon />}
+                icon={<RiKey2Line />}
                 label={t("subscriptions.rotate")}
                 title={t("subscriptions.rotateTitle")}
                 description={t("subscriptions.rotateConfirm")}
@@ -150,7 +158,7 @@ export function SubscriptionPage() {
             {canCall(me, "nagare.deleteSubscription") && (
               <ConfirmAction
                 destructive
-                icon={<Trash2Icon />}
+                icon={<RiDeleteBinLine />}
                 label={t("subscriptions.delete")}
                 title={t("subscriptions.deleteTitle")}
                 description={t("subscriptions.deleteConfirm", {url: subscription.url})}
@@ -163,7 +171,7 @@ export function SubscriptionPage() {
       <div className="grid gap-8">
         {subscription.status === "disabled" && subscription.disabled_reason && (
           <Alert variant="destructive">
-            <CircleAlert className="size-4" />
+            <RiErrorWarningLine className="size-4" />
             <AlertTitle>{t("subscriptions.disabledTitle")}</AlertTitle>
             <AlertDescription>
               {t("subscriptions.disabledReason", {reason: t(`subscriptions.${subscription.disabled_reason}`)})}
@@ -342,7 +350,7 @@ function buildDeliveryColumns(
             pending={retrying === row.original.id}
             onClick={() => retry(row.original)}
           >
-            <RotateCcwIcon />
+            <RiArrowGoBackLine />
             {t("deliveries.retry")}
           </PendingButton>
         ),
@@ -395,18 +403,27 @@ function DeliveriesSection({subscriptionId}: {subscriptionId: string}) {
         onRetry={() => void refetch()}
         getRowId={(delivery) => delivery.id}
         toolbar={
-          <Select value={status || "all"} onValueChange={(value) => setStatus(statuses.find((s) => s === value) ?? "")}>
+          <Select
+            items={[
+              {value: "all", label: t("deliveries.all")},
+              ...statuses.map((s) => ({value: s, label: t(`deliveries.${s}`)})),
+            ]}
+            value={status || "all"}
+            onValueChange={(value) => setStatus(statuses.find((s) => s === value) ?? "")}
+          >
             <SelectTrigger aria-label={t("deliveries.status")} className="w-auto min-w-40">
               <span className="text-muted-foreground">{t("deliveries.status")}:</span>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">{t("deliveries.all")}</SelectItem>
-              {statuses.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {t(`deliveries.${s}`)}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                <SelectItem value="all">{t("deliveries.all")}</SelectItem>
+                {statuses.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {t(`deliveries.${s}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         }
@@ -416,12 +433,12 @@ function DeliveriesSection({subscriptionId}: {subscriptionId: string}) {
         empty={
           status ? (
             <EmptyState
-              icon={History}
+              icon={RiHistoryLine}
               title={t("deliveries.emptyStatus")}
               description={t("deliveries.emptyStatusHint")}
             />
           ) : (
-            <EmptyState icon={History} title={t("deliveries.empty")} description={t("deliveries.emptyHint")} />
+            <EmptyState icon={RiHistoryLine} title={t("deliveries.empty")} description={t("deliveries.emptyHint")} />
           )
         }
       />
@@ -462,7 +479,7 @@ function ReplayDialog({subscriptionId}: {subscriptionId: string}) {
     <FormDialog
       label={t("deliveries.replay")}
       description={t("deliveries.replayHint")}
-      icon={<History />}
+      icon={<RiHistoryLine />}
       triggerVariant="outline"
       triggerSize="sm"
       open={open}

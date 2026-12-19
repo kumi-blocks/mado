@@ -2,7 +2,7 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {KeyRound, RefreshCwIcon} from "lucide-react";
+import {RiKey2Line, RiRefreshLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {formatDate} from "@/components/Field";
@@ -81,7 +81,7 @@ export function SigningKeysPage() {
           canCall(me, "kagi.rotateSigningKey") && (
             <ConfirmAction
               variant="default"
-              icon={<RefreshCwIcon />}
+              icon={<RiRefreshLine />}
               label={t("keys.rotate")}
               title={t("keys.rotateTitle")}
               description={t("keys.rotateHint")}
@@ -107,7 +107,7 @@ export function SigningKeysPage() {
             options: statuses.map((status) => ({value: status, label: t(`keys.statuses.${status}`)})),
           },
         ]}
-        empty={<EmptyState icon={KeyRound} title={t("keys.empty")} description={t("keys.emptyHint")} />}
+        empty={<EmptyState icon={RiKey2Line} title={t("keys.empty")} description={t("keys.emptyHint")} />}
       />
     </>
   );

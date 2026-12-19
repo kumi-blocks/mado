@@ -7,12 +7,12 @@ import {z} from "zod";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ArrowLeftRight, Plus, ShieldCheckIcon, Wallet} from "lucide-react";
+import {RiAddLine, RiArrowLeftRightLine, RiShieldCheckLine, RiWallet3Line} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Switch} from "@/components/ui/switch";
 import {Tabs, TabsContent, TabsList, TabsTrigger} from "@/components/ui/tabs";
 import {DataTable, type DataTableFilter} from "@/components/data/DataTable";
@@ -195,13 +195,13 @@ function AccountsTab({ledgerId}: {ledgerId: string}) {
       fetchNextPage={fetchNextPage}
       empty={
         <EmptyState
-          icon={Wallet}
+          icon={RiWallet3Line}
           title={t("accounts.empty")}
           description={t("accounts.emptyHint")}
           action={
             creatable && (
               <Button variant="outline" onClick={() => setCreating(true)}>
-                <Plus />
+                <RiAddLine />
                 {t("accounts.new")}
               </Button>
             )
@@ -308,6 +308,10 @@ function CreateAccountDialog({
           name="normalSide"
           render={({field}) => (
             <Select
+              items={[
+                {value: "debit", label: t("accounts.debit")},
+                {value: "credit", label: t("accounts.credit")},
+              ]}
               value={field.value}
               onValueChange={(side) => field.onChange(side === "credit" ? "credit" : "debit")}
             >
@@ -315,8 +319,10 @@ function CreateAccountDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
-                <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+                <SelectGroup>
+                  <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
+                  <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
           )}
@@ -402,7 +408,7 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
   } else if (!me.mfa && me.mfa_required) {
     action = (
       <Button variant="outline" title={t("transactions.stepUpHint")} onClick={() => signInAgain(readCurrentPath())}>
-        <ShieldCheckIcon />
+        <RiShieldCheckLine />
         {t("transactions.stepUp")}
       </Button>
     );
@@ -432,7 +438,11 @@ function TransactionsTab({ledgerId}: {ledgerId: string}) {
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}
       empty={
-        <EmptyState icon={ArrowLeftRight} title={t("transactions.empty")} description={t("transactions.emptyHint")} />
+        <EmptyState
+          icon={RiArrowLeftRightLine}
+          title={t("transactions.empty")}
+          description={t("transactions.emptyHint")}
+        />
       }
     />
   );

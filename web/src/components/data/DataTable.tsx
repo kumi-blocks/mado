@@ -13,11 +13,19 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import {useTranslation} from "react-i18next";
-import {ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Search, SearchX} from "lucide-react";
+import {
+  RiArrowDownLine,
+  RiArrowLeftSLine,
+  RiArrowRightSLine,
+  RiArrowUpLine,
+  RiExpandUpDownLine,
+  RiSearchEyeLine,
+  RiSearchLine,
+} from "@remixicon/react";
 import {cn} from "cn";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -141,7 +149,7 @@ export function DataTable<T>({
         <div className="flex flex-wrap items-center gap-2">
           {search && (
             <div className="relative w-full sm:w-72">
-              <Search
+              <RiSearchLine
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               />
@@ -161,14 +169,16 @@ export function DataTable<T>({
           {filters.map((filter) => {
             const chosen = columnFilters.find((f) => f.id === filter.columnId)?.value;
             const value = typeof chosen === "string" ? chosen : "";
+            const items = [{value: "__all", label: t("table.all")}, ...filter.options];
             return (
               <Select
                 key={filter.columnId}
+                items={items}
                 value={value || "__all"}
                 onValueChange={(next) => {
                   setColumnFilters((current) => [
                     ...current.filter((f) => f.id !== filter.columnId),
-                    ...(next === "__all" ? [] : [{id: filter.columnId, value: next}]),
+                    ...(next === null || next === "__all" ? [] : [{id: filter.columnId, value: next}]),
                   ]);
                   goToFirstPage();
                 }}
@@ -178,12 +188,13 @@ export function DataTable<T>({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all">{t("table.all")}</SelectItem>
-                  {filter.options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {items.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             );
@@ -228,11 +239,11 @@ export function DataTable<T>({
                         >
                           {title}
                           {sorted === "asc" ? (
-                            <ArrowUp className="size-3.5" aria-hidden />
+                            <RiArrowUpLine className="size-3.5" aria-hidden />
                           ) : sorted === "desc" ? (
-                            <ArrowDown className="size-3.5" aria-hidden />
+                            <RiArrowDownLine className="size-3.5" aria-hidden />
                           ) : (
-                            <ChevronsUpDown className="size-3.5 opacity-50" aria-hidden />
+                            <RiExpandUpDownLine className="size-3.5 opacity-50" aria-hidden />
                           )}
                         </button>
                       ) : (
@@ -271,7 +282,7 @@ export function DataTable<T>({
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={columnCount} className="whitespace-normal">
                   <EmptyState
-                    icon={SearchX}
+                    icon={RiSearchEyeLine}
                     title={query.trim() ? t("table.noResults", {query: query.trim()}) : t("table.noMatches")}
                     description={t("table.noResultsHint")}
                     action={
@@ -317,18 +328,21 @@ export function DataTable<T>({
               <label className="hidden items-center gap-2 sm:flex">
                 {t("table.rowsPerPage")}
                 <Select
+                  items={pageSizes.map((size) => ({value: String(size), label: size}))}
                   value={String(pagination.pageSize)}
-                  onValueChange={(value) => setPagination({pageIndex: 0, pageSize: Number(value)})}
+                  onValueChange={(value) => value && setPagination({pageIndex: 0, pageSize: Number(value)})}
                 >
                   <SelectTrigger size="sm" className="h-7 w-18">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {pageSizes.map((size) => (
-                      <SelectItem key={size} value={String(size)}>
-                        {size}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {pageSizes.map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </label>
@@ -340,7 +354,7 @@ export function DataTable<T>({
                   disabled={!table.getCanPreviousPage()}
                   onClick={() => table.previousPage()}
                 >
-                  <ChevronLeft />
+                  <RiArrowLeftSLine />
                 </Button>
                 <Button
                   variant="outline"
@@ -350,7 +364,7 @@ export function DataTable<T>({
                   aria-busy={isFetchingNextPage}
                   onClick={() => void goNext()}
                 >
-                  <ChevronRight />
+                  <RiArrowRightSLine />
                 </Button>
               </div>
             </div>

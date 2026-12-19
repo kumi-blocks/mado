@@ -2,7 +2,7 @@ import {useRef, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
-import {ImageOff} from "lucide-react";
+import {RiImageLine} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -118,7 +118,7 @@ function LogoSection({branding}: {branding: Branding}) {
     <Section framed title={t("brand.logos")} description={t("brand.logosHint")}>
       {!branding.logo_upload ? (
         <Alert>
-          <ImageOff className="size-4" />
+          <RiImageLine className="size-4" />
           <AlertDescription>{t("brand.uploadOff")}</AlertDescription>
         </Alert>
       ) : (

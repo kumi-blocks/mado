@@ -1,5 +1,5 @@
 import {createRootRouteWithContext, createRoute, createRouter, Link, Outlet, redirect} from "@tanstack/react-router";
-import {MapPinOff} from "lucide-react";
+import {RiMapPinLine} from "@remixicon/react";
 import type {QueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {Toaster} from "@/components/ui/sonner";
@@ -54,12 +54,12 @@ function NotFound() {
   const {t} = useTranslation();
   return (
     <EmptyState
-      icon={MapPinOff}
+      icon={RiMapPinLine}
       title={t("states.notFound")}
       description={t("states.notFoundHint")}
       action={
-        <Button asChild variant="outline">
-          <Link to="/">{t("states.goHome")}</Link>
+        <Button variant="outline" nativeButton={false} render={<Link to="/" />}>
+          {t("states.goHome")}
         </Button>
       }
     />

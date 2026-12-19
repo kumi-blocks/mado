@@ -1,7 +1,7 @@
 import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Field} from "@/components/Field";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {plansQuery} from "./queries";
@@ -28,20 +28,26 @@ export function PlanVersionFields({
     <div className="grid gap-4 sm:grid-cols-[2fr_1fr] sm:gap-3">
       <Field id="contract-plan" label={t("tenants.plan")} error={error}>
         <Select
+          items={plans.map((plan) => ({value: plan.id, label: `${plan.name} (${plan.id})`}))}
           value={value.planId}
           onValueChange={(planId) =>
-            onChange({planId, version: String(plans.find((plan) => plan.id === planId)?.latest_version ?? "")})
+            onChange({
+              planId: planId ?? "",
+              version: String(plans.find((plan) => plan.id === planId)?.latest_version ?? ""),
+            })
           }
         >
           <SelectTrigger id="contract-plan" className="w-full">
             <SelectValue placeholder={t("tenants.pickPlan")} />
           </SelectTrigger>
           <SelectContent>
-            {plans.map((plan) => (
-              <SelectItem key={plan.id} value={plan.id}>
-                {`${plan.name} (${plan.id})`}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {plans.map((plan) => (
+                <SelectItem key={plan.id} value={plan.id}>
+                  {`${plan.name} (${plan.id})`}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>

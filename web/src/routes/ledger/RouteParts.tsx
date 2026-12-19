@@ -1,8 +1,8 @@
 import {useTranslation} from "react-i18next";
-import {Plus, Trash2Icon} from "lucide-react";
+import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Field} from "@/components/Field";
 import {formatMinorUnits, toMinorUnits} from "@/lib/money";
 import {type Account, type Asset, readScale, type RouteLeg} from "./queries";
@@ -135,6 +135,10 @@ export function AccountRefFields({prefix, label, value, accounts, error, onChang
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2">
       <Field id={`${prefix}-mode`} label={label}>
         <Select
+          items={[
+            {value: "account", label: t("routes.fixedAccount")},
+            {value: "param", label: t("routes.accountParam")},
+          ]}
           value={value.mode}
           onValueChange={(mode) => onChange({...value, mode: mode === "param" ? "param" : "account"})}
         >
@@ -142,23 +146,31 @@ export function AccountRefFields({prefix, label, value, accounts, error, onChang
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="account">{t("routes.fixedAccount")}</SelectItem>
-            <SelectItem value="param">{t("routes.accountParam")}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="account">{t("routes.fixedAccount")}</SelectItem>
+              <SelectItem value="param">{t("routes.accountParam")}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
       {value.mode === "account" ? (
         <Field id={`${prefix}-account`} label={t("transactions.account")} error={error}>
-          <Select value={value.accountId} onValueChange={(accountId) => onChange({...value, accountId})}>
+          <Select
+            items={accounts.map((account) => ({value: account.id, label: `${account.name} (${account.alias})`}))}
+            value={value.accountId}
+            onValueChange={(accountId) => onChange({...value, accountId: accountId ?? ""})}
+          >
             <SelectTrigger id={`${prefix}-account`} className="w-full">
               <SelectValue placeholder={t("transactions.pickAccount")} />
             </SelectTrigger>
             <SelectContent>
-              {accounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {`${account.name} (${account.alias})`}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {`${account.name} (${account.alias})`}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -220,6 +232,10 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
               </Field>
               <Field id={`${prefix}-direction`} label={t("transactions.direction")}>
                 <Select
+                  items={[
+                    {value: "debit", label: t("accounts.debit")},
+                    {value: "credit", label: t("accounts.credit")},
+                  ]}
                   value={draft.direction}
                   onValueChange={(direction) =>
                     update(draft.id, {direction: direction === "credit" ? "credit" : "debit"})
@@ -229,8 +245,10 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
-                    <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+                    <SelectGroup>
+                      <SelectItem value="debit">{t("accounts.debit")}</SelectItem>
+                      <SelectItem value="credit">{t("accounts.credit")}</SelectItem>
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </Field>
@@ -239,16 +257,22 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
                 label={t("transactions.asset")}
                 error={readError("asset", t("transactions.missingAsset"))}
               >
-                <Select value={draft.asset} onValueChange={(asset) => update(draft.id, {asset})}>
+                <Select
+                  items={assets.map((asset) => ({value: asset.code, label: asset.code}))}
+                  value={draft.asset}
+                  onValueChange={(asset) => update(draft.id, {asset: asset ?? ""})}
+                >
                   <SelectTrigger id={`${prefix}-asset`} className="w-full font-mono">
                     <SelectValue placeholder={t("transactions.pickAsset")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {assets.map((asset) => (
-                      <SelectItem key={asset.code} value={asset.code} className="font-mono">
-                        {asset.code}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {assets.map((asset) => (
+                        <SelectItem key={asset.code} value={asset.code} className="font-mono">
+                          {asset.code}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </Field>
@@ -261,7 +285,7 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
                 disabled={drafts.length <= 2}
                 onClick={() => onChange(drafts.filter((item) => item.id !== draft.id))}
               >
-                <Trash2Icon />
+                <RiDeleteBinLine />
               </Button>
             </div>
             <AccountRefFields
@@ -275,6 +299,11 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
             <div className="grid grid-cols-3 gap-2">
               <Field id={`${prefix}-source`} label={t("routes.amountSource")}>
                 <Select
+                  items={[
+                    {value: "amount", label: t("routes.sources.amount")},
+                    {value: "fixed", label: t("routes.sources.fixed")},
+                    {value: "share", label: t("routes.sources.share")},
+                  ]}
                   value={draft.source}
                   onValueChange={(source) =>
                     update(draft.id, {source: source === "fixed" ? "fixed" : source === "share" ? "share" : "amount"})
@@ -284,9 +313,11 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="amount">{t("routes.sources.amount")}</SelectItem>
-                    <SelectItem value="fixed">{t("routes.sources.fixed")}</SelectItem>
-                    <SelectItem value="share">{t("routes.sources.share")}</SelectItem>
+                    <SelectGroup>
+                      <SelectItem value="amount">{t("routes.sources.amount")}</SelectItem>
+                      <SelectItem value="fixed">{t("routes.sources.fixed")}</SelectItem>
+                      <SelectItem value="share">{t("routes.sources.share")}</SelectItem>
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </Field>
@@ -337,7 +368,7 @@ export function RouteLegsEditor({drafts, accounts, assets, invalid, onChange}: R
       })}
       <div>
         <Button type="button" variant="outline" size="sm" onClick={() => onChange([...drafts, buildRouteLeg("debit")])}>
-          <Plus />
+          <RiAddLine />
           {t("transactions.addLeg")}
         </Button>
       </div>

@@ -1,6 +1,6 @@
 import type {FormEvent, ReactNode} from "react";
 import {useTranslation} from "react-i18next";
-import {PlusIcon} from "lucide-react";
+import {RiAddLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
 import {
   Dialog,
@@ -45,7 +45,7 @@ export function FormDialog({
   submitLabel,
   error,
   wide,
-  icon = <PlusIcon />,
+  icon = <RiAddLine />,
   triggerVariant = "default",
   triggerSize = "default",
   hideTrigger,
@@ -55,11 +55,9 @@ export function FormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {!hideTrigger && (
-        <DialogTrigger asChild>
-          <Button variant={triggerVariant} size={triggerSize}>
-            {icon}
-            {label}
-          </Button>
+        <DialogTrigger render={<Button variant={triggerVariant} size={triggerSize} />}>
+          {icon}
+          {label}
         </DialogTrigger>
       )}
       <DialogContent className={wide ? "sm:max-w-3xl" : "sm:max-w-lg"}>

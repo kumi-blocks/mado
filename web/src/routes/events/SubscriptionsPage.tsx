@@ -4,7 +4,7 @@ import {Link} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Plus, Webhook} from "lucide-react";
+import {RiAddLine, RiWebhookLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -137,13 +137,13 @@ export function SubscriptionsPage() {
         fetchNextPage={fetchNextPage}
         empty={
           <EmptyState
-            icon={Webhook}
+            icon={RiWebhookLine}
             title={t("subscriptions.empty")}
             description={t("subscriptions.emptyHint")}
             action={
               creatable && (
                 <Button variant="outline" onClick={() => setAdding(true)}>
-                  <Plus />
+                  <RiAddLine />
                   {t("subscriptions.new")}
                 </Button>
               )

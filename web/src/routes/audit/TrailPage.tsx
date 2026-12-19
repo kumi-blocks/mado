@@ -4,10 +4,10 @@ import {Link} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {DownloadIcon, FileClock, SearchX} from "lucide-react";
-import {Button} from "@/components/ui/button";
+import {RiDownloadLine, RiFileHistoryLine, RiSearchEyeLine} from "@remixicon/react";
+import {Button, buttonVariants} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge} from "@/components/data/StatusBadge";
@@ -152,32 +152,50 @@ export function TrailPage() {
         >
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
             <Field id="filter-kind" label={t("trail.kind")}>
-              <Select value={draft.kind} onValueChange={(kind) => change({kind})}>
+              <Select
+                items={[
+                  {value: any, label: t("trail.allKinds")},
+                  ...kinds.map((kind) => ({value: kind, label: t(`trail.${kind}`)})),
+                ]}
+                value={draft.kind}
+                onValueChange={(kind) => change({kind: kind ?? any})}
+              >
                 <SelectTrigger id="filter-kind" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={any}>{t("trail.allKinds")}</SelectItem>
-                  {kinds.map((kind) => (
-                    <SelectItem key={kind} value={kind}>
-                      {t(`trail.${kind}`)}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectItem value={any}>{t("trail.allKinds")}</SelectItem>
+                    {kinds.map((kind) => (
+                      <SelectItem key={kind} value={kind}>
+                        {t(`trail.${kind}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </Field>
             <Field id="filter-result" label={t("trail.result")}>
-              <Select value={draft.result} onValueChange={(result) => change({result})}>
+              <Select
+                items={[
+                  {value: any, label: t("trail.allResults")},
+                  ...results.map((result) => ({value: result, label: t(`trail.${result}`)})),
+                ]}
+                value={draft.result}
+                onValueChange={(result) => change({result: result ?? any})}
+              >
                 <SelectTrigger id="filter-result" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={any}>{t("trail.allResults")}</SelectItem>
-                  {results.map((result) => (
-                    <SelectItem key={result} value={result}>
-                      {t(`trail.${result}`)}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectItem value={any}>{t("trail.allResults")}</SelectItem>
+                    {results.map((result) => (
+                      <SelectItem key={result} value={result}>
+                        {t(`trail.${result}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </Field>
@@ -244,7 +262,7 @@ export function TrailPage() {
           empty={
             filtered ? (
               <EmptyState
-                icon={SearchX}
+                icon={RiSearchEyeLine}
                 title={t("trail.emptyFiltered")}
                 description={t("trail.emptyFilteredHint")}
                 action={
@@ -254,7 +272,7 @@ export function TrailPage() {
                 }
               />
             ) : (
-              <EmptyState icon={FileClock} title={t("trail.empty")} description={t("trail.emptyHint")} />
+              <EmptyState icon={RiFileHistoryLine} title={t("trail.empty")} description={t("trail.emptyHint")} />
             )
           }
         />
@@ -280,7 +298,7 @@ function ExportDialog({filter}: {filter: EntryFilter}) {
       label={t("exports.new")}
       description={t("exports.hint")}
       submitLabel={t("exports.submit")}
-      icon={<DownloadIcon />}
+      icon={<RiDownloadLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -298,16 +316,22 @@ function ExportDialog({filter}: {filter: EntryFilter}) {
       }}
     >
       <Field id="export-format" label={t("exports.format")}>
-        <Select value={format} onValueChange={(value) => setFormat(formats.find((f) => f === value) ?? "csv")}>
+        <Select
+          items={formats.map((f) => ({value: f, label: f.toUpperCase()}))}
+          value={format}
+          onValueChange={(value) => setFormat(formats.find((f) => f === value) ?? "csv")}
+        >
           <SelectTrigger id="export-format" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {formats.map((f) => (
-              <SelectItem key={f} value={f}>
-                {f.toUpperCase()}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {formats.map((f) => (
+                <SelectItem key={f} value={f}>
+                  {f.toUpperCase()}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -331,12 +355,10 @@ function ExportState({exportId}: {exportId: string}) {
   return (
     <output className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 p-3 text-sm">
       {t("exports.ready", {count: data.entry_count})}
-      <Button asChild size="sm">
-        <a href={buildExportURL(exportId)} download>
-          <DownloadIcon />
-          {t("exports.download")}
-        </a>
-      </Button>
+      <a href={buildExportURL(exportId)} download className={buttonVariants({size: "sm"})}>
+        <RiDownloadLine />
+        {t("exports.download")}
+      </a>
     </output>
   );
 }

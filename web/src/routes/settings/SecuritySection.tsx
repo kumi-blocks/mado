@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {Plus, Trash2} from "lucide-react";
+import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
@@ -290,7 +290,7 @@ function AllowlistKeyEditor({listKey, entries, editable, ownAddress, onChange}: 
                       aria-label={t("allowlist.remove", {cidr: entry.cidr})}
                       onClick={() => onChange(entries.filter((e) => e.cidr !== entry.cidr))}
                     >
-                      <Trash2 />
+                      <RiDeleteBinLine />
                     </Button>
                   )}
                 </TableCell>
@@ -325,7 +325,7 @@ function AllowlistKeyEditor({listKey, entries, editable, ownAddress, onChange}: 
             className="sm:mt-6"
             onClick={() => add({cidr: cidr.trim(), label: label.trim() || undefined})}
           >
-            <Plus />
+            <RiAddLine />
             {t("allowlist.add")}
           </Button>
           {own && !entries.some((e) => e.cidr === own) && (

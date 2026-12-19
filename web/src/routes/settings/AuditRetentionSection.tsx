@@ -3,7 +3,7 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {toast} from "sonner";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
@@ -77,6 +77,7 @@ function SettingsForm({settings}: {settings: Settings}) {
       <Section framed title={t("settings.recording")} description={t("settings.recordingHint")}>
         <Field id="settings-reads" label={t("settings.accessReads")}>
           <Select
+            items={accessReads.map((r) => ({value: r, label: t(`settings.${r}`)}))}
             value={reads}
             disabled={!editable}
             onValueChange={(value) => setReads(accessReads.find((r) => r === value) ?? "sensitive")}
@@ -85,11 +86,13 @@ function SettingsForm({settings}: {settings: Settings}) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {accessReads.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {t(`settings.${r}`)}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {accessReads.map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {t(`settings.${r}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>

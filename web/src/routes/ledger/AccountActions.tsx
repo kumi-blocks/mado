@@ -2,11 +2,11 @@ import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {CalendarClock, Gauge, Hourglass, PencilIcon, Plus} from "lucide-react";
+import {RiAddLine, RiCalendarScheduleLine, RiDashboard3Line, RiHourglassLine, RiPencilLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
@@ -78,7 +78,7 @@ export function EditAccountDialog({account}: {account: Account}) {
   return (
     <FormDialog
       label={t("accounts.edit")}
-      icon={<PencilIcon />}
+      icon={<RiPencilLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -105,6 +105,7 @@ export function EditAccountDialog({account}: {account: Account}) {
       </Field>
       <Field id="account-edit-status" label={t("accounts.status")} hint={t("accounts.statusHint")}>
         <Select
+          items={accountStatuses.map((known) => ({value: known, label: t(`accounts.${known}`)}))}
           value={status}
           onValueChange={(value) => setStatus(accountStatuses.find((known) => known === value) ?? "active")}
         >
@@ -112,11 +113,13 @@ export function EditAccountDialog({account}: {account: Account}) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {accountStatuses.map((known) => (
-              <SelectItem key={known} value={known}>
-                {t(`accounts.${known}`)}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {accountStatuses.map((known) => (
+                <SelectItem key={known} value={known}>
+                  {t(`accounts.${known}`)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
@@ -178,7 +181,7 @@ export function OverdraftLimitDialog({balance, scale}: {balance: Balance; scale:
     <FormDialog
       label={t("accounts.setLimit")}
       description={t("accounts.setLimitHint", {asset: balance.asset, key: balance.balance_key})}
-      icon={<Gauge />}
+      icon={<RiDashboard3Line />}
       triggerVariant="ghost"
       triggerSize="sm"
       open={open}
@@ -240,14 +243,14 @@ export function AccountHolds({account, assets}: {account: Account; assets: Asset
         toolbar={account.status === "active" && action}
         empty={
           <EmptyState
-            icon={Hourglass}
+            icon={RiHourglassLine}
             title={t("holds.empty")}
             description={t("holds.emptyHint")}
             action={
               canPlace &&
               account.status === "active" && (
                 <Button variant="outline" onClick={() => setPlacing(true)}>
-                  <Plus />
+                  <RiAddLine />
                   {t("holds.new")}
                 </Button>
               )
@@ -324,7 +327,7 @@ function PlaceHoldDialog({account, assets, open, onOpenChange}: PlaceHoldProps) 
     <FormDialog
       label={t("holds.new")}
       description={t("holds.newHint")}
-      icon={<Plus />}
+      icon={<RiAddLine />}
       open={open}
       onOpenChange={(next) => {
         onOpenChange(next);
@@ -340,16 +343,22 @@ function PlaceHoldDialog({account, assets, open, onOpenChange}: PlaceHoldProps) 
       <StepUpNotice operation="kura.createHold" />
       <div className="grid grid-cols-2 gap-4">
         <Field id="hold-asset" label={t("transactions.asset")} error={errors.asset}>
-          <Select value={asset} onValueChange={setAsset}>
+          <Select
+            items={assets.map((known) => ({value: known.code, label: known.code}))}
+            value={asset}
+            onValueChange={(value) => setAsset(value ?? "")}
+          >
             <SelectTrigger id="hold-asset" className="w-full font-mono">
               <SelectValue placeholder={t("transactions.pickAsset")} />
             </SelectTrigger>
             <SelectContent>
-              {assets.map((known) => (
-                <SelectItem key={known.code} value={known.code} className="font-mono">
-                  {known.code}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {assets.map((known) => (
+                  <SelectItem key={known.code} value={known.code} className="font-mono">
+                    {known.code}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -428,16 +437,22 @@ export function BalanceAtSection({
         }}
       >
         <Field id="balance-at-balance" label={t("accounts.asset")}>
-          <Select value={picked} onValueChange={setPicked}>
+          <Select
+            items={options.map((option) => ({value: option, label: option}))}
+            value={picked}
+            onValueChange={(value) => value && setPicked(value)}
+          >
             <SelectTrigger id="balance-at-balance" className="w-48 font-mono">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {options.map((option) => (
-                <SelectItem key={option} value={option} className="font-mono">
-                  {option}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {options.map((option) => (
+                  <SelectItem key={option} value={option} className="font-mono">
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -451,7 +466,7 @@ export function BalanceAtSection({
           />
         </Field>
         <Button type="submit" variant="outline" disabled={readInstant(typed) === ""}>
-          <CalendarClock />
+          <RiCalendarScheduleLine />
           {t("accounts.readBalance")}
         </Button>
       </form>

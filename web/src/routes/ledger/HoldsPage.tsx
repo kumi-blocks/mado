@@ -4,7 +4,7 @@ import {Link} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Hourglass} from "lucide-react";
+import {RiHourglassLine} from "@remixicon/react";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
@@ -112,7 +112,7 @@ export function HoldsTable({accountId, toolbar, empty}: {accountId?: string; too
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}
-      empty={empty ?? <EmptyState icon={Hourglass} title={t("holds.empty")} description={t("holds.emptyHint")} />}
+      empty={empty ?? <EmptyState icon={RiHourglassLine} title={t("holds.empty")} description={t("holds.emptyHint")} />}
     />
   );
 }

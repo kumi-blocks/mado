@@ -3,7 +3,7 @@ import {useNavigate, useSearch} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Building2, DownloadIcon, FileJson, RadioTowerIcon} from "lucide-react";
+import {RiBaseStationLine, RiBracesLine, RiBuilding2Line, RiDownloadLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {ConfirmAction} from "@/components/ConfirmAction";
@@ -86,7 +86,7 @@ export function RegistryPage() {
         actions={
           canCall(me, "kanri.republishRegistry") && (
             <ConfirmAction
-              icon={<RadioTowerIcon />}
+              icon={<RiBaseStationLine />}
               label={t("registry.republish")}
               title={t("registry.republishTitle")}
               description={t("registry.republishHint")}
@@ -123,7 +123,7 @@ function RegistryFileSection() {
       actions={
         records.length > 0 && (
           <Button variant="outline" onClick={() => downloadRegistryFile(records)}>
-            <DownloadIcon />
+            <RiDownloadLine />
             {t("registry.download")}
           </Button>
         )
@@ -144,7 +144,11 @@ function RegistryFileSection() {
         <ProblemAlert error={tenantsList.error} onRetry={() => void tenantsList.refetch()} />
       </div>
       {tenantId === "" ? (
-        <EmptyState icon={Building2} title={t("registry.chooseTenant")} description={t("registry.chooseTenantHint")} />
+        <EmptyState
+          icon={RiBuilding2Line}
+          title={t("registry.chooseTenant")}
+          description={t("registry.chooseTenantHint")}
+        />
       ) : (
         <DataTable
           label={t("registry.file")}
@@ -154,7 +158,7 @@ function RegistryFileSection() {
           error={file.error}
           onRetry={() => void file.refetch()}
           getRowId={(record) => record.tenant_id}
-          empty={<EmptyState icon={FileJson} title={t("registry.empty")} description={t("registry.emptyHint")} />}
+          empty={<EmptyState icon={RiBracesLine} title={t("registry.empty")} description={t("registry.emptyHint")} />}
         />
       )}
     </Section>

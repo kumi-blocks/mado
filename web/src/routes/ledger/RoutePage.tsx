@@ -4,10 +4,10 @@ import {useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Calculator, PencilIcon, Percent, PowerOffIcon} from "lucide-react";
+import {RiCalculatorLine, RiPencilLine, RiPercentLine, RiShutDownLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -141,7 +141,7 @@ export function RoutePage() {
             {active && canCall(me, "kura.deactivateRoute") && (
               <ConfirmAction
                 destructive
-                icon={<PowerOffIcon />}
+                icon={<RiShutDownLine />}
                 label={t("routes.deactivate")}
                 title={t("routes.deactivateTitle", {code: route.code})}
                 description={t("routes.deactivateHint")}
@@ -165,16 +165,25 @@ export function RoutePage() {
           description={t("routes.legsHint")}
           actions={
             route.version > 1 && (
-              <Select value={String(shownVersion || route.version)} onValueChange={(value) => setPicked(Number(value))}>
+              <Select
+                items={Array.from({length: route.version}, (_, index) => route.version - index).map((version) => ({
+                  value: String(version),
+                  label: t("routes.versionShown", {version}),
+                }))}
+                value={String(shownVersion || route.version)}
+                onValueChange={(value) => value && setPicked(Number(value))}
+              >
                 <SelectTrigger aria-label={t("routes.pickVersion")} className="w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Array.from({length: route.version}, (_, index) => route.version - index).map((version) => (
-                    <SelectItem key={version} value={String(version)}>
-                      {t("routes.versionShown", {version})}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {Array.from({length: route.version}, (_, index) => route.version - index).map((version) => (
+                      <SelectItem key={version} value={String(version)}>
+                        {t("routes.versionShown", {version})}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             )
@@ -188,7 +197,7 @@ export function RoutePage() {
             error={shownVersion > 0 ? older.error : null}
             onRetry={() => void older.refetch()}
             getRowId={(leg) => leg.name}
-            empty={<EmptyState icon={Percent} title={t("routes.empty")} />}
+            empty={<EmptyState icon={RiPercentLine} title={t("routes.empty")} />}
           />
         </Section>
         {canCall(me, "kura.getFeePackage") && <FeesSection route={route} assets={assets} accounts={accountList} />}
@@ -226,7 +235,7 @@ function EditRouteDialog({route, assets, accounts}: {route: Route; assets: Asset
       wide
       label={t("routes.edit")}
       description={t("routes.editHint", {version: route.version + 1})}
-      icon={<PencilIcon />}
+      icon={<RiPencilLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -312,16 +321,25 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {current && current.version > 1 && (
-        <Select value={String(shownVersion || current.version)} onValueChange={(value) => setPicked(Number(value))}>
+        <Select
+          items={Array.from({length: current.version}, (_, index) => current.version - index).map((version) => ({
+            value: String(version),
+            label: t("routes.versionShown", {version}),
+          }))}
+          value={String(shownVersion || current.version)}
+          onValueChange={(value) => value && setPicked(Number(value))}
+        >
           <SelectTrigger aria-label={t("fees.pickVersion")} className="w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {Array.from({length: current.version}, (_, index) => current.version - index).map((version) => (
-              <SelectItem key={version} value={String(version)}>
-                {t("routes.versionShown", {version})}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {Array.from({length: current.version}, (_, index) => current.version - index).map((version) => (
+                <SelectItem key={version} value={String(version)}>
+                  {t("routes.versionShown", {version})}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       )}
@@ -341,7 +359,7 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
         <ConfirmAction
           destructive
           size="sm"
-          icon={<PowerOffIcon />}
+          icon={<RiShutDownLine />}
           label={t("fees.deactivate")}
           title={t("fees.deactivateTitle")}
           description={t("fees.deactivateHint")}
@@ -360,7 +378,7 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
         shownVersion > 0 && older.error ? (
           <ProblemAlert error={older.error} onRetry={() => void older.refetch()} />
         ) : (
-          <EmptyState icon={Percent} title={t("fees.empty")} description={t("fees.emptyHint")} />
+          <EmptyState icon={RiPercentLine} title={t("fees.empty")} description={t("fees.emptyHint")} />
         )
       ) : (
         <div className="grid gap-4">
@@ -387,7 +405,7 @@ function FeesSection({route, assets, accounts}: {route: Route; assets: Asset[]; 
             data={shown.fees}
             isPending={false}
             getRowId={(fee) => fee.name}
-            empty={<EmptyState icon={Percent} title={t("fees.empty")} />}
+            empty={<EmptyState icon={RiPercentLine} title={t("fees.empty")} />}
           />
         </div>
       )}
@@ -423,7 +441,7 @@ function SimulateFeesDialog({route, assets, accounts}: {route: Route; assets: As
       wide
       label={t("fees.simulate")}
       description={t("fees.simulateHint")}
-      icon={<Calculator />}
+      icon={<RiCalculatorLine />}
       triggerVariant="outline"
       triggerSize="sm"
       open={open}
@@ -457,16 +475,22 @@ function SimulateFeesDialog({route, assets, accounts}: {route: Route; assets: As
       </Field>
       {routeParams.map((param) => (
         <Field key={param} id={`simulate-${param}`} label={param}>
-          <Select value={params[param] ?? ""} onValueChange={(accountId) => setParams({...params, [param]: accountId})}>
+          <Select
+            items={accounts.map((account) => ({value: account.id, label: `${account.name} (${account.alias})`}))}
+            value={params[param] ?? ""}
+            onValueChange={(accountId) => setParams({...params, [param]: accountId ?? ""})}
+          >
             <SelectTrigger id={`simulate-${param}`} className="w-full">
               <SelectValue placeholder={t("transactions.pickAccount")} />
             </SelectTrigger>
             <SelectContent>
-              {accounts.map((account) => (
-                <SelectItem key={account.id} value={account.id}>
-                  {`${account.name} (${account.alias})`}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {`${account.name} (${account.alias})`}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>
@@ -478,7 +502,7 @@ function SimulateFeesDialog({route, assets, accounts}: {route: Route; assets: As
           data={simulate.data.legs}
           isPending={false}
           getRowId={(leg) => `${leg.kind}/${leg.account_id}/${leg.direction}/${leg.amount}`}
-          empty={<EmptyState icon={Calculator} title={t("fees.empty")} />}
+          empty={<EmptyState icon={RiCalculatorLine} title={t("fees.empty")} />}
         />
       )}
     </FormDialog>

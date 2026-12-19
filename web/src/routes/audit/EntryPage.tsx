@@ -1,7 +1,7 @@
 import {useMutation, useQuery} from "@tanstack/react-query";
 import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {ShieldAlert, ShieldCheck} from "lucide-react";
+import {RiShieldCheckLine, RiShieldFlashLine} from "@remixicon/react";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Skeleton} from "@/components/ui/skeleton";
 import {DetailList, type DetailItem} from "@/components/data/DetailList";
@@ -85,7 +85,7 @@ export function EntryPage() {
         actions={
           canCall(me, "kiroku.verifyEntry") ? (
             <PendingButton variant="outline" pending={verify.isPending} onClick={() => verify.mutate()}>
-              <ShieldCheck />
+              <RiShieldCheckLine />
               {t("trail.verify")}
             </PendingButton>
           ) : undefined
@@ -96,13 +96,13 @@ export function EntryPage() {
         {result &&
           (result.ok || !result.broken ? (
             <Alert className="border-success/30 text-success">
-              <ShieldCheck className="size-4" />
+              <RiShieldCheckLine className="size-4" />
               <AlertTitle>{t("trail.verifyOkTitle")}</AlertTitle>
               <AlertDescription>{t("trail.verifyOk", {anchor: t(`trail.${result.anchor}`)})}</AlertDescription>
             </Alert>
           ) : (
             <Alert variant="destructive">
-              <ShieldAlert className="size-4" />
+              <RiShieldFlashLine className="size-4" />
               <AlertTitle>{t("trail.verifyBrokenTitle")}</AlertTitle>
               <AlertDescription>
                 {t("trail.verifyBroken", {seq: result.broken.seq, reason: t(`trail.${result.broken.reason}`)})}

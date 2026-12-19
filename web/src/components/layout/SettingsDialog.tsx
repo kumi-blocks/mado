@@ -1,8 +1,8 @@
-import type {ComponentType} from "react";
+import {useRef, type ComponentType} from "react";
 import {useTranslation} from "react-i18next";
 import {cn} from "cn";
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from "@/components/ui/dialog";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {useMe} from "@/api/session";
 import {buildSettingsMenu, isSettingsSection, type SettingsSectionKey} from "@/lib/nav";
 import {useOpenSettings, useSettingsSection} from "@/components/layout/settingsLink";
@@ -31,6 +31,7 @@ export function SettingsDialog() {
   const me = useMe();
   const requested = useSettingsSection();
   const openSettings = useOpenSettings();
+  const navRef = useRef<HTMLElement>(null);
   const sections = buildSettingsMenu(me);
   if (requested === undefined) return null;
   const current = sections.find((section) => section.key === requested) ?? sections[0];
@@ -41,13 +42,9 @@ export function SettingsDialog() {
       <DialogContent
         className="flex h-[100dvh] max-h-none w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(46rem,calc(100dvh-4rem))] sm:max-w-5xl sm:flex-row sm:rounded-xl"
         aria-describedby={undefined}
-        onOpenAutoFocus={(event) => {
-          const active =
-            event.currentTarget instanceof HTMLElement && event.currentTarget.querySelector("[aria-current=page]");
-          if (active instanceof HTMLElement && active.offsetParent) {
-            event.preventDefault();
-            active.focus();
-          }
+        initialFocus={() => {
+          const active = navRef.current?.querySelector("[aria-current=page]");
+          return active instanceof HTMLElement && active.offsetParent ? active : true;
         }}
       >
         <aside className="flex shrink-0 flex-col gap-3 border-b bg-sidebar p-3 sm:w-56 sm:border-r sm:border-b-0">
@@ -56,20 +53,26 @@ export function SettingsDialog() {
             {me.area === "platform" ? t("settings.descriptionPlatform") : t("settings.description")}
           </DialogDescription>
           <div className="sm:hidden">
-            <Select value={current.key} onValueChange={(value) => isSettingsSection(value) && openSettings(value)}>
+            <Select
+              items={sections.map((section) => ({value: section.key, label: t(section.label)}))}
+              value={current.key}
+              onValueChange={(value) => isSettingsSection(value) && openSettings(value)}
+            >
               <SelectTrigger className="w-full" aria-label={t("settings.sections")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {sections.map((section) => (
-                  <SelectItem key={section.key} value={section.key}>
-                    {t(section.label)}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {sections.map((section) => (
+                    <SelectItem key={section.key} value={section.key}>
+                      {t(section.label)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           </div>
-          <nav aria-label={t("settings.sections")} className="hidden sm:block">
+          <nav ref={navRef} aria-label={t("settings.sections")} className="hidden sm:block">
             <ul className="grid gap-0.5">
               {sections.map((section) => {
                 const Icon = section.icon;

@@ -2,7 +2,7 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {Trash2} from "lucide-react";
+import {RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
@@ -64,7 +64,7 @@ export function AppPage() {
           canCall(me, "kagi.deleteApp") ? (
             <ConfirmAction
               destructive
-              icon={<Trash2 />}
+              icon={<RiDeleteBinLine />}
               label={t("apps.delete")}
               title={t("apps.deleteTitle", {name: app.name})}
               description={t("apps.deleteConfirm", {name: app.name})}

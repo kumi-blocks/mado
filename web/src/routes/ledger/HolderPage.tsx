@@ -2,10 +2,10 @@ import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {PencilIcon, Wallet} from "lucide-react";
+import {RiPencilLine, RiWallet3Line} from "@remixicon/react";
 import {toast} from "sonner";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -82,7 +82,9 @@ function HolderAccounts({holderId}: {holderId: string}) {
         hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
         fetchNextPage={fetchNextPage}
-        empty={<EmptyState icon={Wallet} title={t("holders.noAccounts")} description={t("holders.noAccountsHint")} />}
+        empty={
+          <EmptyState icon={RiWallet3Line} title={t("holders.noAccounts")} description={t("holders.noAccountsHint")} />
+        }
       />
     </Section>
   );
@@ -116,7 +118,7 @@ function EditHolderDialog({holder}: {holder: Holder}) {
   return (
     <FormDialog
       label={t("holders.edit")}
-      icon={<PencilIcon />}
+      icon={<RiPencilLine />}
       triggerVariant="outline"
       open={open}
       onOpenChange={(next) => {
@@ -142,13 +144,22 @@ function EditHolderDialog({holder}: {holder: Holder}) {
         />
       </Field>
       <Field id="holder-edit-status" label={t("holders.status")} hint={t("holders.statusHint")}>
-        <Select value={status} onValueChange={(value) => setStatus(value === "inactive" ? "inactive" : "active")}>
+        <Select
+          items={[
+            {value: "active", label: t("holders.statuses.active")},
+            {value: "inactive", label: t("holders.statuses.inactive")},
+          ]}
+          value={status}
+          onValueChange={(value) => setStatus(value === "inactive" ? "inactive" : "active")}
+        >
           <SelectTrigger id="holder-edit-status" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="active">{t("holders.statuses.active")}</SelectItem>
-            <SelectItem value="inactive">{t("holders.statuses.inactive")}</SelectItem>
+            <SelectGroup>
+              <SelectItem value="active">{t("holders.statuses.active")}</SelectItem>
+              <SelectItem value="inactive">{t("holders.statuses.inactive")}</SelectItem>
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>

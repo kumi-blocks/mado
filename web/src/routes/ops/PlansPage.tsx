@@ -6,7 +6,7 @@ import {zodResolver} from "@hookform/resolvers/zod";
 import type {TFunction} from "i18next";
 import {useForm} from "react-hook-form";
 import {useTranslation} from "react-i18next";
-import {Layers, Plus} from "lucide-react";
+import {RiAddLine, RiStackLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {z} from "zod";
 import {Button} from "@/components/ui/button";
@@ -87,13 +87,13 @@ export function PlansPage() {
         initialSort={[{id: "id", desc: false}]}
         empty={
           <EmptyState
-            icon={Layers}
+            icon={RiStackLine}
             title={t("plans.empty")}
             description={t("plans.emptyHint")}
             action={
               creatable && (
                 <Button variant="outline" onClick={() => setCreating(true)}>
-                  <Plus />
+                  <RiAddLine />
                   {t("plans.new")}
                 </Button>
               )

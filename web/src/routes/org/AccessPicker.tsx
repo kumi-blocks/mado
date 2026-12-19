@@ -1,7 +1,7 @@
 import {useId, useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {Search} from "lucide-react";
+import {RiSearchLine} from "@remixicon/react";
 import {Checkbox} from "@/components/ui/checkbox";
 import {Input} from "@/components/ui/input";
 import {Skeleton} from "@/components/ui/skeleton";
@@ -110,7 +110,7 @@ export function ScopePicker({value, onChange, disabled, person}: ScopePickerProp
   return (
     <div className="grid gap-2">
       <div className="relative">
-        <Search
+        <RiSearchLine
           className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden
         />
@@ -189,7 +189,7 @@ function ScopeGroup({module, scopes, value, disabled, person, language, onToggle
                 className="mt-0.5"
                 checked={baseline || value.includes(scope.name)}
                 disabled={disabled || baseline}
-                onCheckedChange={(on) => onToggle(scope.name, on === true)}
+                onCheckedChange={(on) => onToggle(scope.name, on)}
               />
               <span className="grid min-w-0">
                 <span className="text-sm">{scope.description || scope.name}</span>

@@ -1,11 +1,11 @@
 import {useState} from "react";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {PencilIcon, Plus, Trash2Icon} from "lucide-react";
+import {RiAddLine, RiDeleteBinLine, RiPencilLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {MultiSelect} from "@/components/Picker";
@@ -192,7 +192,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
       wide
       label={current ? t("fees.edit") : t("fees.new")}
       description={t("fees.editHint")}
-      icon={current ? <PencilIcon /> : <Plus />}
+      icon={current ? <RiPencilLine /> : <RiAddLine />}
       triggerVariant={current ? "outline" : "default"}
       triggerSize="sm"
       open={open}
@@ -246,16 +246,22 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
                 label={t("transactions.asset")}
                 error={readError(`${draft.id}.asset`, t("transactions.missingAsset"))}
               >
-                <Select value={draft.asset} onValueChange={(asset) => update(draft.id, {asset})}>
+                <Select
+                  items={assets.map((asset) => ({value: asset.code, label: asset.code}))}
+                  value={draft.asset}
+                  onValueChange={(asset) => update(draft.id, {asset: asset ?? ""})}
+                >
                   <SelectTrigger id={`${prefix}-asset`} className="w-full font-mono">
                     <SelectValue placeholder={t("transactions.pickAsset")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {assets.map((asset) => (
-                      <SelectItem key={asset.code} value={asset.code} className="font-mono">
-                        {asset.code}
-                      </SelectItem>
-                    ))}
+                    <SelectGroup>
+                      {assets.map((asset) => (
+                        <SelectItem key={asset.code} value={asset.code} className="font-mono">
+                          {asset.code}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
                   </SelectContent>
                 </Select>
               </Field>
@@ -268,7 +274,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
                 disabled={drafts.length <= 1}
                 onClick={() => setDrafts((list) => list.filter((item) => item.id !== draft.id))}
               >
-                <Trash2Icon />
+                <RiDeleteBinLine />
               </Button>
             </div>
             <AccountRefFields
@@ -346,7 +352,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
                       disabled={tierIndex === 0}
                       onClick={() => update(draft.id, {tiers: draft.tiers.filter((item) => item.id !== tier.id)})}
                     >
-                      <Trash2Icon />
+                      <RiDeleteBinLine />
                     </Button>
                   </div>
                 );
@@ -358,7 +364,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
                   size="sm"
                   onClick={() => update(draft.id, {tiers: [...draft.tiers, buildTier("")]})}
                 >
-                  <Plus />
+                  <RiAddLine />
                   {t("fees.addTier")}
                 </Button>
               </div>
@@ -403,7 +409,7 @@ export function FeePackageDialog({route, current, assets, accounts}: FeePackageD
           size="sm"
           onClick={() => setDrafts((list) => [...list, buildFee(firstAsset)])}
         >
-          <Plus />
+          <RiAddLine />
           {t("fees.addFee")}
         </Button>
       </div>

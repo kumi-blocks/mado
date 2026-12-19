@@ -3,7 +3,7 @@ import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {ListTree, Undo2Icon} from "lucide-react";
+import {RiArrowGoBackLine, RiNodeTree} from "@remixicon/react";
 import {toast} from "sonner";
 import {DataTable} from "@/components/data/DataTable";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
@@ -218,7 +218,7 @@ export function TransactionPage() {
           reversible ? (
             <ConfirmAction
               destructive
-              icon={<Undo2Icon />}
+              icon={<RiArrowGoBackLine />}
               label={t("transactions.reverse")}
               title={t("transactions.reverseTitle")}
               description={t("transactions.reverseConfirm")}
@@ -238,7 +238,7 @@ export function TransactionPage() {
             columns={buildEntryColumns(t, assets, accounts)}
             data={transaction.entries}
             isPending={false}
-            empty={<EmptyState icon={ListTree} title={t("transactions.noEntries")} />}
+            empty={<EmptyState icon={RiNodeTree} title={t("transactions.noEntries")} />}
           />
         </Section>
       </div>

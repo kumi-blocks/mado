@@ -3,7 +3,7 @@ import {useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Scale} from "lucide-react";
+import {RiScales3Line} from "@remixicon/react";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {DataTable} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
@@ -149,7 +149,7 @@ export function DailyClosePage() {
             data={close.assets}
             isPending={false}
             getRowId={(asset) => asset.asset}
-            empty={<EmptyState icon={Scale} title={t("closes.noBalances")} />}
+            empty={<EmptyState icon={RiScales3Line} title={t("closes.noBalances")} />}
           />
         </Section>
         <Section title={t("closes.balancesTitle")} description={t("closes.balancesHint")}>
@@ -164,7 +164,7 @@ export function DailyClosePage() {
             hasNextPage={balances.hasNextPage}
             isFetchingNextPage={balances.isFetchingNextPage}
             fetchNextPage={balances.fetchNextPage}
-            empty={<EmptyState icon={Scale} title={t("closes.noBalances")} />}
+            empty={<EmptyState icon={RiScales3Line} title={t("closes.noBalances")} />}
           />
         </Section>
       </div>

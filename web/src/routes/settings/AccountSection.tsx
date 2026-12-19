@@ -1,5 +1,5 @@
 import {useTranslation} from "react-i18next";
-import {LogOut} from "lucide-react";
+import {RiLogoutBoxRLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
 import {notifyProblem} from "@/components/ProblemAlert";
 import {DetailList} from "@/components/data/DetailList";
@@ -65,7 +65,7 @@ export function AccountSection() {
           <p className="text-sm text-muted-foreground">{t("account.selfService")}</p>
           <div>
             <Button variant="outline" onClick={() => void signOut()}>
-              <LogOut />
+              <RiLogoutBoxRLine />
               {tc("session.signOut")}
             </Button>
           </div>

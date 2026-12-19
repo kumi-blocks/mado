@@ -3,7 +3,7 @@ import {Link, useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {XIcon} from "lucide-react";
+import {RiCloseLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -155,7 +155,7 @@ export function ScheduledTransactionPage() {
           (canCall(me, "kura.cancelScheduledTransaction") ? (
             <ConfirmAction
               destructive
-              icon={<XIcon />}
+              icon={<RiCloseLine />}
               label={t("scheduled.cancel")}
               title={t("scheduled.cancelTitle")}
               description={t("scheduled.cancelHint")}
@@ -177,7 +177,7 @@ export function ScheduledTransactionPage() {
               data={scheduled.legs}
               isPending={false}
               getRowId={(leg) => `${leg.account_id}/${leg.asset}/${leg.direction}/${leg.amount}`}
-              empty={<EmptyState icon={XIcon} title={t("transactions.noEntries")} />}
+              empty={<EmptyState icon={RiCloseLine} title={t("transactions.noEntries")} />}
             />
           </Section>
         )}

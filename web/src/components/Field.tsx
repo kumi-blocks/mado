@@ -1,5 +1,5 @@
 import {type ReactNode} from "react";
-import {CircleAlert} from "lucide-react";
+import {RiErrorWarningLine} from "@remixicon/react";
 import {Label} from "@/components/ui/label";
 
 interface FieldProps {
@@ -27,7 +27,7 @@ export function Field({id, label, error, hint, optional, children}: FieldProps) 
       )}
       {error && (
         <p id={`${id}-error`} role="alert" className="flex items-center gap-1 text-xs text-destructive">
-          <CircleAlert className="size-3.5 shrink-0" aria-hidden />
+          <RiErrorWarningLine className="size-3.5 shrink-0" aria-hidden />
           {error}
         </p>
       )}

@@ -3,10 +3,10 @@ import {useInfiniteQuery, useMutation, useQuery, useQueryClient} from "@tanstack
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {CheckCheckIcon, XIcon} from "lucide-react";
+import {RiCheckDoubleLine, RiCloseLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {type DetailItem, DetailList} from "@/components/data/DetailList";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ConfirmAction} from "@/components/ConfirmAction";
@@ -128,7 +128,7 @@ export function HoldPage() {
               {canCall(me, "kura.cancelHold") && (
                 <ConfirmAction
                   destructive
-                  icon={<XIcon />}
+                  icon={<RiCloseLine />}
                   label={t("holds.cancel")}
                   title={t("holds.cancelTitle")}
                   description={t("holds.cancelHint", {amount: formatMinorUnits(hold.amount, scale), asset: hold.asset})}
@@ -204,7 +204,7 @@ function CommitHoldDialog({hold, account, scale}: {hold: Hold; account: Account;
     <FormDialog
       label={t("holds.commit")}
       description={t("holds.commitHint")}
-      icon={<CheckCheckIcon />}
+      icon={<RiCheckDoubleLine />}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -238,16 +238,22 @@ function CommitHoldDialog({hold, account, scale}: {hold: Hold; account: Account;
         hint={t("holds.counterpartHint")}
         error={errors.counterpart}
       >
-        <Select value={counterpart} onValueChange={setCounterpart}>
+        <Select
+          items={others.map((other) => ({value: other.id, label: `${other.name} (${other.alias})`}))}
+          value={counterpart}
+          onValueChange={(value) => setCounterpart(value ?? "")}
+        >
           <SelectTrigger id="commit-counterpart" className="w-full">
             <SelectValue placeholder={t("transactions.pickAccount")} />
           </SelectTrigger>
           <SelectContent>
-            {others.map((other) => (
-              <SelectItem key={other.id} value={other.id}>
-                {`${other.name} (${other.alias})`}
-              </SelectItem>
-            ))}
+            <SelectGroup>
+              {others.map((other) => (
+                <SelectItem key={other.id} value={other.id}>
+                  {`${other.name} (${other.alias})`}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           </SelectContent>
         </Select>
       </Field>

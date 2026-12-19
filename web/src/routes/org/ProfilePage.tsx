@@ -2,7 +2,7 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {CircleAlert, Info, Trash2} from "lucide-react";
+import {RiDeleteBinLine, RiErrorWarningLine, RiInformationLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
@@ -144,7 +144,7 @@ export function ProfilePage() {
           profile.kind === "custom" && canCall(me, "kagi.deleteProfile") ? (
             <ConfirmAction
               destructive
-              icon={<Trash2 />}
+              icon={<RiDeleteBinLine />}
               label={t("profiles.delete")}
               title={t("profiles.deleteTitle", {name})}
               description={people > 0 ? t("profiles.deleteInUse", {count: people}) : t("profiles.deleteConfirm")}
@@ -156,7 +156,7 @@ export function ProfilePage() {
       <div className="grid gap-6">
         {profile.kind === "system" && (
           <Alert>
-            <Info className="size-4" />
+            <RiInformationLine className="size-4" />
             <AlertDescription>{t("profiles.systemReadOnly")}</AlertDescription>
           </Alert>
         )}
@@ -260,13 +260,13 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, error, 
             <div className="grid gap-4">
               {scopesError && (
                 <p role="alert" className="flex items-center gap-1 text-sm text-destructive">
-                  <CircleAlert className="size-4 shrink-0" aria-hidden />
+                  <RiErrorWarningLine className="size-4 shrink-0" aria-hidden />
                   {scopesError}
                 </p>
               )}
               {missing.length > 0 && (
                 <Alert>
-                  <Info className="size-4" />
+                  <RiInformationLine className="size-4" />
                   <AlertDescription>{t("profiles.keepsNotHeld", {scopes: missing.join(", ")})}</AlertDescription>
                 </Alert>
               )}
@@ -309,8 +309,8 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, error, 
               {people > 0 && (
                 <p className="mr-auto text-sm text-muted-foreground">{t("profiles.changesPeople", {count: people})}</p>
               )}
-              <Button variant="ghost" asChild>
-                <Link to="/org/profiles">{tc("actions.cancel")}</Link>
+              <Button variant="ghost" nativeButton={false} render={<Link to="/org/profiles" />}>
+                {tc("actions.cancel")}
               </Button>
               {people > 0 ? (
                 <ConfirmAction

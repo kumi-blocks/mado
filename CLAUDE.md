@@ -12,7 +12,7 @@
 - `contracts/*.v1.yaml` are copies of the products' OpenAPI documents. Refresh them with `make contracts` (reads `PRODUCTS_DIR`, default `..`). Do not hand-edit them. The proxy forwards only the operations they declare.
 - UI text goes in `web/src/locales/<lang>/*.json`, never inline. English is the default.
 - Problem responses are translated by their `code` on the SPA. New BFF errors are `MADO-*` in `internal/console/domain/errors.go`.
-- Lint and format the SPA with oxlint and oxfmt, not ESLint or Prettier. Components come from the shadcn CLI (`web/components.json`). For UI work follow the shadcn skills in `web/.agents/skills` (`shadcn`, `migrate-radix-to-base`): pick the shadcn component that fits before writing markup.
+- Lint and format the SPA with oxlint and oxfmt, not ESLint or Prettier. Components come from the shadcn CLI (`web/components.json`), on Base UI. For UI work follow the shadcn skills in `web/.agents/skills` (`shadcn`, `migrate-radix-to-base`): pick the shadcn component that fits before writing markup.
 
 # Gotchas
 

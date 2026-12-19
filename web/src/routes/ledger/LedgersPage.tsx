@@ -7,7 +7,7 @@ import {z} from "zod";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {BookOpen, Plus} from "lucide-react";
+import {RiAddLine, RiBookOpenLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -93,13 +93,13 @@ export function LedgersPage() {
         fetchNextPage={fetchNextPage}
         empty={
           <EmptyState
-            icon={BookOpen}
+            icon={RiBookOpenLine}
             title={t("ledgers.empty")}
             description={t("ledgers.emptyHint")}
             action={
               creatable && (
                 <Button variant="outline" onClick={() => setCreating(true)}>
-                  <Plus />
+                  <RiAddLine />
                   {t("ledgers.new")}
                 </Button>
               )

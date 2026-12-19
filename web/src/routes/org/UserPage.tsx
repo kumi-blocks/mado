@@ -2,7 +2,16 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {KeyRound, Link2, LockOpen, ShieldCheck, Siren, Unlink, UserCheck, UserX} from "lucide-react";
+import {
+  RiAlarmWarningLine,
+  RiKey2Line,
+  RiLinkUnlink,
+  RiLinksLine,
+  RiLockUnlockLine,
+  RiShieldCheckLine,
+  RiUserFollowLine,
+  RiUserForbidLine,
+} from "@remixicon/react";
 import {toast} from "sonner";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
@@ -85,7 +94,7 @@ export function UserPage() {
           <>
             {canCall(me, "kagi.unlockUser") && user.locked && (
               <ConfirmAction
-                icon={<LockOpen />}
+                icon={<RiLockUnlockLine />}
                 label={t("team.unlock")}
                 title={t("team.unlockTitle", {username})}
                 description={t("team.unlockConfirm", {username})}
@@ -94,7 +103,7 @@ export function UserPage() {
             )}
             {canCall(me, "kagi.resetUserMfa") && user.mfa_enrolled && (
               <ConfirmAction
-                icon={<KeyRound />}
+                icon={<RiKey2Line />}
                 label={t("team.resetMfa")}
                 title={t("team.resetMfaTitle", {username})}
                 description={t("team.resetMfaConfirm", {username})}
@@ -104,7 +113,7 @@ export function UserPage() {
             {canCall(me, "kagi.updateUserBreakGlass") && <BreakGlassAction user={user} onSaved={store} />}
             {canCall(me, "kagi.enableUser") && !user.enabled && (
               <ConfirmAction
-                icon={<UserCheck />}
+                icon={<RiUserFollowLine />}
                 label={t("team.enable")}
                 title={t("team.enableTitle", {username})}
                 description={t("team.enableConfirm", {username})}
@@ -114,7 +123,7 @@ export function UserPage() {
             {canCall(me, "kagi.disableUser") && user.enabled && (
               <ConfirmAction
                 destructive
-                icon={<UserX />}
+                icon={<RiUserForbidLine />}
                 label={t("team.disable")}
                 title={t("team.disableTitle", {username})}
                 description={t("team.disableConfirm", {username})}
@@ -164,7 +173,7 @@ export function UserPage() {
         >
           {effective.length === 0 ? (
             <EmptyState
-              icon={ShieldCheck}
+              icon={RiShieldCheckLine}
               title={t("team.effectiveEmpty")}
               description={t("team.effectiveEmptyHint")}
               className="py-6"
@@ -196,7 +205,7 @@ function BreakGlassAction({user, onSaved}: {user: User; onSaved: (user: User) =>
   return (
     <ConfirmAction
       key={mark ? "mark" : "unmark"}
-      icon={<Siren />}
+      icon={<RiAlarmWarningLine />}
       destructive={!mark}
       label={mark ? t("team.breakGlassMark") : t("team.breakGlassUnmark")}
       title={mark ? t("team.breakGlassMarkTitle", {username}) : t("team.breakGlassUnmarkTitle", {username})}
@@ -241,7 +250,9 @@ function FederatedIdentitiesSection({user, unlinkable}: {user: User; unlinkable:
   if (isPending) body = <Skeleton className="h-16 w-full" />;
   else if (error) body = <ProblemAlert error={error} onRetry={() => void refetch()} />;
   else if (!data.items?.length)
-    body = <EmptyState icon={Link2} title={t("team.ssoEmpty")} description={t("team.ssoEmptyHint")} className="py-6" />;
+    body = (
+      <EmptyState icon={RiLinksLine} title={t("team.ssoEmpty")} description={t("team.ssoEmptyHint")} className="py-6" />
+    );
   else
     body = (
       <ul className="grid gap-4 divide-y [&>li:not(:first-child)]:pt-4">
@@ -268,7 +279,7 @@ function FederatedIdentitiesSection({user, unlinkable}: {user: User; unlinkable:
                 <ConfirmAction
                   destructive
                   size="sm"
-                  icon={<Unlink />}
+                  icon={<RiLinkUnlink />}
                   label={t("team.unlink")}
                   title={t("team.unlinkTitle", {provider: link.provider, username: user.username})}
                   description={t("team.unlinkConfirm", {username: user.username})}

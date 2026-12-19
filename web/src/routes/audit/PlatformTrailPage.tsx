@@ -2,7 +2,7 @@ import {useInfiniteQuery} from "@tanstack/react-query";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {FileClock} from "lucide-react";
+import {RiFileHistoryLine} from "@remixicon/react";
 import {formatDate} from "@/components/Field";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -128,7 +128,9 @@ export function PlatformTrailPage() {
         hasNextPage={hasNextPage}
         isFetchingNextPage={isFetchingNextPage}
         fetchNextPage={fetchNextPage}
-        empty={<EmptyState icon={FileClock} title={t("platform.empty")} description={t("platform.emptyHint")} />}
+        empty={
+          <EmptyState icon={RiFileHistoryLine} title={t("platform.empty")} description={t("platform.emptyHint")} />
+        }
       />
     </>
   );

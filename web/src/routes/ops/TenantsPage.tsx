@@ -4,7 +4,7 @@ import {Link, useNavigate} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Building2, PlusIcon} from "lucide-react";
+import {RiAddLine, RiBuilding2Line} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -95,7 +95,7 @@ export function TenantsPage() {
   const [creating, setCreating] = useState(false);
   const createButton = (
     <Button onClick={() => setCreating(true)}>
-      <PlusIcon />
+      <RiAddLine />
       {t("tenants.new")}
     </Button>
   );
@@ -129,7 +129,7 @@ export function TenantsPage() {
         fetchNextPage={fetchNextPage}
         empty={
           <EmptyState
-            icon={Building2}
+            icon={RiBuilding2Line}
             title={t("tenants.empty")}
             description={t("tenants.emptyHint")}
             action={canCreate && createButton}

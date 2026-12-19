@@ -1,5 +1,5 @@
 import {useTranslation} from "react-i18next";
-import {CopyIcon} from "lucide-react";
+import {RiFileCopyLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {
@@ -38,7 +38,7 @@ export function SecretReveal({
             aria-label={t("actions.copy")}
             onClick={() => void navigator.clipboard.writeText(secret).then(() => toast.success(t("actions.copied")))}
           >
-            <CopyIcon />
+            <RiFileCopyLine />
           </Button>
         </div>
         <DialogFooter>

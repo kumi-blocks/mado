@@ -3,10 +3,10 @@ import {useInfiniteQuery, useMutation, useQuery} from "@tanstack/react-query";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {Radio, SendIcon} from "lucide-react";
+import {RiBaseStationLine, RiSendPlaneLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from "@/components/ui/dialog";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
@@ -85,18 +85,27 @@ export function EventsPage() {
           searchText: (event) => `${event.type} ${event.subject ?? ""} ${event.id}`,
         }}
         toolbar={
-          <Select value={type || allTypes} onValueChange={(value) => setType(value === allTypes ? "" : value)}>
+          <Select
+            items={[
+              {value: allTypes, label: t("events.allTypes")},
+              ...types.map((eventType) => ({value: eventType.type, label: eventType.type})),
+            ]}
+            value={type || allTypes}
+            onValueChange={(value) => setType(value === null || value === allTypes ? "" : value)}
+          >
             <SelectTrigger aria-label={t("events.type")} className="w-auto min-w-56">
               <span className="text-muted-foreground">{t("events.type")}:</span>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={allTypes}>{t("events.allTypes")}</SelectItem>
-              {types.map((eventType) => (
-                <SelectItem key={eventType.type} value={eventType.type} className="font-mono text-[13px]">
-                  {eventType.type}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                <SelectItem value={allTypes}>{t("events.allTypes")}</SelectItem>
+                {types.map((eventType) => (
+                  <SelectItem key={eventType.type} value={eventType.type} className="font-mono text-[13px]">
+                    {eventType.type}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         }
@@ -105,9 +114,13 @@ export function EventsPage() {
         fetchNextPage={fetchNextPage}
         empty={
           type ? (
-            <EmptyState icon={Radio} title={t("events.emptyType")} description={t("events.emptyTypeHint")} />
+            <EmptyState
+              icon={RiBaseStationLine}
+              title={t("events.emptyType")}
+              description={t("events.emptyTypeHint")}
+            />
           ) : (
-            <EmptyState icon={Radio} title={t("events.empty")} description={t("events.emptyHint")} />
+            <EmptyState icon={RiBaseStationLine} title={t("events.empty")} description={t("events.emptyHint")} />
           )
         }
       />
@@ -182,9 +195,10 @@ function Redeliver({eventId}: {eventId: string}) {
           <div className="min-w-0 flex-1">
             <Field id="redeliver-subscription" label={t("events.subscription")}>
               <Select
+                items={options.map((subscription) => ({value: subscription.id, label: subscription.url}))}
                 value={subscriptionId}
                 onValueChange={(value) => {
-                  setSubscriptionId(value);
+                  setSubscriptionId(value ?? "");
                   redeliver.reset();
                 }}
               >
@@ -192,17 +206,19 @@ function Redeliver({eventId}: {eventId: string}) {
                   <SelectValue placeholder={t("events.pickSubscription")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {options.map((subscription) => (
-                    <SelectItem key={subscription.id} value={subscription.id} className="font-mono text-[13px]">
-                      {subscription.url}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    {options.map((subscription) => (
+                      <SelectItem key={subscription.id} value={subscription.id} className="font-mono text-[13px]">
+                        {subscription.url}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 </SelectContent>
               </Select>
             </Field>
           </div>
           <PendingButton pending={redeliver.isPending} disabled={!subscriptionId} onClick={() => redeliver.mutate()}>
-            <SendIcon />
+            <RiSendPlaneLine />
             {t("events.redeliver")}
           </PendingButton>
         </div>

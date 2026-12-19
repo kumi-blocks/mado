@@ -6,12 +6,12 @@ import {zodResolver} from "@hookform/resolvers/zod";
 import type {TFunction} from "i18next";
 import {Controller, useForm} from "react-hook-form";
 import {useTranslation} from "react-i18next";
-import {Plus, UsersRound} from "lucide-react";
+import {RiAddLine, RiTeamLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {z} from "zod";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
@@ -130,13 +130,13 @@ export function HoldersPage() {
         fetchNextPage={fetchNextPage}
         empty={
           <EmptyState
-            icon={UsersRound}
+            icon={RiTeamLine}
             title={t("holders.empty")}
             description={t("holders.emptyHint")}
             action={
               creatable && (
                 <Button variant="outline" onClick={() => setCreating(true)}>
-                  <Plus />
+                  <RiAddLine />
                   {t("holders.new")}
                 </Button>
               )
@@ -214,6 +214,7 @@ function CreateHolderDialog({open, onOpenChange}: {open: boolean; onOpenChange: 
           name="type"
           render={({field}) => (
             <Select
+              items={holderTypes.map((type) => ({value: type, label: t(`holders.types.${type}`)}))}
               value={field.value}
               onValueChange={(type) => field.onChange(type === "company" ? "company" : "individual")}
             >
@@ -221,11 +222,13 @@ function CreateHolderDialog({open, onOpenChange}: {open: boolean; onOpenChange: 
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {holderTypes.map((type) => (
-                  <SelectItem key={type} value={type}>
-                    {t(`holders.types.${type}`)}
-                  </SelectItem>
-                ))}
+                <SelectGroup>
+                  {holderTypes.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {t(`holders.types.${type}`)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
           )}

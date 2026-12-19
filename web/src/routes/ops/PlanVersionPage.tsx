@@ -2,11 +2,11 @@ import {type FormEvent, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {Plus, Trash2Icon} from "lucide-react";
+import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
@@ -218,7 +218,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
               className="text-destructive hover:text-destructive"
               onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))}
             >
-              <Trash2Icon />
+              <RiDeleteBinLine />
               {t("plans.removeProduct")}
             </Button>
           }
@@ -280,7 +280,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
       ))}
       <div>
         <Button type="button" variant="outline" onClick={() => setDrafts((current) => [...current, buildProduct()])}>
-          <Plus />
+          <RiAddLine />
           {t("plans.addProduct")}
         </Button>
         {errors.get("products") && (
@@ -290,10 +290,12 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
-        <Button asChild variant="outline">
-          <Link to="/ops/plans/$planId" params={{planId: plan.id}}>
-            {tc("actions.cancel")}
-          </Link>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/ops/plans/$planId" params={{planId: plan.id}} />}
+        >
+          {tc("actions.cancel")}
         </Button>
         <PendingButton type="submit" pending={publish.isPending}>
           {t("plans.publish", {version: plan.latest_version + 1})}
@@ -354,7 +356,7 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
             aria-label={t("plans.removeLimit", {name: limit.name || index + 1})}
             onClick={() => onChange(limits.filter((item) => item.id !== limit.id))}
           >
-            <Trash2Icon />
+            <RiDeleteBinLine />
           </Button>
         </div>
       ))}
@@ -365,7 +367,7 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
           size="sm"
           onClick={() => onChange([...limits, {id: buildId(), name: "", value: ""}])}
         >
-          <Plus />
+          <RiAddLine />
           {t("plans.addLimit")}
         </Button>
       </div>
@@ -415,6 +417,10 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
           </Field>
           <Field id={`product-${product}-meter-${index}-policy`} label={t("plans.meterPolicy")}>
             <Select
+              items={[
+                {value: "soft", label: t("plans.quota.soft")},
+                {value: "hard", label: t("plans.quota.hard")},
+              ]}
               value={meter.policy}
               onValueChange={(policy) => update(meter.id, {policy: policy === "hard" ? "hard" : "soft"})}
             >
@@ -422,8 +428,10 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="soft">{t("plans.quota.soft")}</SelectItem>
-                <SelectItem value="hard">{t("plans.quota.hard")}</SelectItem>
+                <SelectGroup>
+                  <SelectItem value="soft">{t("plans.quota.soft")}</SelectItem>
+                  <SelectItem value="hard">{t("plans.quota.hard")}</SelectItem>
+                </SelectGroup>
               </SelectContent>
             </Select>
           </Field>
@@ -435,7 +443,7 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
             aria-label={t("plans.removeMeter", {name: meter.name || index + 1})}
             onClick={() => onChange(meters.filter((item) => item.id !== meter.id))}
           >
-            <Trash2Icon />
+            <RiDeleteBinLine />
           </Button>
         </div>
       ))}
@@ -446,7 +454,7 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
           size="sm"
           onClick={() => onChange([...meters, {id: buildId(), name: "", included: "", policy: "soft"}])}
         >
-          <Plus />
+          <RiAddLine />
           {t("plans.addMeter")}
         </Button>
       </div>

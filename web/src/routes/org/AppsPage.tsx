@@ -7,7 +7,7 @@ import {z} from "zod";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {AppWindow, Plus} from "lucide-react";
+import {RiAddLine, RiWindow2Line} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -89,13 +89,13 @@ export function AppsPage() {
         fetchNextPage={query.fetchNextPage}
         empty={
           <EmptyState
-            icon={AppWindow}
+            icon={RiWindow2Line}
             title={t("apps.empty")}
             description={t("apps.emptyHint")}
             action={
               creates && (
                 <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
-                  <Plus />
+                  <RiAddLine />
                   {t("apps.first")}
                 </Button>
               )

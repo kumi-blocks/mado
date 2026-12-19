@@ -1,7 +1,7 @@
 import {useId} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {Banknote, Lock, ShieldCheck} from "lucide-react";
+import {RiCashLine, RiLockLine, RiShieldCheckLine} from "@remixicon/react";
 import {Checkbox} from "@/components/ui/checkbox";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
@@ -150,12 +150,12 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
         checked={checked || baseline}
         disabled={disabled}
         aria-label={cell.scope.name}
-        onCheckedChange={(on) => onToggle(cell.scope.name, on === true)}
+        onCheckedChange={(on) => onToggle(cell.scope.name, on)}
       />
       {labelled && <span className="text-xs">{t(`profiles.actions.${cell.action}`, {defaultValue: cell.action})}</span>}
       {locked && !readOnly && (
         <span title={t("profiles.notHeld")} className="text-muted-foreground">
-          <Lock className="size-3.5" aria-hidden />
+          <RiLockLine className="size-3.5" aria-hidden />
           <span className="sr-only">{t("profiles.notHeld")}</span>
         </span>
       )}
@@ -164,7 +164,7 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
           title={t("profiles.money")}
           className="inline-flex items-center rounded border border-warning/30 bg-warning/10 px-1 text-warning"
         >
-          <Banknote className="size-3" aria-hidden />
+          <RiCashLine className="size-3" aria-hidden />
           <span className="sr-only">{t("profiles.money")}</span>
         </span>
       )}
@@ -173,7 +173,7 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
           title={t("profiles.stepUp")}
           className="inline-flex items-center rounded border px-1 text-muted-foreground"
         >
-          <ShieldCheck className="size-3" aria-hidden />
+          <RiShieldCheckLine className="size-3" aria-hidden />
           <span className="sr-only">{t("profiles.stepUp")}</span>
         </span>
       )}

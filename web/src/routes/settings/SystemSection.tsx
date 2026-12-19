@@ -2,7 +2,7 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
 import {useTheme} from "next-themes";
-import {Monitor, Moon, Sun} from "lucide-react";
+import {RiComputerLine, RiMoonLine, RiSunLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Skeleton} from "@/components/ui/skeleton";
 import {ToggleGroup, ToggleGroupItem} from "@/components/ui/toggle-group";
@@ -19,9 +19,9 @@ import {listTimeZones, readTimeZone} from "@/lib/dates";
 import {systemSettingsQuery} from "./queries";
 
 const themes = [
-  {value: "system", icon: Monitor},
-  {value: "light", icon: Sun},
-  {value: "dark", icon: Moon},
+  {value: "system", icon: RiComputerLine},
+  {value: "light", icon: RiSunLine},
+  {value: "dark", icon: RiMoonLine},
 ] as const;
 
 // SystemSection is Settings > System, open to every person signed in: the language and the theme, kept in this
@@ -47,10 +47,9 @@ export function SystemSection() {
                 {tc("session.theme")}
               </span>
               <ToggleGroup
-                type="single"
                 variant="outline"
-                value={theme}
-                onValueChange={(value) => value && setTheme(value)}
+                value={[theme]}
+                onValueChange={([value]) => value && setTheme(value)}
                 aria-labelledby="theme-label"
                 className="w-fit"
               >

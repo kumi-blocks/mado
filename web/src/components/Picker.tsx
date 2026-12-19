@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {ChevronsUpDown} from "lucide-react";
+import {RiExpandUpDownLine} from "@remixicon/react";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList} from "@/components/ui/command";
@@ -68,21 +68,22 @@ export function SearchSelect({
   const selected = props.options.find((option) => option.value === value);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={props.id}
-          type="button"
-          variant="outline"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          disabled={props.disabled}
-          className="w-full justify-between font-normal"
-        >
-          {selected ? selected.label : <span className="text-muted-foreground">{props.placeholder}</span>}
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            id={props.id}
+            type="button"
+            variant="outline"
+            aria-haspopup="listbox"
+            disabled={props.disabled}
+            className="w-full justify-between font-normal"
+          />
+        }
+      >
+        {selected ? selected.label : <span className="text-muted-foreground">{props.placeholder}</span>}
+        <RiExpandUpDownLine className="opacity-50" />
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+      <PopoverContent className="w-(--anchor-width) p-0" align="start">
         <PickerList
           {...props}
           isChecked={(option) => option === value}
@@ -106,28 +107,29 @@ export function MultiSelect({
   const labels = props.options.filter((option) => value.includes(option.value));
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={props.id}
-          type="button"
-          variant="outline"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          disabled={props.disabled}
-          className="h-auto min-h-9 w-full justify-between font-normal"
-        >
-          <span className="flex flex-wrap gap-1">
-            {labels.length === 0 && <span className="text-muted-foreground">{props.placeholder}</span>}
-            {labels.map((option) => (
-              <Badge key={option.value} variant="secondary">
-                {option.label}
-              </Badge>
-            ))}
-          </span>
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            id={props.id}
+            type="button"
+            variant="outline"
+            aria-haspopup="listbox"
+            disabled={props.disabled}
+            className="h-auto min-h-9 w-full justify-between font-normal"
+          />
+        }
+      >
+        <span className="flex flex-wrap gap-1">
+          {labels.length === 0 && <span className="text-muted-foreground">{props.placeholder}</span>}
+          {labels.map((option) => (
+            <Badge key={option.value} variant="secondary">
+              {option.label}
+            </Badge>
+          ))}
+        </span>
+        <RiExpandUpDownLine className="opacity-50" />
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
+      <PopoverContent className="w-(--anchor-width) p-0" align="start">
         <PickerList
           {...props}
           isChecked={(option) => value.includes(option)}

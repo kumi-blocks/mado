@@ -1,12 +1,12 @@
 import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {KeySquare, Pencil} from "lucide-react";
+import {RiKeyLine, RiPencilLine} from "@remixicon/react";
 import {toast} from "sonner";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {Input} from "@/components/ui/input";
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
@@ -154,7 +154,7 @@ export function ProvidersPanel() {
         error={error}
         onRetry={() => void refetch()}
         getRowId={(provider) => provider.name}
-        empty={<EmptyState icon={KeySquare} title={t("sso.empty")} description={t("sso.emptyHint")} />}
+        empty={<EmptyState icon={RiKeyLine} title={t("sso.empty")} description={t("sso.emptyHint")} />}
       />
     </Section>
   );
@@ -211,7 +211,7 @@ function ProviderDialog({provider}: {provider?: Provider}) {
     <FormDialog
       wide
       label={provider ? t("sso.edit", {name: provider.display_name || provider.name}) : t("sso.new")}
-      icon={provider ? <Pencil /> : undefined}
+      icon={provider ? <RiPencilLine /> : undefined}
       triggerVariant={provider ? "ghost" : "default"}
       triggerSize={provider ? "sm" : "default"}
       open={open}
@@ -233,6 +233,7 @@ function ProviderDialog({provider}: {provider?: Provider}) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Field id="sso-type" label={t("sso.type")} error={fieldErrors.type}>
           <Select
+            items={types.map((candidate) => ({value: candidate.type, label: candidate.display_name}))}
             value={form.type}
             onValueChange={(value) => {
               const chosen = types.find((candidate) => candidate.type === value);
@@ -243,11 +244,13 @@ function ProviderDialog({provider}: {provider?: Provider}) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {types.map((candidate) => (
-                <SelectItem key={candidate.type} value={candidate.type}>
-                  {candidate.display_name}
-                </SelectItem>
-              ))}
+              <SelectGroup>
+                {types.map((candidate) => (
+                  <SelectItem key={candidate.type} value={candidate.type}>
+                    {candidate.display_name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
             </SelectContent>
           </Select>
         </Field>

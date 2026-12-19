@@ -187,7 +187,7 @@ describe("a person", () => {
 
     const baseline = await screen.findByRole("checkbox", {name: /kanri:tenant:read/});
     expect(baseline).toBeChecked();
-    expect(baseline).toBeDisabled();
+    expect(baseline).toHaveAttribute("aria-disabled", "true");
 
     const scopeList = screen.getByLabelText("Scopes by module");
     expect(within(scopeList).getByText("kagi:users:read").parentElement).toHaveTextContent("Team · kagi:users:read");
