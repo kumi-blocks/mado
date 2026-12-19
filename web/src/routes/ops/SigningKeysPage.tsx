@@ -5,13 +5,13 @@ import {useTranslation} from "react-i18next";
 import {RiKey2Line, RiRefreshLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {formatDate} from "@/components/Field";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {canCall, useMe} from "@/api/session";
 import {rotateSigningKey, type SigningKey, signingKeysQuery, type SigningKeyStatus} from "./queries";
+import {DateTime} from "@/components/data/DateTime";
 
 const statuses: SigningKeyStatus[] = ["signing", "pending", "previous", "retired"];
 
@@ -29,7 +29,7 @@ function SigningKeyStatusBadge({status}: {status: SigningKeyStatus}) {
 
 function buildKeyColumns(t: TFunction<"ops">): ColumnDef<SigningKey>[] {
   const readDate = (value?: string) =>
-    value ? formatDate(value) : <span className="text-muted-foreground">{t("keys.notYet")}</span>;
+    value ? <DateTime value={value} /> : <span className="text-muted-foreground">{t("keys.notYet")}</span>;
   return [
     {accessorKey: "kid", header: t("keys.kid"), enableSorting: true, meta: {mono: true}},
     {

@@ -9,12 +9,12 @@ import {Button} from "@/components/ui/button";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {DataTable} from "@/components/data/DataTable";
+import {DateTime} from "@/components/data/DateTime";
 import {DetailList} from "@/components/data/DetailList";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
 import {StatusBadge} from "@/components/data/StatusBadge";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
-import {formatDate} from "@/components/Field";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {canCall, useMe} from "@/api/session";
 import {type PlanVersion, planQuery, type ProductTerms} from "./queries";
@@ -46,8 +46,20 @@ function buildTermsColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
       id: "limits",
       accessorFn: (row) => readLimits(row.terms.resource_limits),
       header: t("plans.limits"),
-      meta: {mono: true, className: "text-xs"},
-      cell: ({getValue}) => getValue<string>() || <span className="text-muted-foreground">{t("plans.none")}</span>,
+      cell: ({row}) => {
+        const limits = Object.entries(row.original.terms.resource_limits).toSorted(([a], [b]) => a.localeCompare(b));
+        if (limits.length === 0) return <span className="text-muted-foreground">{t("plans.none")}</span>;
+        return (
+          <span className="grid gap-0.5">
+            {limits.map(([name, value]) => (
+              <span key={name} className="flex justify-between gap-4 text-xs">
+                <code className="font-mono text-muted-foreground">{name}</code>
+                <span className="font-mono tabular-nums">{value.toLocaleString("en")}</span>
+              </span>
+            ))}
+          </span>
+        );
+      },
     },
     {
       id: "meters",
@@ -60,7 +72,10 @@ function buildTermsColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
             {meters.map((meter) => (
               <span key={meter.name} className="text-xs">
                 <code className="font-mono">{meter.name}</code>{" "}
-                {t("plans.meterTerms", {included: meter.included, policy: t(`plans.quota.${meter.quota_policy}`)})}
+                {t("plans.meterTerms", {
+                  included: meter.included.toLocaleString("en"),
+                  policy: t(`plans.quota.${meter.quota_policy}`),
+                })}
               </span>
             ))}
           </span>
@@ -84,7 +99,7 @@ function buildVersionColumns(t: TFunction<"ops">): ColumnDef<PlanVersion>[] {
       header: t("plans.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} />,
     },
   ];
 }
@@ -150,7 +165,7 @@ export function PlanPage() {
             {label: t("plans.id"), value: plan.id, copy: plan.id},
             {label: t("plans.name"), value: plan.name},
             {label: t("plans.latestVersion"), value: plan.latest_version || t("plans.noVersion")},
-            {label: t("plans.createdAt"), value: formatDate(plan.created_at)},
+            {label: t("plans.createdAt"), value: <DateTime value={plan.created_at} />},
           ]}
         />
         {shown ? (

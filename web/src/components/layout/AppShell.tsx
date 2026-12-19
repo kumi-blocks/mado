@@ -1,10 +1,13 @@
 import {type ReactNode, useEffect, useState} from "react";
+import {useQuery} from "@tanstack/react-query";
 import {Link, useLocation, useNavigate} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {useTheme} from "next-themes";
 import {
+  RiBuilding2Line,
   RiComputerLine,
   RiExpandUpDownLine,
+  RiHistoryLine,
   RiLogoutBoxRLine,
   RiMoonLine,
   RiSearchLine,
@@ -23,7 +26,10 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
+  CommandShortcut,
 } from "@/components/ui/command";
+import {Avatar, AvatarFallback} from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,20 +71,22 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import {TooltipProvider} from "@/components/ui/tooltip";
-import {logout, readTenantLabel, useMe, type Me} from "@/api/session";
+import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/components/ui/tooltip";
+import {canCall, logout, readTenantLabel, useMe, type Me} from "@/api/session";
 import {buildSignInURL, goTo} from "@/api/navigation";
 import {usePersonName} from "@/lib/people";
 import {buildMenu, buildSettingsMenu, type NavItem, type NavSection} from "@/lib/nav";
 import {notifyProblem} from "@/components/ProblemAlert";
 import {SettingsDialog} from "@/components/layout/SettingsDialog";
 import {useOpenSettings} from "@/components/layout/settingsLink";
+import {overviewTenantsQuery} from "@/routes/overview/queries";
 
 // AppShell is the frame of every signed-in page: the sidebar with the daily work, the top bar with the page's
 // place, "Go to" and RiSettings3Line, and the RiSettings3Line dialog.
 export function AppShell({children}: {children: ReactNode}) {
   const {t} = useTranslation();
   const [commandOpen, setCommandOpen] = useState(false);
+  useRecordRecent();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -130,6 +138,29 @@ function findActiveItem(menu: NavSection[], pathname: string): {section: NavSect
     }
   }
   return found;
+}
+
+const RECENT_KEY = "mado.recent-pages";
+
+function readRecent(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((key): key is string => typeof key === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+// useRecordRecent keeps, in this browser, the last pages of the menu the person opened, for "Go to".
+function useRecordRecent() {
+  const me = useMe();
+  const {pathname} = useLocation();
+  const key = findActiveItem(buildMenu(me), pathname)?.item.key;
+  useEffect(() => {
+    if (!key) return;
+    const recent = [key, ...readRecent().filter((stored) => stored !== key)].slice(0, 5);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+  }, [key]);
 }
 
 function readInitials(name: string): string {
@@ -269,19 +300,21 @@ function UserMenu({me}: {me: Me}) {
               />
             }
           >
-            <span
-              aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold"
-            >
-              {readInitials(name)}
-            </span>
+            <Avatar aria-hidden className="size-8 rounded-lg">
+              <AvatarFallback className="rounded-lg bg-sidebar-accent text-xs font-semibold">
+                {readInitials(name)}
+              </AvatarFallback>
+            </Avatar>
             <span className="grid min-w-0 flex-1 text-left leading-tight">
               <span className="truncate text-sm font-medium" title={me.user.subject}>
                 {name}
               </span>
-              <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                <SessionIcon className={cn("size-3", me.mfa ? "text-success" : "text-warning")} aria-hidden />
-                <span className="truncate">{readSessionLine(me, t)}</span>
+              <span
+                className="flex items-center gap-1 truncate text-xs text-muted-foreground"
+                title={readSessionLine(me, t)}
+              >
+                <SessionIcon className={cn("size-3 shrink-0", me.mfa ? "text-success" : "text-warning")} aria-hidden />
+                <span className="truncate">{me.user.email || readSessionLine(me, t)}</span>
               </span>
             </span>
             <RiExpandUpDownLine className="ml-auto size-4 opacity-60" aria-hidden />
@@ -291,6 +324,13 @@ function UserMenu({me}: {me: Me}) {
               <DropdownMenuLabel className="grid font-normal">
                 <span className="truncate text-sm font-medium">{name}</span>
                 {me.user.email && <span className="truncate text-xs text-muted-foreground">{me.user.email}</span>}
+                <span className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <SessionIcon
+                    className={cn("size-3.5 shrink-0", me.mfa ? "text-success" : "text-warning")}
+                    aria-hidden
+                  />
+                  {readSessionLine(me, t)}
+                </span>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
@@ -366,29 +406,69 @@ function TopBar({onGoTo}: {onGoTo: () => void}) {
           </BreadcrumbList>
         </Breadcrumb>
       )}
-      <div className="ml-auto flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onGoTo} className="text-muted-foreground">
-          <RiSearchLine />
-          <span className="hidden sm:inline">{t("shell.goTo")}</span>
+      <div className="ml-auto flex items-center gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onGoTo}
+          aria-label={t("shell.goTo")}
+          className="justify-start gap-2 text-muted-foreground sm:w-56 md:w-64"
+        >
+          <RiSearchLine data-icon="inline-start" />
+          <span className="hidden flex-1 text-left font-normal sm:inline">{t("shell.search")}</span>
           <Kbd className="hidden sm:inline-flex">⌘K</Kbd>
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => openSettings("account")}>
-          <RiSettings3Line />
-          <span>{t("settings.open")}</span>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("settings.open")}
+                onClick={() => openSettings("account")}
+              />
+            }
+          >
+            <RiSettings3Line />
+          </TooltipTrigger>
+          <TooltipContent>{t("settings.open")}</TooltipContent>
+        </Tooltip>
       </div>
     </header>
   );
 }
 
-// GoToMenu is ⌘K: every page and settings section the person may open, by name.
+// GoToMenu is ⌘K: the pages opened lately, every page and settings section the person may open, the tenants for
+// Kumi's operators, and the theme and sign-out, by name.
 function GoToMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
   const {t} = useTranslation();
   const me = useMe();
   const navigate = useNavigate();
   const openSettings = useOpenSettings();
+  const {setTheme} = useTheme();
   const pages = buildMenu(me).flatMap((section) => section.items);
   const settings = buildSettingsMenu(me);
+  const recent = open
+    ? readRecent()
+        .map((key) => pages.find((item) => item.key === key))
+        .filter((item): item is NavItem => item !== undefined)
+    : [];
+  const readsTenants = me.area === "platform" && canCall(me, "kanri.listTenants");
+  const tenants = useQuery({...overviewTenantsQuery, enabled: open && readsTenants});
+
+  const run = (action: () => void) => {
+    onOpenChange(false);
+    action();
+  };
+
+  const signOut = async () => {
+    try {
+      await logout();
+      goTo(buildSignInURL());
+    } catch (error) {
+      notifyProblem(error, t);
+    }
+  };
 
   return (
     <CommandDialog
@@ -401,6 +481,20 @@ function GoToMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boo
         <CommandInput placeholder={t("shell.goToPlaceholder")} />
         <CommandList>
           <CommandEmpty>{t("shell.goToEmpty")}</CommandEmpty>
+          {recent.length > 0 && (
+            <CommandGroup heading={t("shell.recent")}>
+              {recent.map((item) => (
+                <CommandItem
+                  key={item.key}
+                  value={`recent ${t(item.label)}`}
+                  onSelect={() => run(() => void navigate({to: item.to}))}
+                >
+                  <RiHistoryLine aria-hidden />
+                  {t(item.label)}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           <CommandGroup heading={t("shell.pages")}>
             {pages.map((item) => {
               const Icon = item.icon;
@@ -408,10 +502,7 @@ function GoToMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boo
                 <CommandItem
                   key={item.key}
                   value={`page ${t(item.label)}`}
-                  onSelect={() => {
-                    onOpenChange(false);
-                    void navigate({to: item.to});
-                  }}
+                  onSelect={() => run(() => void navigate({to: item.to}))}
                 >
                   <Icon aria-hidden />
                   {t(item.label)}
@@ -419,6 +510,23 @@ function GoToMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boo
               );
             })}
           </CommandGroup>
+          {readsTenants && (tenants.data?.tenants ?? []).length > 0 && (
+            <CommandGroup heading={t("nav.tenants")}>
+              {(tenants.data?.tenants ?? []).map((tenant) => (
+                <CommandItem
+                  key={tenant.id}
+                  value={`tenant ${tenant.name} ${tenant.id}`}
+                  onSelect={() =>
+                    run(() => void navigate({to: "/ops/tenants/$tenantId", params: {tenantId: tenant.id}}))
+                  }
+                >
+                  <RiBuilding2Line aria-hidden />
+                  {tenant.name}
+                  <CommandShortcut className="font-mono tracking-normal">{tenant.plan.id}</CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
           <CommandGroup heading={t("shell.settings")}>
             {settings.map((section) => {
               const Icon = section.icon;
@@ -426,16 +534,32 @@ function GoToMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boo
                 <CommandItem
                   key={section.key}
                   value={`settings ${t(section.label)}`}
-                  onSelect={() => {
-                    onOpenChange(false);
-                    openSettings(section.key);
-                  }}
+                  onSelect={() => run(() => openSettings(section.key))}
                 >
                   <Icon aria-hidden />
                   {t(section.label)}
                 </CommandItem>
               );
             })}
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading={t("shell.actions")}>
+            <CommandItem value="action theme light" onSelect={() => run(() => setTheme("light"))}>
+              <RiSunLine aria-hidden />
+              {t("shell.themeLight")}
+            </CommandItem>
+            <CommandItem value="action theme dark" onSelect={() => run(() => setTheme("dark"))}>
+              <RiMoonLine aria-hidden />
+              {t("shell.themeDark")}
+            </CommandItem>
+            <CommandItem value="action theme system" onSelect={() => run(() => setTheme("system"))}>
+              <RiComputerLine aria-hidden />
+              {t("shell.themeSystem")}
+            </CommandItem>
+            <CommandItem value="action sign out" onSelect={() => run(() => void signOut())}>
+              <RiLogoutBoxRLine aria-hidden />
+              {t("session.signOut")}
+            </CommandItem>
           </CommandGroup>
         </CommandList>
       </Command>

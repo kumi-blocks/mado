@@ -43,7 +43,7 @@ describe("the shell", () => {
     const user = userEvent.setup();
     await screen.findByRole("navigation", {name: "Main"});
     await user.keyboard("{Control>}k{/Control}");
-    const input = await screen.findByPlaceholderText("Type a page or a setting");
+    const input = await screen.findByPlaceholderText("Type a page, a setting or an action");
     await user.type(input, "Profiles");
     await user.keyboard("{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/org/profiles"));

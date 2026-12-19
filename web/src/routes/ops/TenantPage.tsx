@@ -1,8 +1,6 @@
 import {type ReactNode, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
-import type {ColumnDef} from "@tanstack/react-table";
-import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {
   RiBox3Line,
@@ -16,13 +14,15 @@ import {
   RiUserAddLine,
 } from "@remixicon/react";
 import {toast} from "sonner";
+import {cn} from "cn";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
+import {Card, CardContent} from "@/components/ui/card";
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Textarea} from "@/components/ui/textarea";
-import {DataTable} from "@/components/data/DataTable";
-import {type DetailItem, DetailList} from "@/components/data/DetailList";
+import {DateTime} from "@/components/data/DateTime";
 import {EmptyState} from "@/components/data/EmptyState";
 import {Section} from "@/components/data/Section";
 import {StatusBadge} from "@/components/data/StatusBadge";
@@ -41,44 +41,6 @@ import {useIdempotencyKey} from "@/lib/idempotency";
 import {type PlanChoice, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
 import {type CloseRequest, type SuspendReason, type Tenant, tenantQuery} from "./queries";
 import {TenantStatusBadge} from "./TenantsPage";
-
-type Entitlement = Tenant["products"][string];
-
-interface ProductRow {
-  name: string;
-  entitlement: Entitlement;
-}
-
-// buildProductColumns are the columns of the contract's table: one product per row, its numbers on the right.
-function buildProductColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
-  return [
-    {accessorKey: "name", header: t("tenants.product"), enableSorting: true, meta: {mono: true}},
-    {
-      id: "rps",
-      accessorFn: (row) => row.entitlement.rate.rps,
-      header: t("tenants.rate"),
-      enableSorting: true,
-      meta: {align: "right"},
-    },
-    {
-      id: "burst",
-      accessorFn: (row) => row.entitlement.rate.burst,
-      header: t("tenants.burst"),
-      enableSorting: true,
-      meta: {align: "right"},
-    },
-    {
-      id: "usage",
-      header: t("tenants.usage"),
-      cell: ({row}) =>
-        row.original.entitlement.usage_blocked ? (
-          <StatusBadge tone="danger">{t("tenants.usageBlocked")}</StatusBadge>
-        ) : (
-          <StatusBadge tone="success">{t("tenants.usageAllowed")}</StatusBadge>
-        ),
-    },
-  ];
-}
 
 // TenantPage is one customer tenant for Kumi's operators: its contract, its people and its lifecycle, the close
 // taken by two operators.
@@ -114,14 +76,7 @@ export function TenantPage() {
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([name, entitlement]) => ({name, entitlement}));
   const canChangeContract = canCall(me, "kanri.changeTenantContract") && data.status !== "closed";
-  const summary: DetailItem[] = [
-    {label: t("tenants.plan"), value: data.plan.id, mono: true},
-    {label: t("tenants.version"), value: data.plan.version},
-    {label: t("tenants.identity"), value: <IdentityState tenant={data} />},
-    {label: t("tenants.createdAt"), value: formatDate(data.created_at)},
-    ...(data.status_reason ? [{label: t("tenants.statusReason"), value: data.status_reason}] : []),
-    ...(data.purge_after ? [{label: t("tenants.purgeAfter"), value: formatDate(data.purge_after)}] : []),
-  ];
+  const open = data.status !== "closed";
 
   return (
     <>
@@ -135,51 +90,103 @@ export function TenantPage() {
             <CopyButton value={data.id} label={t("tenants.copyId")} />
           </span>
         }
-      />
-      <div className="grid gap-8">
-        <DetailList items={summary} />
-        <Section
-          title={t("tenants.contract")}
-          description={t("tenants.contractHint")}
-          actions={canChangeContract && <ChangeContractDialog tenant={data} />}
-        >
-          <DataTable
-            label={t("tenants.contract")}
-            columns={buildProductColumns(t)}
-            data={products}
-            isPending={false}
-            getRowId={(row) => row.name}
-            empty={
-              <EmptyState icon={RiBox3Line} title={t("tenants.noProducts")} description={t("tenants.noProductsHint")} />
-            }
-          />
-        </Section>
-        {data.status !== "closed" && (
-          <Section
-            title={t("tenants.people")}
-            description={t("tenants.peopleHint")}
-            actions={
+        actions={
+          <>
+            {open && (
               <Button
                 variant="outline"
-                size="sm"
                 nativeButton={false}
                 render={<Link to="/ops/people" search={{tenant: data.id}} />}
               >
-                <RiUserAddLine />
+                <RiUserAddLine data-icon="inline-start" />
                 {t("people.add")}
               </Button>
-            }
-          >
-            <Link to="/ops/people" search={{tenant: data.id}} className="w-fit text-sm link">
-              {t("tenants.peopleLink")}
-            </Link>
-          </Section>
-        )}
-        {data.status !== "closed" && data.status !== "provisioning" && (
+            )}
+            {canChangeContract && <ChangeContractDialog tenant={data} />}
+          </>
+        }
+      />
+      <div className="grid gap-8">
+        <TenantFacts tenant={data} />
+        <Section title={t("tenants.contract")} description={t("tenants.contractHint")}>
+          {products.length === 0 ? (
+            <EmptyState icon={RiBox3Line} title={t("tenants.noProducts")} description={t("tenants.noProductsHint")} />
+          ) : (
+            <div className="overflow-hidden rounded-lg border bg-card">
+              <Table aria-label={t("tenants.contract")}>
+                <TableHeader>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableHead className="pl-4">{t("tenants.product")}</TableHead>
+                    <TableHead className="text-right">{t("tenants.rate")}</TableHead>
+                    <TableHead className="text-right">{t("tenants.burst")}</TableHead>
+                    <TableHead className="pr-4 text-right">{t("tenants.usage")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {products.map((row) => (
+                    <TableRow key={row.name}>
+                      <TableCell className="pl-4 font-medium capitalize">{row.name}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {row.entitlement.rate.rps.toLocaleString("en")}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {row.entitlement.rate.burst.toLocaleString("en")}
+                      </TableCell>
+                      <TableCell className="pr-4 text-right">
+                        {row.entitlement.usage_blocked ? (
+                          <StatusBadge tone="danger">{t("tenants.usageBlocked")}</StatusBadge>
+                        ) : (
+                          <StatusBadge tone="success">{t("tenants.usageAllowed")}</StatusBadge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </Section>
+        {open && data.status !== "provisioning" && (
           <Lifecycle tenant={data} closeRequest={closeRequest} onCloseRequested={setCloseRequest} />
         )}
       </div>
     </>
+  );
+}
+
+// TenantFacts is the tenant's summary: its plan, its state in Kagi and when it started, at the top of the page.
+function TenantFacts({tenant}: {tenant: Tenant}) {
+  const {t} = useTranslation("ops");
+  const facts: {label: string; value: ReactNode; wide?: boolean}[] = [
+    {
+      label: t("tenants.plan"),
+      value: (
+        <Link to="/ops/plans/$planId" params={{planId: tenant.plan.id}} className="link">
+          <span className="font-mono text-[13px]">{tenant.plan.id}</span>
+          <span className="text-muted-foreground">{` v${tenant.plan.version}`}</span>
+        </Link>
+      ),
+    },
+    {label: t("tenants.createdAt"), value: <DateTime value={tenant.created_at} />},
+    {label: t("tenants.identity"), value: <IdentityState tenant={tenant} />, wide: true},
+    ...(tenant.status_reason ? [{label: t("tenants.statusReason"), value: tenant.status_reason, wide: true}] : []),
+    ...(tenant.purge_after
+      ? [{label: t("tenants.purgeAfter"), value: <DateTime value={tenant.purge_after} format="day" />}]
+      : []),
+  ];
+  return (
+    <Card size="sm">
+      <CardContent>
+        <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
+          {facts.map((fact) => (
+            <div key={fact.label} className={cn("grid content-start gap-1.5", fact.wide && "lg:col-span-2")}>
+              <dt className="text-xs text-muted-foreground">{fact.label}</dt>
+              <dd className="min-w-0 text-sm">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -544,7 +551,6 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
       description={t("tenants.changeContractHint")}
       icon={<RiQuillPenLine />}
       triggerVariant="outline"
-      triggerSize="sm"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);

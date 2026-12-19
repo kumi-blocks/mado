@@ -12,7 +12,7 @@ import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {kanri} from "@/api/client";
@@ -21,6 +21,7 @@ import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {type PlanChoice, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
 import {type Tenant, type TenantStatus, tenantsQuery} from "./queries";
+import {DateTime} from "@/components/data/DateTime";
 
 const statusTones: Record<TenantStatus, Tone> = {
   provisioning: "info",
@@ -75,7 +76,7 @@ function buildTenantColumns(t: TFunction<"ops">): ColumnDef<Tenant>[] {
       header: t("tenants.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} />,
     },
   ];
 }

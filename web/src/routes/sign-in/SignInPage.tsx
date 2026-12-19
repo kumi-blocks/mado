@@ -16,6 +16,8 @@ import {Alert, AlertDescription} from "@/components/ui/alert";
 import {useCopy} from "@/hooks/use-copy";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
+import {InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot} from "@/components/ui/input-otp";
+import {REGEXP_ONLY_DIGITS} from "input-otp";
 import {Separator} from "@/components/ui/separator";
 import {Skeleton} from "@/components/ui/skeleton";
 import {CopyField} from "@/components/CopyField";
@@ -161,7 +163,7 @@ function SignInFlow({
     body = (
       <PasswordStep
         email={email}
-        provider={methods?.sso ?? undefined}
+        provider={methods?.sso?.id ? methods.sso : undefined}
         emergencyOnly={methods?.password === false}
         onDone={advance}
         onError={onError}
@@ -191,7 +193,7 @@ function SignInFlow({
   }
 
   const texts =
-    stage === "password" && methods?.sso ? {title: "sso.title", description: "sso.hint"} : stageTexts[stage];
+    stage === "password" && methods?.sso?.id ? {title: "sso.title", description: "sso.hint"} : stageTexts[stage];
   let notice: ReactNode = null;
   if (restarted) {
     notice = (
@@ -229,12 +231,12 @@ export function SignInCard({
 }) {
   const {t} = useTranslation("signIn");
   return (
-    <div className="flex min-h-svh flex-col bg-background">
-      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-10 sm:py-16">
+    <div className="flex min-h-svh flex-col bg-muted/40">
+      <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 py-10 sm:py-16">
         <KumiSeal />
         <section
           aria-labelledby="sign-in-title"
-          className="grid w-full max-w-sm gap-6 rounded-lg border bg-card p-6 sm:p-8"
+          className="grid w-full max-w-[400px] gap-6 rounded-2xl bg-card p-6 shadow-sm ring-1 ring-foreground/5 sm:p-8 dark:ring-foreground/10"
         >
           <header className="grid gap-1.5">
             <h1 id="sign-in-title" className="text-xl leading-7 font-semibold tracking-tight">
@@ -658,17 +660,30 @@ function PasscodeField({
 }) {
   return (
     <Field id={id} label={label}>
-      <Input
+      <InputOTP
         id={id}
-        inputMode="numeric"
+        maxLength={6}
+        pattern={REGEXP_ONLY_DIGITS}
         autoComplete="one-time-code"
-        pattern="[0-9]*"
-        maxLength={8}
+        inputMode="numeric"
         required
-        className="h-10 text-center font-mono text-base tracking-[0.3em]"
+        pushPasswordManagerStrategy="none"
+        containerClassName="justify-start"
         value={value}
-        onChange={(e) => onChange(e.target.value.replace(/\s/g, ""))}
-      />
+        onChange={onChange}
+      >
+        <InputOTPGroup>
+          <InputOTPSlot index={0} className="size-11 text-base" />
+          <InputOTPSlot index={1} className="size-11 text-base" />
+          <InputOTPSlot index={2} className="size-11 text-base" />
+        </InputOTPGroup>
+        <InputOTPSeparator />
+        <InputOTPGroup>
+          <InputOTPSlot index={3} className="size-11 text-base" />
+          <InputOTPSlot index={4} className="size-11 text-base" />
+          <InputOTPSlot index={5} className="size-11 text-base" />
+        </InputOTPGroup>
+      </InputOTP>
     </Field>
   );
 }

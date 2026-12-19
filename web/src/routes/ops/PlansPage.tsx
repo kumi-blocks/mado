@@ -14,11 +14,12 @@ import {Input} from "@/components/ui/input";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {createPlan, type Plan, plansQuery} from "./queries";
+import {DateTime} from "@/components/data/DateTime";
 
 // buildPlanColumns are the columns of the plans' table: the ID the API knows a plan by, then its name and versions.
 function buildPlanColumns(t: TFunction<"ops">): ColumnDef<Plan>[] {
@@ -57,7 +58,7 @@ function buildPlanColumns(t: TFunction<"ops">): ColumnDef<Plan>[] {
       header: t("plans.createdAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.created_at),
+      cell: ({row}) => <DateTime value={row.original.created_at} />,
     },
   ];
 }

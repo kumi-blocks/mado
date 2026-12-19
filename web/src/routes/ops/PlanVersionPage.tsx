@@ -1,17 +1,20 @@
-import {type FormEvent, useState} from "react";
+import {type FormEvent, type ReactNode, useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
+import {Card, CardAction, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
+import {Field as UIField, FieldError, FieldLabel} from "@/components/ui/field";
+import {Separator} from "@/components/ui/separator";
+import {cn} from "cn";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Skeleton} from "@/components/ui/skeleton";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
-import {Section} from "@/components/data/Section";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {createPlanVersion, type NewPlanVersion, type PlanDetail, planQuery, plansQuery} from "./queries";
@@ -207,23 +210,25 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
     <form className="grid gap-6" noValidate onSubmit={submit}>
       <ProblemAlert error={publish.error} />
       {drafts.map((draft, index) => (
-        <Section
-          key={draft.id}
-          title={draft.name.trim() || t("plans.productNumber", {number: index + 1})}
-          actions={
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
-              onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))}
-            >
-              <RiDeleteBinLine />
-              {t("plans.removeProduct")}
-            </Button>
-          }
-        >
-          <div className="grid gap-5 rounded-lg border bg-card p-4">
+        <Card key={draft.id} className="gap-5">
+          <CardHeader className="border-b">
+            <CardTitle className="font-mono text-base font-semibold">
+              {draft.name.trim() || t("plans.productNumber", {number: index + 1})}
+            </CardTitle>
+            <CardAction>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setDrafts((current) => current.filter((item) => item.id !== draft.id))}
+              >
+                <RiDeleteBinLine data-icon="inline-start" />
+                {t("plans.removeProduct")}
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent className="grid gap-6">
             <div className="grid gap-4 sm:grid-cols-3">
               <Field
                 id={`product-${index}-name`}
@@ -239,7 +244,12 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
                   onChange={(event) => change(draft.id, {name: event.target.value})}
                 />
               </Field>
-              <Field id={`product-${index}-rps`} label={t("tenants.rate")} error={readError(`${draft.id}.rps`)}>
+              <Field
+                id={`product-${index}-rps`}
+                label={t("tenants.rate")}
+                hint={t("plans.rpsHint")}
+                error={readError(`${draft.id}.rps`)}
+              >
                 <Input
                   id={`product-${index}-rps`}
                   inputMode="decimal"
@@ -263,24 +273,27 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
                 />
               </Field>
             </div>
-            <LimitRows
-              product={index}
-              limits={draft.limits}
-              readError={readError}
-              onChange={(limits) => change(draft.id, {limits})}
-            />
-            <MeterRows
-              product={index}
-              meters={draft.meters}
-              readError={readError}
-              onChange={(meters) => change(draft.id, {meters})}
-            />
-          </div>
-        </Section>
+            <Separator />
+            <div className="grid gap-6 xl:grid-cols-2">
+              <LimitRows
+                product={index}
+                limits={draft.limits}
+                readError={readError}
+                onChange={(limits) => change(draft.id, {limits})}
+              />
+              <MeterRows
+                product={index}
+                meters={draft.meters}
+                readError={readError}
+                onChange={(meters) => change(draft.id, {meters})}
+              />
+            </div>
+          </CardContent>
+        </Card>
       ))}
       <div>
         <Button type="button" variant="outline" onClick={() => setDrafts((current) => [...current, buildProduct()])}>
-          <RiAddLine />
+          <RiAddLine data-icon="inline-start" />
           {t("plans.addProduct")}
         </Button>
         {errors.get("products") && (
@@ -289,7 +302,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
           </p>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t pt-4">
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <Button
           variant="outline"
           nativeButton={false}
@@ -316,12 +329,13 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
   const update = (id: number, part: Partial<LimitDraft>) =>
     onChange(limits.map((limit) => (limit.id === id ? {...limit, ...part} : limit)));
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-[13px] font-medium">{t("plans.limits")}</legend>
-      <p className="text-xs text-muted-foreground">{t("plans.limitsHint")}</p>
+    <fieldset className="grid content-start gap-2">
+      <legend className="text-sm font-semibold">{t("plans.limits")}</legend>
+      <p className="mb-1 text-xs text-muted-foreground">{t("plans.limitsHint")}</p>
       {limits.map((limit, index) => (
         <div key={limit.id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] items-start gap-2">
-          <Field
+          <RowField
+            first={index === 0}
             id={`product-${product}-limit-${index}-name`}
             label={t("plans.limitName")}
             error={readError(`${limit.id}.name`)}
@@ -334,8 +348,9 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
               value={limit.name}
               onChange={(event) => update(limit.id, {name: event.target.value})}
             />
-          </Field>
-          <Field
+          </RowField>
+          <RowField
+            first={index === 0}
             id={`product-${product}-limit-${index}-value`}
             label={t("plans.limitValue")}
             error={readError(`${limit.id}.value`)}
@@ -347,12 +362,12 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
               value={limit.value}
               onChange={(event) => update(limit.id, {value: event.target.value})}
             />
-          </Field>
+          </RowField>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="mt-6"
+            className={index === 0 ? "mt-6" : undefined}
             aria-label={t("plans.removeLimit", {name: limit.name || index + 1})}
             onClick={() => onChange(limits.filter((item) => item.id !== limit.id))}
           >
@@ -367,7 +382,7 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
           size="sm"
           onClick={() => onChange([...limits, {id: buildId(), name: "", value: ""}])}
         >
-          <RiAddLine />
+          <RiAddLine data-icon="inline-start" />
           {t("plans.addLimit")}
         </Button>
       </div>
@@ -380,15 +395,16 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
   const update = (id: number, part: Partial<MeterDraft>) =>
     onChange(meters.map((meter) => (meter.id === id ? {...meter, ...part} : meter)));
   return (
-    <fieldset className="grid gap-2">
-      <legend className="mb-1 text-[13px] font-medium">{t("plans.meters")}</legend>
-      <p className="text-xs text-muted-foreground">{t("plans.metersHint")}</p>
+    <fieldset className="grid content-start gap-2">
+      <legend className="text-sm font-semibold">{t("plans.meters")}</legend>
+      <p className="mb-1 text-xs text-muted-foreground">{t("plans.metersHint")}</p>
       {meters.map((meter, index) => (
         <div
           key={meter.id}
           className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
         >
-          <Field
+          <RowField
+            first={index === 0}
             id={`product-${product}-meter-${index}-name`}
             label={t("plans.meterName")}
             error={readError(`${meter.id}.name`)}
@@ -401,8 +417,9 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
               value={meter.name}
               onChange={(event) => update(meter.id, {name: event.target.value})}
             />
-          </Field>
-          <Field
+          </RowField>
+          <RowField
+            first={index === 0}
             id={`product-${product}-meter-${index}-included`}
             label={t("plans.meterIncluded")}
             error={readError(`${meter.id}.included`)}
@@ -414,8 +431,8 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
               value={meter.included}
               onChange={(event) => update(meter.id, {included: event.target.value})}
             />
-          </Field>
-          <Field id={`product-${product}-meter-${index}-policy`} label={t("plans.meterPolicy")}>
+          </RowField>
+          <RowField first={index === 0} id={`product-${product}-meter-${index}-policy`} label={t("plans.meterPolicy")}>
             <Select
               items={[
                 {value: "soft", label: t("plans.quota.soft")},
@@ -434,12 +451,12 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
                 </SelectGroup>
               </SelectContent>
             </Select>
-          </Field>
+          </RowField>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="mt-6"
+            className={index === 0 ? "mt-6" : undefined}
             aria-label={t("plans.removeMeter", {name: meter.name || index + 1})}
             onClick={() => onChange(meters.filter((item) => item.id !== meter.id))}
           >
@@ -454,10 +471,36 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
           size="sm"
           onClick={() => onChange([...meters, {id: buildId(), name: "", included: "", policy: "soft"}])}
         >
-          <RiAddLine />
+          <RiAddLine data-icon="inline-start" />
           {t("plans.addMeter")}
         </Button>
       </div>
     </fieldset>
+  );
+}
+
+// RowField is one cell of a repeated row: the label shows over the first row only and stays for screen readers on
+// the others.
+function RowField({
+  id,
+  label,
+  first,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  first: boolean;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <UIField data-invalid={error ? true : undefined} className="gap-1.5">
+      <FieldLabel htmlFor={id} className={cn("text-[13px]", !first && "sr-only")}>
+        {label}
+      </FieldLabel>
+      {children}
+      {error && <FieldError className="text-xs">{error}</FieldError>}
+    </UIField>
   );
 }

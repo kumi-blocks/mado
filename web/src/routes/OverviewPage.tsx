@@ -1,22 +1,26 @@
 import {Link} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {RiArrowRightSLine} from "@remixicon/react";
+import {RiArrowRightSLine, RiFileList3Line} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
+import {Card, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
+import {Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle} from "@/components/ui/item";
 import {CopyField} from "@/components/CopyField";
-import {Section} from "@/components/data/Section";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {useOpenSettings} from "@/components/layout/settingsLink";
 import {readTenantLabel, useMe} from "@/api/session";
 import {buildMenu} from "@/lib/nav";
 import {ProductState} from "@/routes/settings/ProductsSection";
+import {PlatformOverview} from "./overview/PlatformOverview";
+import {TenantOverview} from "./overview/TenantOverview";
 
-// OverviewPage is where the console opens: the organization's contract and the address its people sign in at,
-// and for Kumi's operators the places their work starts.
+// OverviewPage is where the console opens: for an organization, its money, activity and webhooks at a glance with its
+// contract and sign-in address; for Kumi's operators, the tenants, the platform's changes and the signing key.
 export function OverviewPage() {
   const {t} = useTranslation();
   const me = useMe();
   const openSettings = useOpenSettings();
+  const tenant = me.area === "tenant";
   const products = me.products ?? [];
   const shortcuts = buildMenu(me)
     .flatMap((section) => section.items)
@@ -26,74 +30,90 @@ export function OverviewPage() {
     <>
       <PageHeader
         title={readTenantLabel(me, t("platformName"))}
-        subtitle={me.area === "platform" ? t("overview.subtitlePlatform") : t("overview.subtitle")}
+        subtitle={tenant ? t("overview.subtitle") : t("overview.subtitlePlatform")}
+        actions={
+          tenant &&
+          products.length > 0 && (
+            <Button variant="outline" onClick={() => openSettings("products")}>
+              <RiFileList3Line data-icon="inline-start" />
+              {t("settings.products")}
+            </Button>
+          )
+        }
       />
-      <div className="grid gap-8">
+      <div className="grid gap-6">
         {me.contract_unavailable && (
           <Alert>
             <AlertDescription>{t("overview.contractUnavailable")}</AlertDescription>
           </Alert>
         )}
-        {products.length > 0 && (
-          <Section
-            title={t("overview.products")}
-            description={t("overview.productsHint")}
-            actions={
-              me.area === "tenant" && (
-                <Button variant="ghost" size="sm" onClick={() => openSettings("products")}>
-                  {t("settings.products")}
-                  <RiArrowRightSLine />
-                </Button>
-              )
-            }
-          >
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {products.map((product) => (
-                <li key={product.name} className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold capitalize">{product.name}</span>
-                    <ProductState product={product} />
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {t(`overview.descriptions.${product.name}`, {defaultValue: ""})}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-        {shortcuts.length > 0 && (
-          <Section title={t("overview.start")}>
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {shortcuts.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.key}>
-                    <Link
-                      to={item.to}
-                      className="group flex h-full items-start gap-3 rounded-lg border bg-card p-4 hover:border-primary/40 hover:bg-accent/40"
-                    >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-                        <Icon className="size-4" aria-hidden />
-                      </span>
-                      <span className="grid gap-0.5">
-                        <span className="font-medium group-hover:text-primary">{t(item.label)}</span>
-                        <span className="text-sm text-muted-foreground">{t(`overview.shortcuts.${item.key}`)}</span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </Section>
-        )}
-        {me.area === "tenant" && (
-          <Section title={t("overview.link")} description={t("overview.linkHint")}>
-            <div className="max-w-xl">
-              <CopyField value={window.location.origin} label={t("overview.link")} />
-            </div>
-          </Section>
-        )}
+        {tenant ? <TenantOverview /> : <PlatformOverview />}
+        <div className="grid gap-4 lg:grid-cols-3">
+          {tenant && products.length > 0 && (
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-base font-semibold">{t("overview.products")}</CardTitle>
+                <CardDescription>{t("overview.productsHint")}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ItemGroup className="-mx-2 gap-0">
+                  {products.map((product) => (
+                    <Item key={product.name} size="xs">
+                      <ItemContent>
+                        <ItemTitle className="capitalize">{product.name}</ItemTitle>
+                        <ItemDescription className="text-xs">
+                          {t(`overview.descriptions.${product.name}`, {defaultValue: ""})}
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <ProductState product={product} />
+                      </ItemActions>
+                    </Item>
+                  ))}
+                </ItemGroup>
+              </CardContent>
+            </Card>
+          )}
+          {tenant && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base font-semibold">{t("overview.link")}</CardTitle>
+                <CardDescription>{t("overview.linkHint")}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <CopyField value={window.location.origin} label={t("overview.link")} />
+              </CardContent>
+            </Card>
+          )}
+          {!tenant && shortcuts.length > 0 && (
+            <Card className="lg:col-span-3">
+              <CardHeader>
+                <CardTitle className="text-base font-semibold">{t("overview.start")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ItemGroup className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                  {shortcuts.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Item key={item.key} variant="outline" size="sm" render={<Link to={item.to} />}>
+                        <ItemMedia variant="icon">
+                          <Icon aria-hidden />
+                        </ItemMedia>
+                        <ItemContent>
+                          <ItemTitle>{t(item.label)}</ItemTitle>
+                          <ItemDescription className="text-xs">{t(`overview.shortcuts.${item.key}`)}</ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                          <RiArrowRightSLine aria-hidden className="size-4 text-muted-foreground" />
+                        </ItemActions>
+                      </Item>
+                    );
+                  })}
+                </ItemGroup>
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </>
   );

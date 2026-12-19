@@ -7,7 +7,7 @@ import {RiBaseStationLine, RiBracesLine, RiBuilding2Line, RiDownloadLine} from "
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {Field, formatDate} from "@/components/Field";
+import {Field} from "@/components/Field";
 import {SearchSelect} from "@/components/Picker";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {DataTable} from "@/components/data/DataTable";
@@ -18,6 +18,7 @@ import {canCall, useMe} from "@/api/session";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {TenantStatusBadge} from "./TenantsPage";
 import {type RegistryRecord, registryFileQuery, republishRegistry, tenantsQuery, type TenantStatus} from "./queries";
+import {DateTime} from "@/components/data/DateTime";
 
 const tenantStatuses: TenantStatus[] = ["provisioning", "active", "suspended", "closed"];
 
@@ -49,7 +50,7 @@ function buildRecordColumns(t: TFunction<"ops">): ColumnDef<RegistryRecord>[] {
       accessorKey: "updated_at",
       header: t("registry.updatedAt"),
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.updated_at),
+      cell: ({row}) => <DateTime value={row.original.updated_at} />,
     },
   ];
 }
