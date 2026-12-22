@@ -50,6 +50,20 @@ export function formatDay(value: string): string {
   return new Intl.DateTimeFormat("en", {timeZone, dateStyle: "medium"}).format(date);
 }
 
+// formatPlainDay answers a day that has no hour or zone, such as the 2027-03-31 a contract ends on.
+export function formatPlainDay(value: string): string {
+  const date = readDate(value);
+  if (!date) return value;
+  return new Intl.DateTimeFormat("en", {timeZone: "UTC", dateStyle: "medium"}).format(date);
+}
+
+// formatTime answers the time of day in the tenant's zone, such as "14:10", for something about to happen.
+export function formatTime(value: string): string {
+  const date = readDate(value);
+  if (!date) return value;
+  return new Intl.DateTimeFormat("en", {timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).format(date);
+}
+
 // formatFullDate answers the exact instant with seconds and the zone, for tooltips and audit records.
 export function formatFullDate(value: string): string {
   const date = readDate(value);

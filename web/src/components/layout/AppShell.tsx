@@ -66,6 +66,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -77,7 +78,7 @@ import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from "@/compon
 import {canCall, logout, readTenantLabel, useMe, type Me} from "@/api/session";
 import {buildSignInURL, goTo} from "@/api/navigation";
 import {usePersonName} from "@/lib/people";
-import {buildMenu, buildSettingsMenu, type NavItem, type NavSection} from "@/lib/nav";
+import {buildMenu, buildSettingsMenu, isSwitchedOff, type NavItem, type NavSection} from "@/lib/nav";
 import {notifyProblem} from "@/components/ProblemAlert";
 import {SettingsDialog} from "@/components/layout/SettingsDialog";
 import {useOpenSettings} from "@/components/layout/settingsLink";
@@ -249,6 +250,11 @@ function AppSidebar() {
                           <Icon aria-hidden />
                           <span>{t(item.label)}</span>
                         </SidebarMenuButton>
+                        {isSwitchedOff(me, item) && (
+                          <SidebarMenuBadge className="font-normal text-muted-foreground">
+                            {t("nav.off")}
+                          </SidebarMenuBadge>
+                        )}
                       </SidebarMenuItem>
                     );
                   })}
@@ -525,7 +531,7 @@ function GoToMenu({open, onOpenChange}: {open: boolean; onOpenChange: (open: boo
                 >
                   <RiBuilding2Line aria-hidden />
                   {tenant.name}
-                  <CommandShortcut className="font-mono tracking-normal">{tenant.plan.id}</CommandShortcut>
+                  <CommandShortcut className="font-mono tracking-normal">{tenant.plan?.id}</CommandShortcut>
                 </CommandItem>
               ))}
             </CommandGroup>

@@ -6,6 +6,8 @@ export const STEP_UP_REQUIRED = "MADO-0001";
 // KAGI_MFA_REQUIRED is Kagi's own refusal of a session without the second factor, a 403 with no challenge (ADR 40).
 export const KAGI_MFA_REQUIRED = "KAGI-0012";
 export const SESSION_REQUIRED = "MADO-0002";
+export const EXTENSION_DISABLED = "KUMI-0018";
+export const NOT_FOUND = "KUMI-0005";
 
 // ApiError is a problem+json answer, from the BFF or from a product through it.
 export class ApiError extends Error {
@@ -64,6 +66,20 @@ export async function readData<T>(call: Promise<Result<T>>): Promise<NonNullable
     throw new Error(`${response.url} answered ${response.status} without a body`);
   }
   return data;
+}
+
+export interface ServedFile {
+  name: string;
+  content: Blob;
+}
+
+// readFile answers the bytes of a download as they were served, with the name the server gave them. The call needs
+// parseAs: "blob".
+export async function readFile(call: Promise<Result<Blob>>, fallbackName: string): Promise<ServedFile> {
+  const {data, response} = await checkResult(call);
+  if (!data) throw new Error(`${response.url} answered ${response.status} without a file`);
+  const [, name] = /filename="?([^";]+)"?/.exec(response.headers.get("Content-Disposition") ?? "") ?? [];
+  return {name: name ?? fallbackName, content: data};
 }
 
 // sendCommand runs a call whose answer has no body, such as a delete, and throws an ApiError when it fails.

@@ -26,6 +26,7 @@ interface FormDialogProps {
   // error is the problem of the last submit, shown at the top of the form.
   error?: unknown;
   wide?: boolean;
+  destructive?: boolean;
   icon?: ReactNode;
   triggerVariant?: "default" | "outline" | "ghost";
   triggerSize?: "default" | "sm";
@@ -45,6 +46,7 @@ export function FormDialog({
   submitLabel,
   error,
   wide,
+  destructive,
   icon = <RiAddLine />,
   triggerVariant = "default",
   triggerSize = "default",
@@ -72,7 +74,7 @@ export function FormDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("actions.cancel")}
             </Button>
-            <PendingButton type="submit" pending={pending}>
+            <PendingButton type="submit" variant={destructive ? "destructive" : "default"} pending={pending}>
               {submitLabel ?? label}
             </PendingButton>
           </DialogFooter>
