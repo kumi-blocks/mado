@@ -13,9 +13,9 @@ import (
 
 	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
+	"github.com/kumi-blocks/libs/kumi-runtime/go/app"
 
 	"github.com/kumi-blocks/mado/internal/console/domain"
-	"github.com/kumi-blocks/mado/internal/platform/httpkit"
 )
 
 const requestTimeout = 30 * time.Second
@@ -38,7 +38,7 @@ func NewClient(origins map[string]string) (*Client, error) {
 		clean[service] = strings.TrimSuffix(origin, "/")
 	}
 	return &Client{origins: clean, http: &http.Client{Timeout: requestTimeout, CheckRedirect: refuseRedirect,
-		Transport: httpkit.NewTracedTransport()}}, nil
+		Transport: app.NewTracedTransport(http.DefaultTransport)}}, nil
 }
 
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
