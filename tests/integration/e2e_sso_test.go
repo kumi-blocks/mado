@@ -8,6 +8,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -34,12 +35,12 @@ const (
 	ssoDisplayName  = "Acme SSO"
 )
 
-// TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider is the e2e of ADR 34 phases C1 and C2: the real
-// Kagi federates an OpenID provider of the tenant, with the domain verified by its TXT record. The first admin signs in
-// by password under the provider's button, and Kagi refuses to require SSO before an emergency access; an invited
-// person signs in through the provider and enrolls the TOTP, a person nobody invited sees the refusal, and the admin
-// sees the person's link. Once the admin is the emergency access and SSO is required, the password works only behind
-// the emergency link, always with the second factor.
+// TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider is the e2e of ADR 34 phases C1 and C2: the real Kagi
+// federates an OpenID provider of the tenant, with the domain verified by its TXT record, both by the first admin, who
+// a platform operator invited. That admin signs in by password under the provider's button, and Kagi refuses to
+// require SSO before an emergency access; an invited person signs in through the provider and enrolls the TOTP, a
+// person nobody invited sees the refusal, and the admin sees the person's link. Once the admin is the emergency access
+// and SSO is required, the password works only behind the emergency link, always with the second factor.
 func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T) {
 	ctx := context.Background()
 	source := findKagiSource(t)
@@ -54,39 +55,53 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
 	products := startE2EProducts(t, k.url, []string{"kura"})
 	admin := kagiPerson{username: "root", name: "Root Admin"}
-	token := k.provisionTenant(t, ids.NewV7(), []string{"kura"})
-	temporary := k.createAdmin(t, token, admin, e2eAdminScopes)
+	tenant := ids.NewV7()
+	token := k.provisionTenant(t, tenant, []string{"kura"})
 	provider := startTestIDP(t)
-	federate(t, k, token, provider)
 	ana := kagiPerson{username: "ana", name: "Ana"}
-	k.callAPI(t, token, http.MethodPost, "/v1/users", toJSON(t, map[string]any{"username": ana.username,
-		"display_name": ana.name, "email": ana.readEmail(), "initial_credential": "sso", "profiles": []string{"auditor"}}),
-		http.StatusCreated, nil)
-	k.callAPI(t, token, http.MethodPost, "/v1/users", toJSON(t, map[string]any{"username": "carl",
-		"email": "carl@acme.test", "password": "Carl-" + ids.NewV7().String()[:18], "profiles": []string{"auditor"}}),
-		http.StatusCreated, nil)
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 	b := startBrowser(ctx, t)
 	password := "Acme-" + ids.NewV7().String()[:18]
 	codes := &totpCodes{}
 
-	b.step(t, "the admin signs in by password under the provider and cannot require SSO without an emergency access", func(t *testing.T) {
+	b.step(t, "the invited admin verifies the email domain and adds the provider", func(t *testing.T) {
 		b.open(t, madoURL+"/")
 		b.waitPathPrefix(t, madoURL+"/sign-in")
+		signInOperator(t, b)
+		inviteFirstAdmin(t, b, madoURL, tenant, admin)
+		b.signOut(t)
+		b.waitText(t, "Sign in to the Kumi console")
+		acceptInvitation(t, b, k, madoURL, admin, password)
 		b.fill(t, "#email", admin.readEmail())
 		b.clickButton(t, "Continue")
-		b.waitText(t, "Continue with "+ssoDisplayName)
-		b.shot(t, "30-sso-provider-and-password")
-		b.fill(t, "#password", temporary)
+		b.fill(t, "#password", password)
 		b.clickButton(t, "Sign in")
-		b.fill(t, "#new-password", password)
-		b.fill(t, "#confirm-password", password)
-		b.clickButton(t, "Change password")
 		b.clickButton(t, "Show the QR code")
 		codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
 		b.fill(t, "#passcode", codes.readFresh(t))
 		b.clickButton(t, "Verify")
 		b.clickButton(t, "Continue to the console")
+		b.waitText(t, "Contracted")
+		federate(t, b, k, provider)
+		k.callAPI(t, token, http.MethodPost, "/v1/users", toJSON(t, map[string]any{"username": ana.username,
+			"display_name": ana.name, "email": ana.readEmail(), "initial_credential": "sso", "profiles": []string{"auditor"}}),
+			http.StatusCreated, nil)
+		k.callAPI(t, token, http.MethodPost, "/v1/users", toJSON(t, map[string]any{"username": "carl",
+			"email": "carl@acme.test", "password": "Carl-" + ids.NewV7().String()[:18], "profiles": []string{"auditor"}}),
+			http.StatusCreated, nil)
+		b.signOut(t)
+		b.waitText(t, "Sign in to the Kumi console")
+	})
+
+	b.step(t, "the admin signs in by password under the provider and cannot require SSO without an emergency access", func(t *testing.T) {
+		b.fill(t, "#email", admin.readEmail())
+		b.clickButton(t, "Continue")
+		b.waitText(t, "Continue with "+ssoDisplayName)
+		b.shot(t, "30-sso-provider-and-password")
+		b.fill(t, "#password", password)
+		b.clickButton(t, "Sign in")
+		b.fill(t, "#passcode", codes.readFresh(t))
+		b.clickButton(t, "Verify")
 		b.waitText(t, "Contracted")
 		checkSSOPolicyLocked(t, b)
 		b.signOut(t)
@@ -162,19 +177,22 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 }
 
 // federate claims and verifies the tenant's email domain by its TXT record and adds the provider (ADR 34, points 1
-// and 6).
-func federate(t *testing.T, k *realKagi, token string, provider *testIDP) {
+// and 6), as the admin signed in: only a person changes how a tenant signs in (ADR 42).
+func federate(t *testing.T, b *e2eBrowser, k *realKagi, provider *testIDP) {
 	t.Helper()
 	var claim struct {
 		TXTName  string `json:"txt_name"`
 		TXTValue string `json:"txt_value"`
 	}
-	k.callAPI(t, token, http.MethodPost, "/v1/identity-domains", `{"domain":"acme.test"}`, http.StatusCreated, &claim)
+	raw := b.callKagi(t, http.MethodPost, "/v1/identity-domains", map[string]string{"domain": "acme.test"}, http.StatusCreated)
+	if err := json.Unmarshal([]byte(raw), &claim); err != nil {
+		t.Fatal(err)
+	}
 	k.dns.setTXT(claim.TXTName, claim.TXTValue)
-	k.callAPI(t, token, http.MethodPost, "/v1/identity-domains/acme.test/verify", "", http.StatusOK, nil)
-	k.callAPI(t, token, http.MethodPost, "/v1/identity-providers", toJSON(t, map[string]string{"name": "corp-sso",
+	b.callKagi(t, http.MethodPost, "/v1/identity-domains/acme.test/verify", nil, http.StatusOK)
+	b.callKagi(t, http.MethodPost, "/v1/identity-providers", map[string]string{"name": "corp-sso",
 		"type": "oidc", "display_name": ssoDisplayName, "issuer": provider.server.URL, "client_id": ssoClientID,
-		"client_secret": ssoClientSecret}), http.StatusCreated, nil)
+		"client_secret": ssoClientSecret}, http.StatusCreated)
 }
 
 // checkSSOPolicyLocked asks to require SSO in Settings > Security before anyone is the emergency access: the

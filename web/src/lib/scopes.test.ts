@@ -20,6 +20,7 @@ function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
     platform_only: false,
     separated: false,
     baseline: false,
+    callers: null,
     label: {en: "", pt: ""},
     ...marks,
   };

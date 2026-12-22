@@ -140,8 +140,7 @@ func readPermission(security []map[string][]string) (string, bool) {
 	}
 }
 
-// readMarked answers the scopes of the contract with the mark. Kagi's contract has no x-kumi-scopes block: its marks
-// reach the screens with its GET /v1/scopes.
+// readMarked answers the scopes of the contract with the mark.
 func (d document) readMarked(mark string) map[string]bool {
 	marked := map[string]bool{}
 	if d.Scopes == nil {

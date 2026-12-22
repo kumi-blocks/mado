@@ -48,10 +48,18 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 	checkOperations(t, "money", money, "kura.createTransaction", "kura.reverseTransaction", "kura.createHold", "kura.commitHold",
 		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction")
 	checkOperations(t, "money and step_up", withMFA, append(money, "kura.setOverdraftLimit", "kura.putFeePackage",
-		"kura.deactivateFeePackage", "kiroku.createExport", "kiroku.updateSettings")...)
+		"kura.deactivateFeePackage", "kiroku.createExport", "kiroku.updateSettings", "kagi.createApp", "kagi.deleteApp", "kagi.replaceAppScopes",
+		"kagi.updateBranding", "kagi.deleteBrandingLogo", "kagi.replaceBrandingLogo", "kagi.replaceIpAllowlist", "kagi.rotateSigningKey",
+		"kagi.updateMfaPolicy", "kagi.updatePasswordPolicy", "kagi.updatePasswordRecovery", "kagi.updateSignInPolicy",
+		"kagi.updateSystemSettings", "kagi.createProfile", "kagi.deleteProfile", "kagi.replaceProfile", "kagi.createUser",
+		"kagi.updateUserAccess", "kagi.updateUserBreakGlass", "kagi.unlinkFederatedIdentity")...)
 	checkOperations(t, "fresh_mfa", fresh, "kanri.createPlan", "kanri.createPlanVersion", "kanri.createTenant", "kanri.changeTenantContract",
 		"kanri.suspendTenant", "kanri.reactivateTenant", "kanri.requestTenantClose", "kanri.approveTenantClose", "kanri.registerLicense",
-		"kanri.cancelLicense", "kanri.switchExtension")
+		"kanri.cancelLicense", "kanri.switchExtension", "kagi.claimIdentityDomain", "kagi.deleteIdentityDomain", "kagi.verifyIdentityDomain",
+		"kagi.createIdentityProvider", "kagi.deleteIdentityProvider", "kagi.replaceIdentityProvider", "kagi.saveEmailProvider",
+		"kagi.deleteEmailProvider", "kagi.testEmailProvider", "kagi.saveSmsProvider", "kagi.deleteSmsProvider", "kagi.testSmsProvider",
+		"kagi.releaseTenantDomain", "kagi.listInvitations", "kagi.inviteFirstAdmin", "kagi.cancelInvitation", "kagi.resendInvitation",
+		"kagi.resetUserMfa")
 	if !slices.Equal(anyToken, []string{"kagi.getBranding", "kagi.getBrandingLogo", "kagi.getScopeCatalog", "kagi.getSystemSettings"}) {
 		t.Errorf("operations open to any token = %v", anyToken)
 	}

@@ -2,7 +2,7 @@ import type {components} from "@/api/schema/kagi";
 
 type Module = components["schemas"]["ModuleBody"];
 type Scope = components["schemas"]["ScopeBody"];
-type Mark = "baseline" | "fresh_mfa" | "money" | "platform_only" | "separated" | "step_up";
+type Mark = "baseline" | "fresh_mfa" | "money" | "people_only" | "platform_only" | "separated" | "step_up";
 type ScopeRow = readonly [name: string, description: string, en: string, pt: string, marks?: readonly Mark[]];
 
 const rows: Record<string, readonly ScopeRow[]> = {
@@ -128,7 +128,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ["kagi:users:read", "Read the people of the tenant", "People", "Pessoas"],
     ["kagi:users:write", "Create people and change their profiles and scopes", "People", "Pessoas", ["step_up"]],
     ["kagi:users:status", "Disable, enable and unlock people", "People", "Pessoas"],
-    ["kagi:users:mfa", "Reset the second factor of other people", "People", "Pessoas", ["step_up"]],
+    ["kagi:users:mfa", "Reset the second factor of other people", "People", "Pessoas", ["people_only", "fresh_mfa"]],
     ["kagi:profiles:read", "Read the profiles of the tenant", "Profiles", "Perfis"],
     ["kagi:profiles:write", "Create, change and delete the profiles of the tenant", "Profiles", "Perfis", ["step_up"]],
     ["kagi:apps:read", "Read apps", "Apps", "Apps"],
@@ -139,7 +139,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
       "Add, change and remove the identity providers of the tenant",
       "Single sign-on",
       "Login único",
-      ["step_up"],
+      ["people_only", "fresh_mfa"],
     ],
     [
       "kagi:policies:read",
@@ -162,34 +162,28 @@ const rows: Record<string, readonly ScopeRow[]> = {
       "Set, test and remove the email and SMS providers of the tenant",
       "Email and SMS",
       "E-mail e SMS",
+      ["people_only", "fresh_mfa"],
     ],
-    ["kagi:branding:read", "Read the branding of the tenant", "Brand", "Marca"],
     ["kagi:branding:write", "Change the branding of the tenant", "Brand", "Marca", ["step_up"]],
     ["kagi:audit:read", "Read the audit log of the tenant", "Audit trail", "Trilha de auditoria"],
     [
-      "kagi:tenants:write",
-      "Apply the state of a tenant from the Kanri and release an email domain a tenant verified (platform operators only)",
+      "kagi:tenants:invite",
+      "Invite the first admin of a customer tenant and follow the invitation",
       "Tenants",
       "Tenants",
-      ["platform_only"],
+      ["platform_only", "fresh_mfa"],
     ],
     [
-      "kagi:tenants:onboard",
-      "Invite the first admin of a customer tenant and follow the invitation (platform operators only)",
+      "kagi:domains:release",
+      "Release an email domain a customer tenant verified, in a dispute",
       "Tenants",
       "Tenants",
-      ["platform_only", "step_up"],
+      ["platform_only", "fresh_mfa"],
     ],
-    [
-      "kagi:keys:read",
-      "List the access token signing keys (platform operators only)",
-      "Signing keys",
-      "Chaves de assinatura",
-      ["platform_only"],
-    ],
+    ["kagi:keys:read", "List the access token signing keys", "Signing keys", "Chaves de assinatura", ["platform_only"]],
     [
       "kagi:keys:write",
-      "Rotate the access token signing key (platform operators only)",
+      "Rotate the access token signing key",
       "Signing keys",
       "Chaves de assinatura",
       ["platform_only", "step_up"],
@@ -197,12 +191,20 @@ const rows: Record<string, readonly ScopeRow[]> = {
   ],
 };
 
+// listCallers follows Kagi, the only product whose contract says who takes each scope so far (ADR 42).
+function listCallers(name: string, marks: readonly Mark[]): string[] {
+  if (!name.startsWith("kagi:")) return [];
+  if (marks.includes("platform_only")) return ["operator"];
+  return marks.includes("people_only") ? ["person"] : ["person", "app"];
+}
+
 function buildScope([name, description, en, pt, marks = []]: ScopeRow): Scope {
   return {
     name,
     description,
     label: {en, pt},
     baseline: marks.includes("baseline"),
+    callers: listCallers(name, marks),
     fresh_mfa: marks.includes("fresh_mfa"),
     money: marks.includes("money"),
     platform_only: marks.includes("platform_only"),

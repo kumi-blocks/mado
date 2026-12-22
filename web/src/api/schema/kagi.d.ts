@@ -11,10 +11,7 @@ export interface paths {
         /** List the M2M apps */
         get: operations["listApps"];
         put?: never;
-        /**
-         * Create an M2M app
-         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
-         */
+        /** Create an M2M app */
         post: operations["createApp"];
         delete?: never;
         options?: never;
@@ -33,10 +30,7 @@ export interface paths {
         get: operations["getApp"];
         put?: never;
         post?: never;
-        /**
-         * Delete an app
-         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
-         */
+        /** Delete an app */
         delete: operations["deleteApp"];
         options?: never;
         head?: never;
@@ -51,10 +45,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Replace the scopes of an app
-         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
-         */
+        /** Replace the scopes of an app */
         put: operations["replaceAppScopes"];
         post?: never;
         delete?: never;
@@ -97,7 +88,7 @@ export interface paths {
         get: operations["getBranding"];
         /**
          * Replace the brand of the tenant
-         * @description Empty fields fall back to the defaults; the logos stay as they are. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Empty fields fall back to the defaults; the logos stay as they are.
          */
         put: operations["updateBranding"];
         post?: never;
@@ -121,13 +112,13 @@ export interface paths {
         get: operations["getBrandingLogo"];
         /**
          * Upload a logo of the tenant
-         * @description The body is the image itself: PNG, JPEG or WebP, told by its content and not by Content-Type; SVG is refused. At most 512 KiB, from 32x32 to 1024x1024 pixels and 1 million pixels. Kagi decodes it and stores it again as PNG, without metadata, in KAGI_BRANDING_BUCKET; the logo it replaces is removed. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description The body is the image itself: PNG, JPEG or WebP, told by its content and not by Content-Type; SVG is refused. At most 512 KiB, from 32x32 to 1024x1024 pixels and 1 million pixels. Kagi decodes it and stores it again as PNG, without metadata, in KAGI_BRANDING_BUCKET; the logo it replaces is removed.
          */
         put: operations["replaceBrandingLogo"];
         post?: never;
         /**
          * Remove a logo of the tenant
-         * @description The console shows the name in its place. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description The console shows the name in its place.
          */
         delete: operations["deleteBrandingLogo"];
         options?: never;
@@ -150,7 +141,7 @@ export interface paths {
         put?: never;
         /**
          * Claim an email domain
-         * @description The domain is pending until POST /v1/identity-domains/{domain}/verify finds its TXT record. Only the exact domain: each subdomain is claimed apart. Public email domains and public suffixes are refused (KAGI-0041). Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description The domain is pending until POST /v1/identity-domains/{domain}/verify finds its TXT record. Only the exact domain: each subdomain is claimed apart. Public email domains and public suffixes are refused (KAGI-0041). Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         post: operations["claimIdentityDomain"];
         delete?: never;
@@ -171,7 +162,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an email domain
-         * @description A verified domain is free for another tenant to verify. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description A verified domain is free for another tenant to verify. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         delete: operations["deleteIdentityDomain"];
         options?: never;
@@ -190,7 +181,7 @@ export interface paths {
         put?: never;
         /**
          * Verify an email domain
-         * @description Kagi reads the TXT record now. A record without the claim's value answers KAGI-0042; a domain another tenant verified first answers KAGI-0040. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Kagi reads the TXT record now. A record without the claim's value answers KAGI-0042; a domain another tenant verified first answers KAGI-0040. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         post: operations["verifyIdentityDomain"];
         delete?: never;
@@ -231,7 +222,7 @@ export interface paths {
         put?: never;
         /**
          * Federate an identity provider
-         * @description An oidc provider is saved only when its issuer answers its discovery document (KAGI-0026 otherwise). Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description An oidc provider is saved only when its issuer answers its discovery document (KAGI-0026 otherwise). Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         post: operations["createIdentityProvider"];
         delete?: never;
@@ -251,13 +242,13 @@ export interface paths {
         get: operations["getIdentityProvider"];
         /**
          * Replace an identity provider
-         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         put: operations["replaceIdentityProvider"];
         post?: never;
         /**
          * Remove an identity provider
-         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         delete: operations["deleteIdentityProvider"];
         options?: never;
@@ -276,7 +267,7 @@ export interface paths {
         get: operations["getIpAllowlist"];
         /**
          * Replace the IP allowlist of the tenant
-         * @description Kagi applies the console key at the console sign-in (the browser's IP of the BFF's assertion) and at the refresh, and the api key at client_credentials, refusing with ip_not_allowed; the console's BFF applies the console key to every call of the session. An app cannot save an api key that leaves its own IP out. Asks a token with amr mfa from a person when the tenant requires the second factor.
+         * @description Kagi applies the console key at the console sign-in (the browser's IP of the BFF's assertion) and at the refresh, and the api key at client_credentials, refusing with ip_not_allowed; the console's BFF applies the console key to every call of the session. An app cannot save an api key that leaves its own IP out.
          */
         put: operations["replaceIpAllowlist"];
         post?: never;
@@ -293,10 +284,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the access token signing keys
-         * @description Platform tenant only.
-         */
+        /** List the access token signing keys */
         get: operations["listSigningKeys"];
         put?: never;
         post?: never;
@@ -317,7 +305,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate the signing key now
-         * @description Platform tenant only. The new version is published at once and signs after the activation delay; a key provider that does not rotate answers 409. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description The new version is published at once and signs after the activation delay; a key provider that does not rotate answers 409.
          */
         post: operations["rotateSigningKey"];
         delete?: never;
@@ -337,11 +325,14 @@ export interface paths {
         get: operations["getEmailProvider"];
         /**
          * Create or replace the email provider
-         * @description An SMTP server. The host must resolve to a public address unless the installation allows private ones.
+         * @description An SMTP server. The host must resolve to a public address unless the installation allows private ones. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         put: operations["saveEmailProvider"];
         post?: never;
-        /** Remove the email provider */
+        /**
+         * Remove the email provider
+         * @description Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
+         */
         delete: operations["deleteEmailProvider"];
         options?: never;
         head?: never;
@@ -357,7 +348,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a test message through the email provider */
+        /**
+         * Send a test message through the email provider
+         * @description Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
+         */
         post: operations["testEmailProvider"];
         delete?: never;
         options?: never;
@@ -376,11 +370,14 @@ export interface paths {
         get: operations["getSmsProvider"];
         /**
          * Create or replace the SMS provider
-         * @description An HTTP gateway. The endpoint must resolve to a public address unless the installation allows private ones.
+         * @description An HTTP gateway. The endpoint must resolve to a public address unless the installation allows private ones. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         put: operations["saveSmsProvider"];
         post?: never;
-        /** Remove the SMS provider */
+        /**
+         * Remove the SMS provider
+         * @description Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
+         */
         delete: operations["deleteSmsProvider"];
         options?: never;
         head?: never;
@@ -396,7 +393,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a test message through the SMS provider */
+        /**
+         * Send a test message through the SMS provider
+         * @description Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
+         */
         post: operations["testSmsProvider"];
         delete?: never;
         options?: never;
@@ -415,7 +415,7 @@ export interface paths {
         get: operations["getMfaPolicy"];
         /**
          * Turn the second factor of the tenant on or off
-         * @description Required by default. Turning it off needs a person's token with amr mfa and is refused in the platform tenant; off, the console sign-in ends at the password (next done) unless it sends step_up, the step_up scopes ask nothing, the fresh_mfa ones still ask, and the people's tokens carry kumi_mfa optional, which lets the products take their money calls without amr mfa, still bound to DPoP. Turning it on asks the second factor of everyone again from their next sign-in.
+         * @description Required by default. Turning it off needs a token with amr mfa and is refused in the platform tenant; off, the console sign-in ends at the password (next done) unless it sends step_up, the step_up scopes ask nothing, the fresh_mfa ones still ask, and the people's tokens carry kumi_mfa optional, which lets the products take their money calls without amr mfa, still bound to DPoP. Turning it on asks the second factor of everyone again from their next sign-in. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         put: operations["updateMfaPolicy"];
         post?: never;
@@ -436,7 +436,7 @@ export interface paths {
         get: operations["getPasswordPolicy"];
         /**
          * Replace the password policy
-         * @description The same rule applies to the API and to the login pages; it is checked when a password is set. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description The same rule applies to the API and to the login pages; it is checked when a password is set.
          */
         put: operations["updatePasswordPolicy"];
         post?: never;
@@ -457,7 +457,7 @@ export interface paths {
         get: operations["getPasswordRecovery"];
         /**
          * Turn the password recovery on or off
-         * @description Turning it on needs the installation's email provider (KAGI_PASSWORD_RESET_EMAIL); a tenant's own provider does not send reset links. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Turning it on needs the installation's email provider (KAGI_PASSWORD_RESET_EMAIL); a tenant's own provider does not send reset links.
          */
         put: operations["updatePasswordRecovery"];
         post?: never;
@@ -547,7 +547,7 @@ export interface paths {
         get: operations["getSignInPolicy"];
         /**
          * Require SSO of the tenant's people or not
-         * @description required needs a provider on the console, a verified domain and an active tenant-admin with the emergency mark and the second factor (sso_policy_locked otherwise), and makes the password of every person without the mark unusable at once, each one in the audit: discover then answers password false, the password sign-in and the recovery serve only the emergency access, which always asks the second factor. Back to optional, those people need a new password, by recovery or a temporary one. Deleting the console's last provider turns it back to optional. Asks a token with amr mfa from a person when the tenant requires the second factor.
+         * @description required needs a provider on the console, a verified domain and an active tenant-admin with the emergency mark and the second factor (sso_policy_locked otherwise), and makes the password of every person without the mark unusable at once, each one in the audit: discover then answers password false, the password sign-in and the recovery serve only the emergency access, which always asks the second factor. Back to optional, those people need a new password, by recovery or a temporary one. Deleting the console's last provider turns it back to optional. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
          */
         put: operations["updateSignInPolicy"];
         post?: never;
@@ -789,10 +789,7 @@ export interface paths {
          * @description Any token of a usable tenant may read it: every screen of the console shows dates in the tenant's zone.
          */
         get: operations["getSystemSettings"];
-        /**
-         * Replace the system settings of the tenant
-         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
-         */
+        /** Replace the system settings of the tenant */
         put: operations["updateSystemSettings"];
         post?: never;
         delete?: never;
@@ -811,7 +808,7 @@ export interface paths {
         get?: never;
         /**
          * Apply the state of a tenant from the Kanri
-         * @description Platform tenant only, for the Kanri (ADR 21): creates the organization, the console and the admin app when missing, enables them when the status is active and disables them otherwise, revoking every token of the tenant when it leaves active, and keeps the products and extensions. The version already applied changes nothing; an older one answers 409 with applied_version.
+         * @description For the Kanri (ADR 21): creates the organization, the console and the admin app when missing, enables them when the status is active and disables them otherwise, revoking every token of the tenant when it leaves active, and keeps the products and extensions. The version already applied changes nothing; an older one answers 409 with applied_version.
          */
         put: operations["applyTenantState"];
         post?: never;
@@ -832,7 +829,7 @@ export interface paths {
         put?: never;
         /**
          * Release the email domain of a tenant
-         * @description For a dispute the support settles: the tenant loses its claim, and both audit logs record it. Only a person of the platform tenant, with a token that proves MFA (amr mfa); an app is refused.
+         * @description For a dispute the support settles: the tenant loses its claim, and both audit logs record it.
          */
         post: operations["releaseTenantDomain"];
         delete?: never;
@@ -850,13 +847,13 @@ export interface paths {
         };
         /**
          * List the invitations of a customer tenant's first admin
-         * @description Newest first, and never the tenant's people. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description Newest first, and never the tenant's people. The audit goes to the platform tenant and to the customer tenant.
          */
         get: operations["listInvitations"];
         put?: never;
         /**
          * Invite the first admin of a customer tenant
-         * @description Sends a single-use link to the email, where the person chooses a password and becomes a tenant-admin. The link goes only in the email: no answer, audit entry or log has it. A tenant has one invitation: a new one cancels the former and removes the person who accepted it without entering. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description Sends a single-use link to the email, where the person chooses a password and becomes a tenant-admin. The link goes only in the email: no answer, audit entry or log has it. A tenant has one invitation: a new one cancels the former and removes the person who accepted it without entering. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["inviteFirstAdmin"];
         delete?: never;
@@ -876,7 +873,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel an invitation
-         * @description The link stops working, and the person who accepted it without entering is removed. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description The link stops working, and the person who accepted it without entering is removed. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["cancelInvitation"];
         delete?: never;
@@ -896,7 +893,7 @@ export interface paths {
         put?: never;
         /**
          * Send a new link of an invitation
-         * @description Only while nobody accepted it; the previous link stops working and the expiry starts again. The link goes only in the email: no answer, audit entry or log has it. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description Only while nobody accepted it; the previous link stops working and the expiry starts again. The link goes only in the email: no answer, audit entry or log has it. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["resendInvitation"];
         delete?: never;
@@ -917,7 +914,7 @@ export interface paths {
         put?: never;
         /**
          * Create a console user
-         * @description Without a password Kagi issues a temporary one, answered only once: the user's first sign-in must change it before temporary_password_expires_at, after which it no longer signs in. With initial_credential sso the person has no usable password and the answer no credential: the first sign-in through the tenant's provider links them. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Without a password Kagi issues a temporary one, answered only once: the user's first sign-in must change it before temporary_password_expires_at, after which it no longer signs in. With initial_credential sso the person has no usable password and the answer no credential: the first sign-in through the tenant's provider links them.
          */
         post: operations["createUser"];
         delete?: never;
@@ -953,7 +950,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the profiles and scopes of a user
-         * @description Taking the tenant-admin from the last enabled person who has it answers 409. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description Taking the tenant-admin from the last enabled person who has it answers 409.
          */
         put: operations["updateUserAccess"];
         post?: never;
@@ -973,7 +970,7 @@ export interface paths {
         get?: never;
         /**
          * Mark or unmark the emergency access of a user
-         * @description In a tenant that requires SSO only the people with the mark sign in by password, always with the second factor. Unmarking the last active tenant-admin with the mark and the second factor of such a tenant is last_break_glass.
+         * @description In a tenant that requires SSO only the people with the mark sign in by password, always with the second factor. Unmarking the last active tenant-admin with the mark and the second factor of such a tenant is last_break_glass. It takes a caller who holds every scope the person holds.
          */
         put: operations["updateUserBreakGlass"];
         post?: never;
@@ -1046,7 +1043,7 @@ export interface paths {
         post?: never;
         /**
          * Unlink a user from the provider's account
-         * @description The next sign-in through the provider links again by the rules of the first: a verified email in a verified domain.
+         * @description The next sign-in through the provider links again by the rules of the first: a verified email in a verified domain. It takes a caller who holds every scope the person holds.
          */
         delete: operations["unlinkFederatedIdentity"];
         options?: never;
@@ -1564,9 +1561,16 @@ export interface components {
         ScopeBody: {
             /** @description Held by every person of the tenant whatever their profiles; no profile or person write grants or revokes it */
             baseline: boolean;
+            /** @description The kinds of caller that may hold it (ADR 42): person, app, operator or service:<name>; empty while the product's contract does not declare them */
+            callers: string[] | null;
             description: string;
             /** @description A person's call needs a recent second factor (amr mfa and auth_time), whatever the tenant's policy; an app's is refused */
             fresh_mfa: boolean;
+            /**
+             * @description What it gives to somebody else: a way to sign in, or an invitation sent only to the invited person
+             * @enum {string}
+             */
+            grants?: "credential" | "invitation";
             /** @description The page of the console the scope serves, in English and Portuguese, as the product's contract names it (Kagi's own catalog for kagi scopes) */
             label: components["schemas"]["ScopeLabelBody"];
             /** @description Moves money: the products ask a DPoP-bound token and, when the tenant requires it, the second factor */
@@ -1578,6 +1582,11 @@ export interface components {
             separated: boolean;
             /** @description A person's call needs a token that proves the second factor (amr mfa) when the tenant requires it; an app's passes */
             step_up: boolean;
+            /**
+             * @description Whose data it acts on
+             * @enum {string}
+             */
+            tenant?: "own" | "customers" | "installation";
         };
         ScopeCatalogOutputBody: {
             modules: components["schemas"]["ModuleBody"][] | null;
@@ -1959,7 +1968,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0050" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2159,7 +2168,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2270,7 +2279,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0050" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2567,7 +2576,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2783,7 +2792,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2923,7 +2932,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3135,7 +3144,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3240,7 +3249,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3347,7 +3356,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3656,7 +3665,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3874,7 +3883,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3979,7 +3988,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4179,7 +4188,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4375,7 +4384,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4587,7 +4596,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4677,7 +4686,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4783,7 +4792,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5007,7 +5016,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5097,7 +5106,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5203,7 +5212,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5415,7 +5424,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5615,7 +5624,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5803,7 +5812,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -6003,7 +6012,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0050" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -6219,7 +6228,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0050" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -6335,7 +6344,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -6645,7 +6654,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8058,7 +8067,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8269,7 +8278,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8381,7 +8390,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8492,7 +8501,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8624,7 +8633,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8744,7 +8753,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8974,7 +8983,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0050" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9192,7 +9201,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0050" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9315,7 +9324,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9553,7 +9562,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9767,7 +9776,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9874,7 +9883,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0005" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0005" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };

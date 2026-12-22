@@ -167,7 +167,8 @@
       "write": "Write",
       "reverse": "Reverse",
       "status": "Change status",
-      "onboard": "Onboard",
+      "invite": "Invite",
+      "release": "Release",
       "lifecycle": "Lifecycle",
       "export": "Export",
       "settings": "Settings"

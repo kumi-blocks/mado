@@ -176,8 +176,8 @@ export function buildPlatformProfiles(): TenantProfile[] {
       description: "Runs the tenants' lifecycle, invites their first administrators and rotates the signing key",
       scopes: [
         "kagi:audit:read",
-        "kagi:tenants:write",
-        "kagi:tenants:onboard",
+        "kagi:domains:release",
+        "kagi:tenants:invite",
         "kagi:keys:read",
         "kagi:keys:write",
         "kanri:tenants:read",
@@ -197,7 +197,7 @@ export function buildPlatformProfiles(): TenantProfile[] {
         "kagi:audit:read",
         "kagi:users:read",
         "kagi:users:status",
-        "kagi:tenants:onboard",
+        "kagi:tenants:invite",
         "kanri:tenants:read",
         "kanri:plans:read",
       ],
@@ -281,7 +281,7 @@ export function buildPlatformApps(): App[] {
       tid,
       controlPlaneApp.id,
       controlPlaneApp.name,
-      ["kagi:tenants:write", "kanri:tenants:read"],
+      ["kagi:users:read", "kanri:tenants:read"],
       daysAgo(402, 8, 30),
     ),
     buildApp(

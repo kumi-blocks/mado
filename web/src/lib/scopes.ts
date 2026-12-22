@@ -18,6 +18,13 @@ export function listBaseline(modules: ScopeModule[]): string[] {
   return modules.flatMap((m) => (m.scopes ?? []).filter((s) => s.baseline).map((s) => s.name));
 }
 
+// takesApps says whether an app of the tenant may hold the scope (ADR 42): it names app among its callers, or its
+// product does not declare them yet.
+export function takesApps(scope: ScopeEntry): boolean {
+  const callers = scope.callers ?? [];
+  return callers.length === 0 || callers.includes("app");
+}
+
 export function dropBaseline(modules: ScopeModule[], scopes: string[]): string[] {
   const baseline = new Set(listBaseline(modules));
   return scopes.filter((s) => !baseline.has(s));

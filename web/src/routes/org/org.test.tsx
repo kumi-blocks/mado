@@ -363,6 +363,28 @@ describe("the apps", () => {
     await waitFor(() => expect(screen.queryByDisplayValue("s3cret")).not.toBeInTheDocument());
   });
 
+  it("offers an app only the scopes that take apps", async () => {
+    const [kagiModule] = catalog.modules;
+    const scope = {description: "", baseline: false, label: {en: "", pt: ""}};
+    const scopes = [
+      {...scope, name: "kagi:users:read", callers: ["person", "app"]},
+      {...scope, name: "kagi:idps:write", callers: ["person"]},
+      {...scope, name: "kura:ledgers:read", callers: null},
+    ];
+    stubFetch(({path}) => {
+      if (path.startsWith("/api/kagi/v1/apps")) return {body: {data: [], page: {has_more: false}}};
+      if (path === "/api/kagi/v1/scopes") return {body: {...catalog, modules: [{...kagiModule, scopes}]}};
+      return undefined;
+    });
+    renderAt(`/org/apps`, buildMe(["kagi.listApps", "kagi.createApp"]));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Create your first app"}));
+    const dialog = await screen.findByRole("dialog", {name: "Create app"});
+    expect(await within(dialog).findByRole("checkbox", {name: /kagi:users:read/})).toBeInTheDocument();
+    expect(within(dialog).getByRole("checkbox", {name: /kura:ledgers:read/})).toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", {name: /kagi:idps:write/})).not.toBeInTheDocument();
+  });
+
   it("asks before deleting an app and says what happens", async () => {
     const billing = {
       app_id: "a-1",

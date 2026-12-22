@@ -228,6 +228,27 @@ func (b *e2eBrowser) fetchText(t *testing.T, path string) string {
 	return text
 }
 
+// callKagi sends a write of the signed-in person to Kagi through the console, and answers the body.
+func (b *e2eBrowser) callKagi(t *testing.T, method, path string, body any, want int) string {
+	t.Helper()
+	var answer struct {
+		Status int    `json:"status"`
+		Text   string `json:"text"`
+	}
+	b.run(t, chromedp.Evaluate(fmt.Sprintf(`(async () => {
+		const me = await (await fetch("/bff/me")).json();
+		const headers = {"Content-Type": "application/json", "X-Mado-CSRF": me.csrf_token, "Idempotency-Key": crypto.randomUUID()};
+		const body = %s;
+		const r = await fetch(%q, {method: %q, headers, body: body === null ? undefined : JSON.stringify(body)});
+		return {status: r.status, text: await r.text()};
+	})()`, toJSON(t, body), "/api/kagi"+path, method), &answer,
+		func(p *runtime.EvaluateParams) *runtime.EvaluateParams { return p.WithAwaitPromise(true) }))
+	if answer.Status != want {
+		t.Fatalf("%s %s = %d, want %d: %s", method, path, answer.Status, want, tail(answer.Text, 800))
+	}
+	return answer.Text
+}
+
 // readMenu answers the labels of the console's main menu, which leaves the settings out.
 func (b *e2eBrowser) readMenu(t *testing.T) []string {
 	t.Helper()

@@ -8,7 +8,7 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {MultiSelect} from "@/components/Picker";
 import {canCall, useMe} from "@/api/session";
-import {dropBaseline, readScopeLabel, splitScope, type ScopeEntry, type ScopeModule} from "@/lib/scopes";
+import {dropBaseline, readScopeLabel, splitScope, takesApps, type ScopeEntry, type ScopeModule} from "@/lib/scopes";
 import {profilesQuery, scopeCatalogQuery} from "./queries";
 
 function toggle(list: string[], value: string, on: boolean): string[] {
@@ -92,7 +92,7 @@ function matchesScope(scope: ScopeEntry, needle: string, language: string): bool
 
 // ScopePicker offers the catalog's scopes by module, with a search: each reads by its description, the page it serves
 // and its name in mono under it. For a person, a baseline scope shows checked and locked, since every person holds
-// it, and it is never sent.
+// it, and it is never sent. For an app, only the scopes that take apps show, and the ones it still has, to take away.
 export function ScopePicker({value, onChange, disabled, person}: ScopePickerProps) {
   const {t, i18n} = useTranslation("org");
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -100,7 +100,10 @@ export function ScopePicker({value, onChange, disabled, person}: ScopePickerProp
   const {data, error, isPending} = useQuery(scopeCatalogQuery);
   if (isPending) return <Skeleton className="h-40 w-full" />;
   if (error) return <ProblemAlert error={error} />;
-  const modules = data.modules ?? [];
+  const modules = (data.modules ?? []).map((module) => ({
+    ...module,
+    scopes: (module.scopes ?? []).filter((scope) => person || takesApps(scope) || value.includes(scope.name)),
+  }));
   const change = (next: string[]) => onChange(person ? dropBaseline(modules, next) : next);
   const needle = query.trim().toLowerCase();
   const shown = modules

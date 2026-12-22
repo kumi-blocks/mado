@@ -28,6 +28,7 @@
   "KAGI-0006": "The installation has no email provider for reset links yet. Ask the Kumi operators to set it up.",
   "KAGI-0010": "That profile or scope belongs to the Kumi platform and cannot be given in this organization.",
   "KAGI-0011": "You can only give access that you have yourself.",
+  "KAGI-0050": "One of these scopes does not work for this kind of access. Some are only for people, others only for apps.",
   "KAGI-0012": "This action needs the second factor.",
   "KAGI-0013": "This invitation was already accepted or cancelled.",
   "KAGI-0047": "Someone already entered this tenant, so its invitations ended. Its own administrators add people from their console.",

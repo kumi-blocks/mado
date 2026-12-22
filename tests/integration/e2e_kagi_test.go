@@ -131,6 +131,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"dbName=casdoor_"+suffix,
 		"origin="+k.url,
 		"OTEL_SDK_DISABLED=true",
+		"KUMI_INSTALLATION=saas",
 		"KEYS_PROVIDER=local",
 		"KEYS_LOCAL_DIR="+keysDir,
 		"KEYS_SIGNING_RING=kumi-access",
@@ -269,13 +270,14 @@ func readMailpit(t *testing.T, target string, out any) {
 	}
 }
 
-// issueToken waits for Kagi to answer, since the first token is also the sign that it started.
-func (k *realKagi) issueToken(t *testing.T, clientID, secret, scope string) string {
+// issueToken answers a token with every scope the app holds. It waits for Kagi, since the first token is also the sign
+// that it started.
+func (k *realKagi) issueToken(t *testing.T, clientID, secret string) string {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
 		resp, err := http.PostForm(k.url+"/api/login/oauth/access_token", url.Values{"grant_type": {"client_credentials"},
-			"client_id": {clientID}, "client_secret": {secret}, "scope": {scope}})
+			"client_id": {clientID}, "client_secret": {secret}})
 		if err == nil {
 			var body struct {
 				AccessToken string `json:"access_token"`
@@ -331,32 +333,15 @@ func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 // app.
 func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string) string {
 	t.Helper()
-	kanriToken := k.issueToken(t, k.platform.String()+".kanri", kagiKanriToken, "kagi:tenants:write")
+	kanriToken := k.issueToken(t, k.platform.String()+".kanri", kagiKanriToken)
 	productsJSON := toJSON(t, products)
 	for version, status := range []string{"provisioning", "active"} {
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
 		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
 	}
-	token := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant),
-		"kagi:users:read kagi:users:write kagi:policies:read kagi:policies:write kagi:idps:read kagi:idps:write")
+	token := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant))
 	k.callAPI(t, token, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
 	return token
-}
-
-// createAdmin adds an admin who may use every product the console shows with the tenant's own app, without a password:
-// Kagi answers a temporary one, which the first sign-in changes.
-func (k *realKagi) createAdmin(t *testing.T, tenantToken string, admin kagiPerson, scopes []string) string {
-	t.Helper()
-	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
-		"email": admin.readEmail(), "profiles": []string{"tenant-admin"}, "scopes": scopes})
-	var created struct {
-		TemporaryPassword string `json:"temporary_password"`
-	}
-	k.callAPI(t, tenantToken, http.MethodPost, "/v1/users", person, http.StatusCreated, &created)
-	if created.TemporaryPassword == "" {
-		t.Fatal("Kagi created the admin without a temporary password")
-	}
-	return created.TemporaryPassword
 }
 
 // seedAdminSecret writes a secret of the test in the app Kagi provisions each tenant with, straight in the engine's
