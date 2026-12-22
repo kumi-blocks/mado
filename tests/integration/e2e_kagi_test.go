@@ -13,8 +13,10 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -25,7 +27,9 @@ import (
 
 	"github.com/chromedp/chromedp"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/serviceclient"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
+	"github.com/kumi-blocks/libs/kumi-keys/go/keys/keystest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/kafkatest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/miniotest"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/pgtest"
@@ -36,7 +40,6 @@ import (
 const (
 	kagiSourceEnv     = "MADO_E2E_KAGI_DIR"
 	kagiPlatformToken = "platform-admin-secret-for-the-e2e"
-	kagiKanriToken    = "kanri-secret-for-the-e2e"
 	kagiRootUser      = "root"
 	kagiRootEmail     = "root@example.com"
 	kagiRootPassword  = "correct horse battery staple"
@@ -53,6 +56,8 @@ type realKagi struct {
 	dns *testDNS
 	// casdoor is the engine's database, where the test seeds what no route gives.
 	casdoor pgtest.Database
+	// kanri signs in as the Kanri, by a key Kagi reads at KAGI_SERVICES.
+	kanri *serviceclient.Client
 }
 
 // findKagiSource answers the Kagi repository the e2e builds, next to this one unless MADO_E2E_KAGI_DIR says otherwise.
@@ -122,6 +127,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 
 	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log"),
 		mailAPI: mailAPI, dns: startTestDNS(t), casdoor: casdoor}
+	kanriJWKS := k.startKanri(t)
 	consoleOrigin := strings.TrimSuffix(consoleRedirect, "/bff/callback")
 	cmd := exec.Command(binary)
 	cmd.Dir = dir
@@ -142,7 +148,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"DATABASE_SCHEMA=kumi",
 		"KAFKA_BROKERS="+strings.Join(broker.Seeds, ","),
 		"KAGI_PLATFORM_ADMIN_SECRET="+kagiPlatformToken,
-		"KAGI_KANRI_SECRET="+kagiKanriToken,
+		"KAGI_SERVICES=kanri="+kanriJWKS,
 		"KAGI_CONSOLE_REDIRECT_URIS="+consoleRedirect,
 		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
 		"KAGI_MESSAGING_PRIVATE_HOSTS=true",
@@ -188,6 +194,43 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		}
 	})
 	return k
+}
+
+// startKanri serves the public keys of the Kanri and answers their address.
+func (k *realKagi) startKanri(t *testing.T) string {
+	t.Helper()
+	signer, _ := keystest.NewKeys(t, "kanri")
+	ring, err := serviceclient.NewRing(signer.Signer(), "kanri-client")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = ring.Ensure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(ring.NewJWKSHandler(slog.New(slog.DiscardHandler)))
+	t.Cleanup(server.Close)
+	k.kanri, err = serviceclient.NewClient(serviceclient.Config{ClientID: k.platform.String() + ".kanri", Issuer: k.url,
+		TokenURL: k.url + "/api/login/oauth/access_token", Audience: "kagi", Scopes: []string{"kagi:tenants:apply"}, Timeout: 10 * time.Second}, ring)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server.URL
+}
+
+// issueKanriToken waits for Kagi, since the first token is also the sign that it started.
+func (k *realKagi) issueKanriToken(t *testing.T) string {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Minute)
+	for {
+		token, err := k.kanri.ReadToken(t.Context())
+		if err == nil {
+			return token
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("token of the Kanri: %v", err)
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 // startMailpit starts the SMTP test server and answers its SMTP address and the URL of its API.
@@ -336,7 +379,7 @@ func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 // app.
 func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string) string {
 	t.Helper()
-	kanriToken := k.issueToken(t, k.platform.String()+".kanri", kagiKanriToken)
+	kanriToken := k.issueKanriToken(t)
 	productsJSON := toJSON(t, products)
 	for version, status := range []string{"provisioning", "active"} {
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
