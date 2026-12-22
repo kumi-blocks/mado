@@ -5,7 +5,7 @@ import {toast} from "sonner";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {CopyButton} from "@/components/CopyField";
-import {ApiError, isApiError, SESSION_REQUIRED, STEP_UP_REQUIRED} from "@/api/problem";
+import {ApiError, isApiError, isStepUp, SESSION_REQUIRED} from "@/api/problem";
 import {leaveForLogin} from "@/queryClient";
 
 // translateProblem picks the console's text for the code, and the product's own detail otherwise.
@@ -22,7 +22,7 @@ export function translateProblem(error: unknown, t: TFunction): string {
 
 // leavesForLogin answers whether the error sends the browser to the sign-in, so no surface shows it.
 function leavesForLogin(error: unknown): boolean {
-  return isApiError(error, STEP_UP_REQUIRED) || isApiError(error, SESSION_REQUIRED);
+  return isStepUp(error) || isApiError(error, SESSION_REQUIRED);
 }
 
 // ProblemAlert shows a problem where it happened: in place of what failed to load, or at the top of the form or

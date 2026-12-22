@@ -11,6 +11,12 @@
   "password": "Password",
   "signIn": "Sign in",
   "notYou": "Use another email",
+  "stepUp": {
+    "mfa": "What you were doing needs your second factor. Sign in again to go on.",
+    "fresh_one": "What you were doing needs your second factor from the last minute. Sign in again to go on.",
+    "fresh_other": "What you were doing needs your second factor from the last {{count}} minutes. Sign in again to go on.",
+    "setupHint": "What you were doing needs a code from an authenticator app. It takes a minute."
+  },
   "passwordChange": {
     "title": "Choose your password",
     "hint": "You signed in with a temporary password. Choose your own before you go on.",

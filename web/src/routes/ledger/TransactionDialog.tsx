@@ -220,7 +220,11 @@ export function TransactionDialog({ledgerId, scheduled = false}: {ledgerId: stri
         submit();
       }}
     >
-      <StepUpNotice operation={scheduled ? "kura.createScheduledTransaction" : "kura.createTransaction"} />
+      <StepUpNotice
+        operation={scheduled ? "kura.createScheduledTransaction" : "kura.createTransaction"}
+        keepsForm
+        restored={restored?.open && !sending.isSuccess}
+      />
       {scheduled && (
         <Field
           id="tx-execute-at"

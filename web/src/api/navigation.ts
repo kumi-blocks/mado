@@ -23,6 +23,14 @@ export function buildSignInURL(returnTo?: string): string {
   return `/sign-in?${new URLSearchParams({return_to: returnTo})}`;
 }
 
+// buildStepUpURL opens a sign-in that asks the second factor whatever the organization's policy (ADR 40). maxAge, in
+// seconds, is how recent the product wants it, for the screen to say.
+function buildStepUpURL(returnTo: string, maxAge?: number): string {
+  const query = new URLSearchParams({return_to: returnTo, step_up: "true"});
+  if (maxAge !== undefined) query.set("max_age", String(maxAge));
+  return `/sign-in?${query}`;
+}
+
 // readPrefilledEmail answers the email signInAgain left for the sign-in, kept until the sign-in is done.
 export function readPrefilledEmail(): string {
   return window.sessionStorage.getItem(prefillKey) ?? "";
@@ -33,11 +41,11 @@ export function forgetPrefilledEmail() {
 }
 
 // signInAgain ends the session and opens the sign-in with the same email, for an action that asks for a second
-// factor the session does not have (MADO-0001, ADR 30). The forms open on the page keep their drafts for the return.
-// A second call while the first is leaving does nothing.
+// factor the session does not have, or a more recent one (MADO-0001, ADR 30, ADR 40). The forms open on the page keep
+// their drafts for the return. A second call while the first is leaving does nothing.
 let leaving = false;
 
-export function signInAgain(returnTo: string) {
+export function signInAgain(returnTo: string, maxAge?: number) {
   if (leaving) return;
   leaving = true;
   saveDrafts(returnTo);
@@ -48,7 +56,7 @@ export function signInAgain(returnTo: string) {
     .POST("/bff/logout")
     .catch(() => undefined)
     .finally(() => {
-      goTo(buildSignInURL(returnTo));
+      goTo(buildStepUpURL(returnTo, maxAge));
       leaving = false;
     });
 }

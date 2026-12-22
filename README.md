@@ -8,6 +8,7 @@ Binário do Mado, o console web da Kumi. É por ele que o admin do cliente geren
 - Fazer o login com o Kagi pela `/v1` e guardar refresh token e chave DPoP cifrados no Postgres. O navegador só tem o cookie `__Host-mado`.
 - Repassar para cada produto só as operações que o OpenAPI dele declara, em `/api/<serviço>/*`, com um token por produto.
 - Mostrar o menu pelo que o tenant contratou, pelo que está instalado e pelos escopos da sessão (ADR 32).
+- Pedir o segundo fator de novo quando a API do produto pedir, e devolver o formulário preenchido para a pessoa confirmar (ADR 40). O rascunho fica na aba do navegador por até 15 minutos, sem segredos.
 
 O Mado não guarda dado de negócio, não personifica ninguém e não muda nenhum serviço: é mais um cliente da `/v1`. O operador da Kumi nunca vê dado de cliente. A área (plataforma ou cliente) vem do `tid` da sessão.
 

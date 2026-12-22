@@ -5,11 +5,14 @@ import {RouterProvider} from "@tanstack/react-router";
 import {ThemeProvider} from "next-themes";
 import "./i18n";
 import "./index.css";
+import {dropExpiredDrafts} from "./lib/draft";
 import {createQueryClient} from "./queryClient";
 import {buildRouter} from "./router";
 
 const queryClient = createQueryClient();
 const router = buildRouter(queryClient);
+
+window.setInterval(dropExpiredDrafts, 60_000);
 
 const root = document.getElementById("root");
 if (!root) {

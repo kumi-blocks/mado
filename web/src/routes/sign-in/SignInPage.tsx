@@ -9,6 +9,7 @@ import {
   RiFileCopyLine,
   RiLoginBoxLine,
   RiMailCheckLine,
+  RiShieldCheckLine,
   RiShieldFlashLine,
   RiSmartphoneLine,
 } from "@remixicon/react";
@@ -48,6 +49,8 @@ export const SIGN_IN_EXPIRED = "MADO-0011";
 
 export interface SignInSearch {
   return_to?: string;
+  step_up?: true;
+  max_age?: number;
   sso?: "continue";
   sso_error?: string;
 }
@@ -76,7 +79,14 @@ const ssoErrors = new Set(["failed", "expired", "unavailable", "address", "locke
 export function SignInPage() {
   const search: SignInSearch = useSearch({strict: false});
   if (search.sso === "continue") return <ResumedSignIn />;
-  return <SignInFlow returnTo={search.return_to ?? ""} ssoError={search.sso_error} />;
+  return (
+    <SignInFlow
+      returnTo={search.return_to ?? ""}
+      stepUp={search.step_up}
+      maxAge={search.max_age}
+      ssoError={search.sso_error}
+    />
+  );
 }
 
 function ResumedSignIn() {
@@ -91,24 +101,34 @@ function ResumedSignIn() {
   }
   const flow = resumed.data;
   if (flow && (flow.stage === "mfa" || flow.stage === "mfa_setup")) {
-    return <SignInFlow returnTo={flow.return_to} resumed={{stage: flow.stage, email: flow.email ?? ""}} />;
+    return (
+      <SignInFlow
+        returnTo={flow.return_to}
+        stepUp={flow.step_up}
+        resumed={{stage: flow.stage, email: flow.email ?? ""}}
+      />
+    );
   }
   return <SignInFlow returnTo="" ssoError="expired" />;
 }
 
 function SignInFlow({
   returnTo,
+  stepUp = false,
+  maxAge,
   ssoError,
   resumed,
 }: {
   returnTo: string;
+  stepUp?: boolean;
+  maxAge?: number;
   ssoError?: string;
   resumed?: {stage: ResumedStage; email: string};
 }) {
   const {t} = useTranslation("signIn");
   const queryClient = useQueryClient();
   const [fresh, setFresh] = useState(!resumed);
-  const started = useQuery({...startSignInQuery(returnTo), enabled: fresh});
+  const started = useQuery({...startSignInQuery(returnTo, stepUp), enabled: fresh});
   const [stage, setStage] = useState<Stage>(resumed?.stage ?? "email");
   const [email, setEmail] = useState(() => resumed?.email || readPrefilledEmail());
   const [methods, setMethods] = useState<SignInMethods | null>(null);
@@ -120,7 +140,7 @@ function SignInFlow({
     setStage("email");
     setRestarted(true);
     setFresh(true);
-    void queryClient.resetQueries({queryKey: startSignInQuery(returnTo).queryKey});
+    void queryClient.resetQueries({queryKey: startSignInQuery(returnTo, stepUp).queryKey});
   };
 
   const advance = (step: SignInStep) => {
@@ -195,6 +215,7 @@ function SignInFlow({
 
   const texts =
     stage === "password" && methods?.sso?.id ? {title: "sso.title", description: "sso.hint"} : stageTexts[stage];
+  const description = stepUp && stage === "mfa_setup" ? "stepUp.setupHint" : texts.description;
   let notice: ReactNode = null;
   if (restarted) {
     notice = (
@@ -210,9 +231,18 @@ function SignInFlow({
         <AlertDescription>{t(`sso.errors.${providerError}`)}</AlertDescription>
       </Alert>
     );
+  } else if (stepUp && stage !== "done") {
+    notice = (
+      <Alert>
+        <RiShieldCheckLine />
+        <AlertDescription>
+          {maxAge ? t("stepUp.fresh", {count: Math.ceil(maxAge / 60)}) : t("stepUp.mfa")}
+        </AlertDescription>
+      </Alert>
+    );
   }
   return (
-    <SignInCard title={t(texts.title)} description={texts.description && t(texts.description)} notice={notice}>
+    <SignInCard title={t(texts.title)} description={description && t(description)} notice={notice}>
       {body}
     </SignInCard>
   );

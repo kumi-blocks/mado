@@ -1,6 +1,6 @@
 import {afterEach, assert, describe, expect, it, vi} from "vitest";
 import {bff, CSRF_HEADER, kagi, setCSRFToken} from "./client";
-import {ApiError, isApiError, readData, STEP_UP_REQUIRED} from "./problem";
+import {ApiError, isApiError, KAGI_MFA_REQUIRED, readData, STEP_UP_REQUIRED} from "./problem";
 import {leaveForLogin} from "@/queryClient";
 import {buildSignInURL, forgetPrefilledEmail, readPrefilledEmail, setSignedInEmail} from "./navigation";
 import {stubFetch} from "@/test/render";
@@ -49,11 +49,40 @@ describe("leaving for the sign-in", () => {
     vi.stubGlobal("location", {origin: window.location.origin, pathname: "/org/users", search: "?a=1", assign});
     setSignedInEmail("ana@acme.test");
     expect(leaveForLogin(new ApiError(401, {code: STEP_UP_REQUIRED}))).toBe(true);
-    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Forg%2Fusers%3Fa%3D1"));
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Forg%2Fusers%3Fa%3D1&step_up=true"),
+    );
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /bff/logout"]);
     expect(readPrefilledEmail()).toBe("ana@acme.test");
     forgetPrefilledEmail();
     expect(readPrefilledEmail()).toBe("");
+  });
+
+  it("takes how recent the second factor must be from the challenge to the sign-in", async () => {
+    const assign = vi.fn<(url: string) => void>();
+    stubFetch(({path}) =>
+      path === "/bff/logout"
+        ? {status: 204}
+        : {
+            status: 401,
+            body: {code: STEP_UP_REQUIRED, title: "Second factor required"},
+            headers: {"WWW-Authenticate": 'Session error="insufficient_user_authentication", max_age=600'},
+          },
+    );
+    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/org/apps", search: "", assign});
+    const failure = await readData(kagi.GET("/v1/users")).catch((e: unknown) => e);
+    expect(leaveForLogin(failure)).toBe(true);
+    await vi.waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Forg%2Fapps&step_up=true&max_age=600"),
+    );
+  });
+
+  it("signs in again on Kagi's own refusal of a session without the second factor", async () => {
+    const assign = vi.fn<(url: string) => void>();
+    stubFetch(() => ({status: 204}));
+    vi.stubGlobal("location", {origin: window.location.origin, pathname: "/org/apps", search: "", assign});
+    expect(leaveForLogin(new ApiError(403, {code: KAGI_MFA_REQUIRED}))).toBe(true);
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Forg%2Fapps&step_up=true"));
   });
 
   it("signs in again and comes back to the same page when the session ended", () => {

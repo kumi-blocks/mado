@@ -4,7 +4,7 @@ import {Link, useNavigate} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import {zodResolver} from "@hookform/resolvers/zod";
 import type {TFunction} from "i18next";
-import {useForm} from "react-hook-form";
+import {useForm, useWatch} from "react-hook-form";
 import {useTranslation} from "react-i18next";
 import {RiAddLine, RiStackLine} from "@remixicon/react";
 import {toast} from "sonner";
@@ -16,7 +16,9 @@ import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {Field} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
+import {StepUpNotice} from "@/components/StepUpNotice";
 import {canCall, useMe} from "@/api/session";
+import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {createPlan, type Plan, plansQuery} from "./queries";
 import {DateTime} from "@/components/data/DateTime";
@@ -63,10 +65,18 @@ function buildPlanColumns(t: TFunction<"ops">): ColumnDef<Plan>[] {
   ];
 }
 
+const planDraftKey = "plan:new";
+const planDraftSchema = z.object({key: z.string(), values: z.object({id: z.string(), name: z.string()})});
+
+type PlanDraft = z.infer<typeof planDraftSchema>;
+
+const isPlanDraft = matchDraft(planDraftSchema);
+
 export function PlansPage() {
   const {t} = useTranslation("ops");
   const me = useMe();
-  const [creating, setCreating] = useState(false);
+  const restored = useRestoredDraft(planDraftKey, isPlanDraft);
+  const [creating, setCreating] = useState(restored !== undefined);
   const {data, error, isPending, refetch} = useQuery(plansQuery);
   const creatable = canCall(me, "kanri.createPlan");
   return (
@@ -74,7 +84,7 @@ export function PlansPage() {
       <PageHeader
         title={t("plans.title")}
         subtitle={t("plans.subtitle")}
-        actions={creatable && <CreatePlanDialog open={creating} onOpenChange={setCreating} />}
+        actions={creatable && <CreatePlanDialog restored={restored} open={creating} onOpenChange={setCreating} />}
       />
       <DataTable
         label={t("plans.title")}
@@ -118,18 +128,29 @@ function buildPlanSchema(t: TFunction<"ops">) {
 
 type PlanForm = z.infer<ReturnType<typeof buildPlanSchema>>;
 
+interface CreatePlanDialogProps {
+  restored?: PlanDraft;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
 // CreatePlanDialog creates a plan without versions; its first version is published from the plan's page.
-function CreatePlanDialog({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
+function CreatePlanDialog({restored, open, onOpenChange}: CreatePlanDialogProps) {
   const {t} = useTranslation("ops");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [key, renewKey] = useIdempotencyKey();
-  const form = useForm<PlanForm>({resolver: zodResolver(buildPlanSchema(t)), defaultValues: {id: "", name: ""}});
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const form = useForm<PlanForm>({
+    resolver: zodResolver(buildPlanSchema(t)),
+    defaultValues: restored?.values ?? {id: "", name: ""},
+  });
+  const values = useWatch({control: form.control});
+  useKeepDraft(planDraftKey, open ? {key, values} : undefined);
   const create = useMutation({
     mutationFn: (body: PlanForm) => createPlan(body, key),
     onSuccess: async (plan) => {
       renewKey();
-      form.reset();
+      form.reset({id: "", name: ""});
       onOpenChange(false);
       toast.success(t("plans.created", {name: plan.name}));
       await queryClient.invalidateQueries({queryKey: plansQuery.queryKey});
@@ -162,6 +183,7 @@ function CreatePlanDialog({open, onOpenChange}: {open: boolean; onOpenChange: (o
       <Field id="plan-name" label={t("plans.name")} error={errors.name?.message}>
         <Input id="plan-name" autoComplete="off" {...form.register("name")} />
       </Field>
+      <StepUpNotice operation="kanri.createPlan" keepsForm restored={restored !== undefined && !create.isSuccess} />
     </FormDialog>
   );
 }

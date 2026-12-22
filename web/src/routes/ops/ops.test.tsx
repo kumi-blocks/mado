@@ -177,7 +177,9 @@ describe("the operations area", () => {
     const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", {name: "Suspend tenant"}));
     await waitFor(() => expect(assign).toHaveBeenCalledTimes(1));
-    expect(assign).toHaveBeenCalledWith(`/sign-in?return_to=${encodeURIComponent(`/ops/tenants/${customer}`)}`);
+    expect(assign).toHaveBeenCalledWith(
+      `/sign-in?return_to=${encodeURIComponent(`/ops/tenants/${customer}`)}&step_up=true`,
+    );
   });
 });
 
@@ -287,7 +289,9 @@ describe("the onboarding of customer people", () => {
     });
     renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
     await waitFor(() =>
-      expect(assign).toHaveBeenCalledWith(`/sign-in?return_to=${encodeURIComponent(`/ops/people?tenant=${customer}`)}`),
+      expect(assign).toHaveBeenCalledWith(
+        `/sign-in?return_to=${encodeURIComponent(`/ops/people?tenant=${customer}`)}&step_up=true`,
+      ),
     );
   });
 });

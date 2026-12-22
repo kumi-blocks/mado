@@ -319,7 +319,7 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, error, 
       {!readOnly && (
         <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t bg-background/95 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
           <div className="grid gap-3">
-            <StepUpNotice operation={operation} />
+            <StepUpNotice operation={operation} keepsForm restored={restored !== undefined} />
             <ProblemAlert error={error} />
             <div className="flex flex-wrap items-center justify-end gap-2">
               {people > 0 && (

@@ -5,6 +5,7 @@ import {vi} from "vitest";
 import type {Me} from "@/api/session";
 import {meQuery} from "@/api/session";
 import {setCSRFToken} from "@/api/client";
+import {setDraftOwner} from "@/lib/draft";
 import {createQueryClient} from "@/queryClient";
 import {routeTree} from "@/router";
 
@@ -37,7 +38,7 @@ export interface Call {
   body: unknown;
 }
 
-type Handler = (call: Call) => {status?: number; body?: unknown} | undefined;
+type Handler = (call: Call) => {status?: number; body?: unknown; headers?: Record<string, string>} | undefined;
 
 // stubFetch answers the console's calls from the handler and records them; an unexpected call is a 404 problem.
 export function stubFetch(handler: Handler): Call[] {
@@ -52,11 +53,14 @@ export function stubFetch(handler: Handler): Call[] {
       body: text && !input.headers.get("Content-Type")?.startsWith("image/") ? JSON.parse(text) : text || undefined,
     };
     calls.push(call);
-    const answer = handler(call) ?? {status: 404, body: {code: "MADO-0004", title: "Not found", status: 404}};
+    const answer: ReturnType<Handler> = handler(call) ?? {
+      status: 404,
+      body: {code: "MADO-0004", title: "Not found", status: 404},
+    };
     const status = answer.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(answer.body ?? {}), {
       status,
-      headers: {"Content-Type": status >= 400 ? "application/problem+json" : "application/json"},
+      headers: {"Content-Type": status >= 400 ? "application/problem+json" : "application/json", ...answer.headers},
     });
   });
   return calls;
@@ -68,6 +72,7 @@ export function renderAt(path: string, me?: Me) {
   if (me) {
     queryClient.setQueryData(meQuery.queryKey, me);
     setCSRFToken(me.csrf_token);
+    setDraftOwner(me.tenant_id, me.user.subject);
   }
   const router = createRouter({
     routeTree,

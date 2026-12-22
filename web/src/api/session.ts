@@ -3,6 +3,7 @@ import {bff, setCSRFToken} from "./client";
 import {setSignedInEmail} from "./navigation";
 import {readData, sendCommand} from "./problem";
 import {setTimeZone} from "@/lib/dates";
+import {clearDrafts, setDraftOwner} from "@/lib/draft";
 import type {components} from "./schema/mado";
 
 export type Me = components["schemas"]["MeBody"];
@@ -13,6 +14,7 @@ export const meQuery = queryOptions({
     const me = await readData(bff.GET("/bff/me"));
     setCSRFToken(me.csrf_token);
     setSignedInEmail(me.user.email);
+    setDraftOwner(me.tenant_id, me.user.subject);
     setTimeZone(me.time_zone);
     return me;
   },
@@ -46,5 +48,6 @@ export function readTenantLabel(me: Me, platformName: string): string {
 }
 
 export async function logout() {
+  clearDrafts();
   await sendCommand(bff.POST("/bff/logout"));
 }

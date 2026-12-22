@@ -186,7 +186,10 @@
   },
   "platformName": "Kumi",
   "stepUp": {
-    "notice": "Saving asks for your second factor. What you typed is kept while you confirm it."
+    "mfa": "Saving asks for your second factor.",
+    "fresh": "You may be asked for your second factor again before this is sent.",
+    "kept": "What you typed comes back for you to check and confirm.",
+    "restored": "This is what you typed before you signed in again. Nothing was sent yet: check it and confirm."
   },
   "settings": {
     "title": "Settings",

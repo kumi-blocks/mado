@@ -181,6 +181,7 @@
     },
     "money": "Moves money",
     "stepUp": "Asks for the second factor",
+    "freshMfa": "Asks for a recent second factor",
     "notHeld": "you do not hold this scope, so you cannot give it",
     "keepsNotHeld": "The profile keeps scopes you do not hold: {{scopes}}. You can remove them but not give them again.",
     "nameFormat": "Lowercase letters, digits and hyphens, starting with a letter",

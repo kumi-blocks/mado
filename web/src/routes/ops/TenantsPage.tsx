@@ -6,6 +6,7 @@ import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiAddLine, RiBuilding2Line} from "@remixicon/react";
 import {toast} from "sonner";
+import {z} from "zod";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {DataTable} from "@/components/data/DataTable";
@@ -18,8 +19,9 @@ import {StepUpNotice} from "@/components/StepUpNotice";
 import {kanri} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
+import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
-import {type PlanChoice, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
+import {type PlanChoice, planChoiceSchema, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
 import {type Tenant, type TenantStatus, tenantsQuery} from "./queries";
 import {DateTime} from "@/components/data/DateTime";
 
@@ -81,6 +83,13 @@ function buildTenantColumns(t: TFunction<"ops">): ColumnDef<Tenant>[] {
   ];
 }
 
+const tenantDraftKey = "tenant:new";
+const tenantDraftSchema = z.object({key: z.string(), name: z.string(), plan: planChoiceSchema});
+
+type TenantDraft = z.infer<typeof tenantDraftSchema>;
+
+const isTenantDraft = matchDraft(tenantDraftSchema);
+
 export function TenantsPage() {
   const {t} = useTranslation("ops");
   const me = useMe();
@@ -89,7 +98,8 @@ export function TenantsPage() {
   const tenants = data?.pages.flatMap((page) => page.tenants ?? []) ?? [];
   const canCreate = canCall(me, "kanri.createTenant") && canCall(me, "kanri.listPlans");
   const none = !isPending && !error && tenants.length === 0;
-  const [creating, setCreating] = useState(false);
+  const restored = useRestoredDraft(tenantDraftKey, isTenantDraft);
+  const [creating, setCreating] = useState(restored !== undefined);
   const createButton = (
     <Button onClick={() => setCreating(true)}>
       <RiAddLine />
@@ -133,19 +143,26 @@ export function TenantsPage() {
           />
         }
       />
-      {canCreate && <CreateTenantDialog open={creating} onOpenChange={setCreating} />}
+      {canCreate && <CreateTenantDialog restored={restored} open={creating} onOpenChange={setCreating} />}
     </>
   );
 }
 
-function CreateTenantDialog({open, onOpenChange}: {open: boolean; onOpenChange: (open: boolean) => void}) {
+interface CreateTenantDialogProps {
+  restored?: TenantDraft;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function CreateTenantDialog({restored, open, onOpenChange}: CreateTenantDialogProps) {
   const {t} = useTranslation("ops");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [key, renewKey] = useIdempotencyKey();
-  const [name, setName] = useState("");
-  const [plan, setPlan] = useState<PlanChoice>({planId: "", version: ""});
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [name, setName] = useState(restored?.name ?? "");
+  const [plan, setPlan] = useState<PlanChoice>(restored?.plan ?? {planId: "", version: ""});
   const [checked, setChecked] = useState(false);
+  useKeepDraft(tenantDraftKey, open ? ({key, name, plan} satisfies TenantDraft) : undefined);
   const create = useMutation({
     mutationFn: () =>
       readData(
@@ -197,7 +214,7 @@ function CreateTenantDialog({open, onOpenChange}: {open: boolean; onOpenChange: 
         onChange={setPlan}
         error={checked && !readPlanVersion(plan) ? t("tenants.required") : undefined}
       />
-      <StepUpNotice operation="kanri.createTenant" />
+      <StepUpNotice operation="kanri.createTenant" keepsForm restored={restored !== undefined && !create.isSuccess} />
     </FormDialog>
   );
 }

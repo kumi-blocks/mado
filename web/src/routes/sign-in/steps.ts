@@ -9,12 +9,16 @@ export type SignInMethods = components["schemas"]["DiscoverOutputBody"];
 export type SSOProvider = components["schemas"]["SSOBody"];
 
 // startSignInQuery opens the sign-in in this browser: the BFF sets the login cookie and answers the CSRF token every
-// step must carry (ADR 30, point 4).
-export function startSignInQuery(returnTo: string) {
+// step must carry (ADR 30, point 4). A step-up asks the second factor whatever the organization's policy (ADR 40).
+export function startSignInQuery(returnTo: string, stepUp: boolean) {
   return queryOptions({
-    queryKey: ["bff", "sign-in", returnTo],
+    queryKey: ["bff", "sign-in", returnTo, stepUp],
     queryFn: async () => {
-      const started = await readData(bff.GET("/bff/sign-in", {params: {query: {return_to: returnTo || undefined}}}));
+      const started = await readData(
+        bff.GET("/bff/sign-in", {
+          params: {query: {return_to: returnTo || undefined, step_up: stepUp || undefined}},
+        }),
+      );
       setCSRFToken(started.csrf_token);
       return started;
     },

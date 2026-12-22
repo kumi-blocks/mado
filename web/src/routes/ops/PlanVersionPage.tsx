@@ -4,6 +4,7 @@ import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
 import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
+import {z} from "zod";
 import {Button} from "@/components/ui/button";
 import {Card, CardAction, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Field as UIField, FieldError, FieldLabel} from "@/components/ui/field";
@@ -15,33 +16,35 @@ import {Skeleton} from "@/components/ui/skeleton";
 import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
+import {StepUpNotice} from "@/components/StepUpNotice";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
+import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {createPlanVersion, type NewPlanVersion, type PlanDetail, planQuery, plansQuery} from "./queries";
 
-type QuotaPolicy = "soft" | "hard";
+const limitSchema = z.object({id: z.number(), name: z.string(), value: z.string()});
+const meterSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  included: z.string(),
+  policy: z.enum(["soft", "hard"]),
+});
+const productSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  rps: z.string(),
+  burst: z.string(),
+  limits: z.array(limitSchema),
+  meters: z.array(meterSchema),
+});
+const versionDraftSchema = z.object({key: z.string(), products: z.array(productSchema)});
 
-interface LimitDraft {
-  id: number;
-  name: string;
-  value: string;
-}
+type LimitDraft = z.infer<typeof limitSchema>;
+type MeterDraft = z.infer<typeof meterSchema>;
+export type ProductDraft = z.infer<typeof productSchema>;
+type VersionDraft = z.infer<typeof versionDraftSchema>;
 
-interface MeterDraft {
-  id: number;
-  name: string;
-  included: string;
-  policy: QuotaPolicy;
-}
-
-export interface ProductDraft {
-  id: number;
-  name: string;
-  rps: string;
-  burst: string;
-  limits: LimitDraft[];
-  meters: MeterDraft[];
-}
+const isVersionDraft = matchDraft(versionDraftSchema);
 
 let nextId = 0;
 
@@ -77,6 +80,15 @@ export function readProductDrafts(plan: PlanDetail): ProductDraft[] {
         policy: meter.quota_policy === "hard" ? "hard" : "soft",
       })),
     }));
+}
+
+// restoreProducts keeps the ids of the rows typed before the sign-in ahead of those of the rows still to come.
+function restoreProducts(products: ProductDraft[]): ProductDraft[] {
+  nextId = Math.max(
+    nextId,
+    ...products.flatMap((p) => [p.id, ...p.limits.map((l) => l.id), ...p.meters.map((m) => m.id)]),
+  );
+  return products;
 }
 
 export type DraftError =
@@ -179,8 +191,11 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   const {t: tc} = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [key, renewKey] = useIdempotencyKey();
-  const [drafts, setDrafts] = useState(() => readProductDrafts(plan));
+  const draftKey = `plan-version:${plan.id}`;
+  const restored = useRestoredDraft(draftKey, isVersionDraft);
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [drafts, setDrafts] = useState(() => (restored ? restoreProducts(restored.products) : readProductDrafts(plan)));
+  useKeepDraft(draftKey, {key, products: drafts} satisfies VersionDraft);
   const [errors, setErrors] = useState<Map<string, DraftError>>(new Map());
   const publish = useMutation({
     mutationFn: (body: NewPlanVersion) => createPlanVersion(plan.id, body, key),
@@ -302,6 +317,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
           </p>
         )}
       </div>
+      <StepUpNotice operation="kanri.createPlanVersion" keepsForm restored={restored !== undefined} />
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <Button
           variant="outline"

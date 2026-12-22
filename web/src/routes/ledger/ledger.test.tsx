@@ -65,7 +65,7 @@ describe("the ledger", () => {
     await user.click(await screen.findByRole("tab", {name: "Transactions"}));
     expect(screen.queryByRole("button", {name: "New transaction"})).not.toBeInTheDocument();
     await user.click(await screen.findByRole("button", {name: "Sign in with a second factor to post"}));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Fledger%2Fl-1"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in?return_to=%2Fledger%2Fl-1&step_up=true"));
   });
 
   it("sorts the ledgers by name and opens one from its name", async () => {

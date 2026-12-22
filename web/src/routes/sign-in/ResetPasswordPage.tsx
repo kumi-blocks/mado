@@ -27,7 +27,7 @@ function readResetToken(): string {
 export function ResetPasswordPage() {
   const {t} = useTranslation("signIn");
   const queryClient = useQueryClient();
-  const started = useQuery(startSignInQuery(""));
+  const started = useQuery(startSignInQuery("", false));
   const [token] = useState(readResetToken);
   const [done, setDone] = useState(false);
   const [restarted, setRestarted] = useState(false);
@@ -37,7 +37,7 @@ export function ResetPasswordPage() {
     onError: (error) => {
       if (!isApiError(error, SIGN_IN_EXPIRED)) return;
       setRestarted(true);
-      void queryClient.resetQueries({queryKey: startSignInQuery("").queryKey});
+      void queryClient.resetQueries({queryKey: startSignInQuery("", false).queryKey});
     },
   });
 

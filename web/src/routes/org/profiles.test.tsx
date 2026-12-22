@@ -5,13 +5,20 @@ import {buildMe, renderAt, stubFetch} from "@/test/render";
 
 function buildScope(
   name: string,
-  marks: {money?: boolean; step_up?: boolean; baseline?: boolean; label?: {en: string; pt: string}} = {},
+  marks: {
+    money?: boolean;
+    step_up?: boolean;
+    fresh_mfa?: boolean;
+    baseline?: boolean;
+    label?: {en: string; pt: string};
+  } = {},
 ) {
   return {
     name,
     description: `Can ${name}`,
     money: false,
     step_up: false,
+    fresh_mfa: false,
     platform_only: false,
     separated: false,
     baseline: false,
@@ -40,8 +47,8 @@ const scopes = {
 
 const consoleCatalog = {
   operations: [
-    {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false},
-    {name: "kura.listLedgers", scope: "kura:transactions:read", step_up: false},
+    {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false, fresh_mfa: false},
+    {name: "kura.listLedgers", scope: "kura:transactions:read", step_up: false, fresh_mfa: false},
   ],
 };
 
@@ -223,7 +230,11 @@ describe("the profiles", () => {
     window.history.replaceState(null, "", "/org/new-profile");
     window.sessionStorage.setItem(
       "mado.draft./org/new-profile|profile:new",
-      JSON.stringify({name: "kept", description: "Typed before", scopes: ["kagi:users:read"]}),
+      JSON.stringify({
+        owner: `${admin.tenant_id}|${admin.user.subject}`,
+        expiresAt: Date.now() + 60_000,
+        value: {name: "kept", description: "Typed before", scopes: ["kagi:users:read"]},
+      }),
     );
     stubFetch(({path}) => answerCatalogs(path));
     renderAt("/org/new-profile", admin);

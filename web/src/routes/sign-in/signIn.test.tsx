@@ -92,6 +92,14 @@ describe("the sign-in of the console", () => {
     ]);
   });
 
+  it("says why it asks to sign in again and asks the console for a step-up", async () => {
+    stubLocation();
+    const {calls} = answerSignIn({});
+    renderAt("/sign-in?return_to=%2Fops%2Fplans&step_up=true&max_age=600");
+    expect(await screen.findByText(/needs your second factor from the last 10 minutes/)).toBeInTheDocument();
+    await waitFor(() => expect(calls[0]?.path).toBe("/bff/sign-in?return_to=%2Fops%2Fplans&step_up=true"));
+  });
+
   it("reaches the console without a code step when the organization has the second factor off", async () => {
     const assign = stubLocation();
     const {calls} = answerSignIn({

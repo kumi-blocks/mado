@@ -1,15 +1,15 @@
 import {useQuery} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
+import {z} from "zod";
 import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Field} from "@/components/Field";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {plansQuery} from "./queries";
 
-export interface PlanChoice {
-  planId: string;
-  version: string;
-}
+export const planChoiceSchema = z.object({planId: z.string(), version: z.string()});
+
+export type PlanChoice = z.infer<typeof planChoiceSchema>;
 
 export function PlanVersionFields({
   value,

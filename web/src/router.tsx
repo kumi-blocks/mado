@@ -82,6 +82,8 @@ const signInRoute = createRoute({
   component: SignInPage,
   validateSearch: (search: Record<string, unknown>): SignInSearch => ({
     ...(typeof search.return_to === "string" && {return_to: search.return_to}),
+    ...(search.step_up === true && {step_up: true}),
+    ...(typeof search.max_age === "number" && {max_age: search.max_age}),
     ...(search.sso === "continue" && {sso: "continue" as const}),
     ...(typeof search.sso_error === "string" && {sso_error: search.sso_error}),
   }),

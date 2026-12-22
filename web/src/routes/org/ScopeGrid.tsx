@@ -159,6 +159,8 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
   let title = cell.scope.description;
   if (baseline) title = `${title} — ${t("profiles.baseline")}`;
   else if (notHeld) title = `${title} — ${t("profiles.notHeld")}`;
+  const asksMfa = cell.scope.step_up || cell.scope.money || cell.scope.fresh_mfa;
+  const mfaTitle = cell.scope.fresh_mfa ? t("profiles.freshMfa") : t("profiles.stepUp");
   return (
     <label className="flex w-fit items-center gap-1.5 text-sm" title={title}>
       <Checkbox
@@ -183,13 +185,10 @@ function ScopeCheckbox({cell, checked, readOnly, labelled, onToggle}: ScopeCheck
           <span className="sr-only">{t("profiles.money")}</span>
         </span>
       )}
-      {(cell.scope.step_up || cell.scope.money) && (
-        <span
-          title={t("profiles.stepUp")}
-          className="inline-flex items-center rounded border px-1 text-muted-foreground"
-        >
+      {asksMfa && (
+        <span title={mfaTitle} className="inline-flex items-center rounded border px-1 text-muted-foreground">
           <RiShieldCheckLine className="size-3" aria-hidden />
-          <span className="sr-only">{t("profiles.stepUp")}</span>
+          <span className="sr-only">{mfaTitle}</span>
         </span>
       )}
     </label>

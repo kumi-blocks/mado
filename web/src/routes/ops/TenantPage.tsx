@@ -14,6 +14,7 @@ import {
   RiUserAddLine,
 } from "@remixicon/react";
 import {toast} from "sonner";
+import {z} from "zod";
 import {cn} from "cn";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
@@ -37,8 +38,9 @@ import {kanri} from "@/api/client";
 import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
+import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
-import {type PlanChoice, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
+import {type PlanChoice, planChoiceSchema, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
 import {type CloseRequest, type SuspendReason, type Tenant, tenantQuery} from "./queries";
 import {TenantStatusBadge} from "./TenantsPage";
 
@@ -339,6 +341,7 @@ function Lifecycle({
                 title={t("tenants.approveCloseTitle", {name: tenant.name})}
                 description={t("tenants.approveCloseHint")}
                 onConfirm={approve}
+                stepUpOperation="kanri.approveTenantClose"
               />
             )}
           </LifecycleAction>
@@ -348,14 +351,22 @@ function Lifecycle({
   );
 }
 
-const suspendReasons: SuspendReason[] = ["payment", "fraud", "request"];
+const suspendReasons = ["payment", "fraud", "request"] as const satisfies SuspendReason[];
+
+const isSuspendDraft = matchDraft(z.object({key: z.string(), reason: z.enum(suspendReasons), note: z.string()}));
+const isReactivateDraft = matchDraft(z.object({key: z.string(), note: z.string()}));
+const isCloseDraft = matchDraft(z.object({key: z.string(), reason: z.string()}));
+const isContractDraft = matchDraft(z.object({key: z.string(), plan: planChoiceSchema}));
 
 function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenant) => Promise<void>}) {
   const {t} = useTranslation("ops");
-  const [open, setOpen] = useState(false);
-  const [key, renewKey] = useIdempotencyKey();
-  const [reason, setReason] = useState<SuspendReason>("request");
-  const [note, setNote] = useState("");
+  const draftKey = `suspend:${tenant.id}`;
+  const restored = useRestoredDraft(draftKey, isSuspendDraft);
+  const [open, setOpen] = useState(restored !== undefined);
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [reason, setReason] = useState<SuspendReason>(restored?.reason ?? "request");
+  const [note, setNote] = useState(restored?.note ?? "");
+  useKeepDraft(draftKey, open ? {key, reason, note} : undefined);
   const suspend = useMutation({
     mutationFn: () =>
       readData(
@@ -412,15 +423,19 @@ function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenan
       <Field id="suspend-note" label={t("tenants.note")} optional={t("tenants.optional")} hint={t("tenants.noteHint")}>
         <Textarea id="suspend-note" value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
+      <StepUpNotice operation="kanri.suspendTenant" keepsForm restored={restored !== undefined && !suspend.isSuccess} />
     </FormDialog>
   );
 }
 
 function ReactivateDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenant) => Promise<void>}) {
   const {t} = useTranslation("ops");
-  const [open, setOpen] = useState(false);
-  const [key, renewKey] = useIdempotencyKey();
-  const [note, setNote] = useState("");
+  const draftKey = `reactivate:${tenant.id}`;
+  const restored = useRestoredDraft(draftKey, isReactivateDraft);
+  const [open, setOpen] = useState(restored !== undefined);
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [note, setNote] = useState(restored?.note ?? "");
+  useKeepDraft(draftKey, open ? {key, note} : undefined);
   const reactivate = useMutation({
     mutationFn: () =>
       readData(
@@ -462,16 +477,24 @@ function ReactivateDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Te
       >
         <Textarea id="reactivate-note" value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
+      <StepUpNotice
+        operation="kanri.reactivateTenant"
+        keepsForm
+        restored={restored !== undefined && !reactivate.isSuccess}
+      />
     </FormDialog>
   );
 }
 
 function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested: (request: CloseRequest) => void}) {
   const {t} = useTranslation("ops");
-  const [open, setOpen] = useState(false);
-  const [key, renewKey] = useIdempotencyKey();
-  const [reason, setReason] = useState("");
+  const draftKey = `close:${tenant.id}`;
+  const restored = useRestoredDraft(draftKey, isCloseDraft);
+  const [open, setOpen] = useState(restored !== undefined);
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [reason, setReason] = useState(restored?.reason ?? "");
   const [checked, setChecked] = useState(false);
+  useKeepDraft(draftKey, open ? {key, reason} : undefined);
   const request = useMutation({
     mutationFn: () =>
       readData(
@@ -519,6 +542,11 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
       >
         <Textarea id="close-reason" value={reason} onChange={(event) => setReason(event.target.value)} />
       </Field>
+      <StepUpNotice
+        operation="kanri.requestTenantClose"
+        keepsForm
+        restored={restored !== undefined && !request.isSuccess}
+      />
     </FormDialog>
   );
 }
@@ -526,10 +554,15 @@ function RequestCloseDialog({tenant, onRequested}: {tenant: Tenant; onRequested:
 function ChangeContractDialog({tenant}: {tenant: Tenant}) {
   const {t} = useTranslation("ops");
   const store = useStoreTenant(tenant.id);
-  const [open, setOpen] = useState(false);
-  const [key, renewKey] = useIdempotencyKey();
-  const [plan, setPlan] = useState<PlanChoice>({planId: tenant.plan.id, version: String(tenant.plan.version)});
+  const draftKey = `contract:${tenant.id}`;
+  const restored = useRestoredDraft(draftKey, isContractDraft);
+  const [open, setOpen] = useState(restored !== undefined);
+  const [key, renewKey] = useIdempotencyKey(restored?.key);
+  const [plan, setPlan] = useState<PlanChoice>(
+    restored?.plan ?? {planId: tenant.plan.id, version: String(tenant.plan.version)},
+  );
   const [checked, setChecked] = useState(false);
+  useKeepDraft(draftKey, open ? {key, plan} : undefined);
   const change = useMutation({
     mutationFn: () =>
       readData(
@@ -572,7 +605,11 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
         onChange={setPlan}
         error={checked && !readPlanVersion(plan) ? t("tenants.required") : undefined}
       />
-      <StepUpNotice operation="kanri.changeTenantContract" />
+      <StepUpNotice
+        operation="kanri.changeTenantContract"
+        keepsForm
+        restored={restored !== undefined && !change.isSuccess}
+      />
     </FormDialog>
   );
 }
