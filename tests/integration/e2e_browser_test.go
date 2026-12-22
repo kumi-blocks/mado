@@ -338,7 +338,8 @@ func (b *e2eBrowser) clickLink(t *testing.T, label string) {
 
 // click finds the first element the page shows, anew on every try, and clicks its center with the mouse: node ids the
 // browser handed out before a dialog closed go stale, and closed lists stay in the page, hidden. It waits for the
-// element to be in the same place on two tries, since a menu opens before it is placed.
+// element to be in the same place on two tries, since a menu opens before it is placed, and scrolls only to an element
+// out of sight, since a scroll moves an open menu again.
 func (b *e2eBrowser) click(t *testing.T, xpath string) {
 	t.Helper()
 	locate := fmt.Sprintf(`(() => {
@@ -348,14 +349,17 @@ func (b *e2eBrowser) click(t *testing.T, xpath string) {
 			return r.width > 0 && r.height > 0;
 		});
 		if (!e) return null;
-		e.scrollIntoView({block: "center"});
 		const r = e.getBoundingClientRect();
 		const x = r.x + r.width / 2, y = r.y + r.height / 2;
+		const hit = document.elementFromPoint(x, y);
+		if (!hit || !(hit === e || e.contains(hit))) {
+			e.scrollIntoView({block: "center"});
+			delete window.e2eClick;
+			return null;
+		}
 		const last = window.e2eClick;
 		window.e2eClick = {e, x, y};
 		if (!last || last.e !== e || last.x !== x || last.y !== y) return null;
-		const hit = document.elementFromPoint(x, y);
-		if (!hit || !(hit === e || e.contains(hit))) return null;
 		delete window.e2eClick;
 		return [x, y];
 	})()`, xpath)
