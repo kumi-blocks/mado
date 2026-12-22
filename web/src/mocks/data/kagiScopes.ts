@@ -168,7 +168,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ["kagi:audit:read", "Read the audit log of the tenant", "Audit trail", "Trilha de auditoria"],
     [
       "kagi:tenants:write",
-      "Apply the state of a tenant from the Kanri and create its first admin app (platform operators only)",
+      "Apply the state of a tenant from the Kanri and release an email domain a tenant verified (platform operators only)",
       "Tenants",
       "Tenants",
       ["platform_only"],

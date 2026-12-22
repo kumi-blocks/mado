@@ -20,7 +20,6 @@ const platformOnlyKagi = new Set<string>([
   "listSigningKeys",
   "rotateSigningKey",
   "applyTenantState",
-  "createTenantAdminApp",
   "releaseTenantDomain",
   "listOnboardings",
   "createOnboardingPerson",

@@ -50,6 +50,8 @@ type realKagi struct {
 	mailAPI string
 	// dns is the DNS Kagi reads the TXT records of the email domains from (ADR 34, point 6).
 	dns *testDNS
+	// casdoor is the engine's database, where the test seeds what no route gives.
+	casdoor pgtest.Database
 }
 
 // findKagiSource answers the Kagi repository the e2e builds, next to this one unless MADO_E2E_KAGI_DIR says otherwise.
@@ -118,7 +120,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 	keysDir := writeKagiKeys(t, dir)
 
 	k := &realKagi{url: fmt.Sprintf("http://localhost:%d", port), platform: ids.NewV7(), log: filepath.Join(dir, "kagi.log"),
-		mailAPI: mailAPI, dns: startTestDNS(t)}
+		mailAPI: mailAPI, dns: startTestDNS(t), casdoor: casdoor}
 	consoleOrigin := strings.TrimSuffix(consoleRedirect, "/bff/callback")
 	cmd := exec.Command(binary)
 	cmd.Dir = dir
@@ -331,14 +333,7 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
 		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
 	}
-	var app struct {
-		ClientID     string `json:"client_id"`
-		ClientSecret string `json:"client_secret"`
-	}
-	platformToken := k.issueToken(t, k.platform.String()+".admin", kagiPlatformToken, "kagi:tenants:write")
-	k.callAPI(t, platformToken, http.MethodPost, "/v1/tenants/"+tenant.String()+"/admin-apps", `{"name":"first admin"}`,
-		http.StatusCreated, &app)
-	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret,
+	tenantToken := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant),
 		"kagi:users:read kagi:users:write kagi:policies:read kagi:policies:write kagi:idps:read kagi:idps:write")
 	k.callAPI(t, tenantToken, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
 	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
@@ -351,6 +346,17 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 		t.Fatal("Kagi created the admin without a temporary password")
 	}
 	return created.TemporaryPassword, tenantToken
+}
+
+// seedAdminSecret writes a secret of the test in the app Kagi provisions each tenant with, straight in the engine's
+// database: Kagi tells nobody the one it generates.
+func (k *realKagi) seedAdminSecret(t *testing.T, tenant ids.UUID) string {
+	t.Helper()
+	secret := ids.NewV7().String()
+	if err := k.casdoor.Exec(t.Context(), fmt.Sprintf("UPDATE application SET client_secret = '%s' WHERE client_id = '%s.admin'", secret, tenant)); err != nil {
+		t.Fatal(err)
+	}
+	return secret
 }
 
 func writeKagiKeys(t *testing.T, dir string) string {

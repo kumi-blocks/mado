@@ -65,7 +65,6 @@ export const kagiCatalog = [
   ["getSystemSettings", "", false],
   ["updateSystemSettings", "kagi:policies:write", false],
   ["applyTenantState", "kagi:tenants:write", false],
-  ["createTenantAdminApp", "kagi:tenants:write", false],
   ["releaseTenantDomain", "kagi:tenants:write", false],
   ["listOnboardings", "kagi:tenants:onboard", true],
   ["createOnboardingPerson", "kagi:tenants:onboard", true],
