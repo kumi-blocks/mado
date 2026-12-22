@@ -66,11 +66,11 @@ func (k *realKagi) grantScopes(t *testing.T, tenantToken string, person kagiPers
 			Username string `json:"username"`
 		} `json:"data"`
 	}
-	k.callAPI(t, tenantToken, http.MethodGet, "/v1/users", "", http.StatusOK, &users)
+	k.callAPI(t, tenantToken, http.MethodGet, "/v1/users", "", &users)
 	for _, user := range users.Data {
 		if user.Username == person.username {
 			k.callAPI(t, tenantToken, http.MethodPut, "/v1/users/"+user.ID+"/access",
-				toJSON(t, map[string]any{"profiles": []string{"tenant-admin"}, "scopes": scopes}), http.StatusOK, nil)
+				toJSON(t, map[string]any{"profiles": []string{"tenant-admin"}, "scopes": scopes}), nil)
 			return
 		}
 	}

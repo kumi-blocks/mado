@@ -83,9 +83,9 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.clickButton(t, "Continue to the console")
 		b.waitText(t, "Contracted")
 		federate(t, b, k, provider)
-		b.callKagi(t, http.MethodPost, "/v1/users", map[string]any{"username": ana.username, "display_name": ana.name,
+		b.callKagi(t, "/v1/users", map[string]any{"username": ana.username, "display_name": ana.name,
 			"email": ana.readEmail(), "initial_credential": "sso", "profiles": []string{"auditor"}}, http.StatusCreated)
-		b.callKagi(t, http.MethodPost, "/v1/users", map[string]any{"username": "carl", "email": "carl@acme.test",
+		b.callKagi(t, "/v1/users", map[string]any{"username": "carl", "email": "carl@acme.test",
 			"password": "Carl-" + ids.NewV7().String()[:18], "profiles": []string{"auditor"}}, http.StatusCreated)
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
@@ -182,13 +182,13 @@ func federate(t *testing.T, b *e2eBrowser, k *realKagi, provider *testIDP) {
 		TXTName  string `json:"txt_name"`
 		TXTValue string `json:"txt_value"`
 	}
-	raw := b.callKagi(t, http.MethodPost, "/v1/identity-domains", map[string]string{"domain": "acme.test"}, http.StatusCreated)
+	raw := b.callKagi(t, "/v1/identity-domains", map[string]string{"domain": "acme.test"}, http.StatusCreated)
 	if err := json.Unmarshal([]byte(raw), &claim); err != nil {
 		t.Fatal(err)
 	}
 	k.dns.setTXT(claim.TXTName, claim.TXTValue)
-	b.callKagi(t, http.MethodPost, "/v1/identity-domains/acme.test/verify", nil, http.StatusOK)
-	b.callKagi(t, http.MethodPost, "/v1/identity-providers", map[string]string{"name": "corp-sso",
+	b.callKagi(t, "/v1/identity-domains/acme.test/verify", nil, http.StatusOK)
+	b.callKagi(t, "/v1/identity-providers", map[string]string{"name": "corp-sso",
 		"type": "oidc", "display_name": ssoDisplayName, "issuer": provider.server.URL, "client_id": ssoClientID,
 		"client_secret": ssoClientSecret}, http.StatusCreated)
 }

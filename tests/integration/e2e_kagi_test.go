@@ -341,7 +341,7 @@ func (k *realKagi) issueToken(t *testing.T, clientID, secret string, scopes ...s
 	}
 }
 
-func (k *realKagi) callAPI(t *testing.T, token, method, path, body string, want int, out any) {
+func (k *realKagi) callAPI(t *testing.T, token, method, path, body string, out any) {
 	t.Helper()
 	req, err := http.NewRequest(method, k.url+path, strings.NewReader(body))
 	if err != nil {
@@ -356,8 +356,8 @@ func (k *realKagi) callAPI(t *testing.T, token, method, path, body string, want 
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != want {
-		t.Fatalf("%s %s = %d, want %d: %s", method, path, resp.StatusCode, want, tail(string(raw), 800))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s %s = %d: %s", method, path, resp.StatusCode, tail(string(raw), 800))
 	}
 	if out != nil {
 		if err = json.Unmarshal(raw, out); err != nil {
@@ -381,11 +381,11 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 	productsJSON := toJSON(t, products)
 	for version, status := range []string{"provisioning", "active"} {
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
-		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
+		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, nil)
 	}
 	clientID, secret := k.seedApp(t, tenant, append([]string{"kagi:users:read", "kagi:users:write", "kagi:policies:write"}, e2eAdminScopes...))
 	token := k.issueToken(t, clientID, secret, "kagi:users:read", "kagi:users:write", "kagi:policies:write")
-	k.callAPI(t, token, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
+	k.callAPI(t, token, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, nil)
 	return token
 }
 
