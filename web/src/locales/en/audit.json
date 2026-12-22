@@ -121,6 +121,7 @@
     "app_deleted": "App deleted",
     "app_scopes_updated": "App scopes changed",
     "app_secret_rotated": "App secret rotated",
+    "app_previous_secret_ended": "Previous app secret ended",
     "user_created": "Person added",
     "user_access_updated": "Person's access changed",
     "user_disabled": "Person disabled",

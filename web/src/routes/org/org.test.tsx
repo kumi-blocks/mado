@@ -412,6 +412,44 @@ describe("the apps", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/org/apps"));
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
   });
+
+  it("shows a rotated secret once and ends the previous one", async () => {
+    const app = {
+      app_id: "a-1",
+      name: "billing",
+      client_id: "client-1",
+      audiences: [],
+      scopes: [],
+      created_at: "2026-12-01T10:00:00Z",
+    };
+    let previous: string | undefined;
+    const calls = stubFetch(({method, path}) => {
+      if (method === "POST" && path === "/api/kagi/v1/apps/a-1/secret/rotate") {
+        previous = "2026-12-23T10:00:00Z";
+        return {body: {...app, previous_secret_expires_at: previous, client_secret: "new-secret"}};
+      }
+      if (method === "DELETE" && path === "/api/kagi/v1/apps/a-1/secret/previous") {
+        previous = undefined;
+        return {status: 204};
+      }
+      if (path === "/api/kagi/v1/apps/a-1") return {body: {...app, previous_secret_expires_at: previous}};
+      if (path === "/api/kagi/v1/scopes") return {body: catalog};
+      return undefined;
+    });
+    renderAt("/org/apps/a-1", buildMe(["kagi.getApp", "kagi.rotateAppSecret", "kagi.endPreviousAppSecret"]));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Rotate secret"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Rotate secret"}));
+    const reveal = await screen.findByRole("dialog", {name: "Client secret"});
+    expect(within(reveal).getByRole("textbox")).toHaveValue("new-secret");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByDisplayValue("new-secret")).not.toBeInTheDocument());
+
+    await user.click(await screen.findByRole("button", {name: "End previous secret"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "End previous secret"}));
+    await waitFor(() => expect(screen.queryByText("The previous secret still works")).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "DELETE" && c.path.endsWith("/secret/previous"))).toBe(true);
+  });
 });
 
 describe("the menu", () => {

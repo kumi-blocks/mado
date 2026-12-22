@@ -49,6 +49,7 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction")
 	checkOperations(t, "money and step_up", withMFA, append(money, "kura.setOverdraftLimit", "kura.putFeePackage",
 		"kura.deactivateFeePackage", "kiroku.createExport", "kiroku.updateSettings", "kagi.createApp", "kagi.deleteApp", "kagi.replaceAppScopes",
+		"kagi.rotateAppSecret", "kagi.endPreviousAppSecret",
 		"kagi.updateBranding", "kagi.deleteBrandingLogo", "kagi.replaceBrandingLogo", "kagi.replaceIpAllowlist", "kagi.rotateSigningKey",
 		"kagi.updateMfaPolicy", "kagi.updatePasswordPolicy", "kagi.updatePasswordRecovery", "kagi.updateSignInPolicy",
 		"kagi.updateSystemSettings", "kagi.createProfile", "kagi.deleteProfile", "kagi.replaceProfile", "kagi.createUser",

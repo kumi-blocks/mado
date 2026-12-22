@@ -10,6 +10,8 @@ export const kagiCatalog = [
   ["getApp", "kagi:apps:read", false],
   ["deleteApp", "kagi:apps:write", false],
   ["replaceAppScopes", "kagi:apps:write", false],
+  ["rotateAppSecret", "kagi:apps:write", false],
+  ["endPreviousAppSecret", "kagi:apps:write", false],
   ["listAudit", "kagi:audit:read", false],
   ["getBranding", "", false],
   ["updateBranding", "kagi:branding:write", false],

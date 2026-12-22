@@ -2,10 +2,12 @@ import {useState} from "react";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useNavigate, useParams} from "@tanstack/react-router";
 import {useTranslation} from "react-i18next";
-import {RiDeleteBinLine} from "@remixicon/react";
+import {RiDeleteBinLine, RiKey2Line} from "@remixicon/react";
 import {toast} from "sonner";
+import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {Skeleton} from "@/components/ui/skeleton";
+import {DateTime} from "@/components/data/DateTime";
 import {DetailList} from "@/components/data/DetailList";
 import {Section} from "@/components/data/Section";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
@@ -13,6 +15,7 @@ import {ConfirmAction} from "@/components/ConfirmAction";
 import {formatDate} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
+import {SecretReveal} from "@/components/SecretReveal";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {kagi} from "@/api/client";
 import {readData, sendCommand} from "@/api/problem";
@@ -20,7 +23,8 @@ import {canCall, useMe} from "@/api/session";
 import {ScopePicker} from "./AccessPicker";
 import {type App, appQuery} from "./queries";
 
-// AppPage is a machine client: its client ID, the audiences of its tokens and the scopes it may ask for.
+// AppPage is a machine client: its client ID, the audiences of its tokens, the scopes it may ask for and the change of
+// its secret.
 export function AppPage() {
   const {t} = useTranslation("org");
   const me = useMe();
@@ -28,6 +32,21 @@ export function AppPage() {
   const {appId} = useParams({from: "/console/org/apps/$appId"});
   const queryClient = useQueryClient();
   const {data: app, error, isPending, refetch} = useQuery(appQuery(appId));
+  const [secret, setSecret] = useState("");
+
+  const rotate = async () => {
+    const {client_secret: issued, ...rotated} = await readData(
+      kagi.POST("/v1/apps/{app_id}/secret/rotate", {params: {path: {app_id: appId}}}),
+    );
+    queryClient.setQueryData(appQuery(appId).queryKey, rotated);
+    setSecret(issued);
+  };
+
+  const endPrevious = async () => {
+    await sendCommand(kagi.DELETE("/v1/apps/{app_id}/secret/previous", {params: {path: {app_id: appId}}}));
+    toast.success(t("apps.previousEnded"));
+    await queryClient.invalidateQueries({queryKey: appQuery(appId).queryKey});
+  };
 
   const remove = async (name: string) => {
     await sendCommand(kagi.DELETE("/v1/apps/{app_id}", {params: {path: {app_id: appId}}}));
@@ -61,19 +80,53 @@ export function AppPage() {
         title={app.name}
         subtitle={t("apps.subtitle")}
         actions={
-          canCall(me, "kagi.deleteApp") ? (
-            <ConfirmAction
-              destructive
-              icon={<RiDeleteBinLine />}
-              label={t("apps.delete")}
-              title={t("apps.deleteTitle", {name: app.name})}
-              description={t("apps.deleteConfirm", {name: app.name})}
-              onConfirm={() => remove(app.name)}
-            />
-          ) : undefined
+          <>
+            {canCall(me, "kagi.rotateAppSecret") && (
+              <ConfirmAction
+                icon={<RiKey2Line />}
+                label={t("apps.rotate")}
+                title={t("apps.rotateTitle", {name: app.name})}
+                description={t(app.previous_secret_expires_at ? "apps.rotateAgainConfirm" : "apps.rotateConfirm")}
+                stepUpOperation="kagi.rotateAppSecret"
+                onConfirm={rotate}
+              />
+            )}
+            {canCall(me, "kagi.deleteApp") && (
+              <ConfirmAction
+                destructive
+                icon={<RiDeleteBinLine />}
+                label={t("apps.delete")}
+                title={t("apps.deleteTitle", {name: app.name})}
+                description={t("apps.deleteConfirm", {name: app.name})}
+                onConfirm={() => remove(app.name)}
+              />
+            )}
+          </>
         }
       />
       <div className="grid gap-8">
+        {app.previous_secret_expires_at && (
+          <Alert>
+            <RiKey2Line />
+            <AlertTitle>{t("apps.previousTitle")}</AlertTitle>
+            <AlertDescription className="grid justify-items-start gap-3">
+              <p>
+                {t("apps.previousUntil")} <DateTime value={app.previous_secret_expires_at} />. {t("apps.previousHint")}
+              </p>
+              {canCall(me, "kagi.endPreviousAppSecret") && (
+                <ConfirmAction
+                  destructive
+                  size="sm"
+                  label={t("apps.endPrevious")}
+                  title={t("apps.endPreviousTitle")}
+                  description={t("apps.endPreviousConfirm", {name: app.name})}
+                  stepUpOperation="kagi.endPreviousAppSecret"
+                  onConfirm={endPrevious}
+                />
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
         <DetailList
           items={[
             {label: t("apps.clientId"), value: app.client_id, copy: app.client_id},
@@ -88,6 +141,12 @@ export function AppPage() {
           editable={canCall(me, "kagi.replaceAppScopes")}
         />
       </div>
+      <SecretReveal
+        title={t("apps.secretTitle")}
+        hint={t("apps.secretRotated")}
+        secret={secret}
+        onClose={() => setSecret("")}
+      />
     </>
   );
 }

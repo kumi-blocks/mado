@@ -221,6 +221,11 @@ function buildProvider(input: Schemas["ProviderRequest"], createdAt: string): Sc
   return buildProviderEndpoints({...rest, redirect_uri: redirectURI, created_at: createdAt});
 }
 
+function makeSecret(seed: string): string {
+  const digits = `${makeId(`secret:${seed}`)}${makeId(`secret2:${seed}`)}`.replaceAll("-", "");
+  return `ks_${digits.slice(0, 48)}`;
+}
+
 function recordAudit(action: string, target: Schemas["AuditEntryBodyTargetStruct"]) {
   audit.unshift({
     id: makeId(`audit:live:${Date.now()}:${audit.length}`),
@@ -454,8 +459,30 @@ const accessHandlers = [
       new Date().toISOString(),
     );
     store.apps.push(app);
-    const secret = `ks_${makeId(`secret:${appId}`).replaceAll("-", "")}${makeId(`secret2:${appId}`).replaceAll("-", "").slice(0, 16)}`;
-    return response(201).json({client_secret: secret});
+    return response(201).json({...app, client_secret: makeSecret(appId)});
+  }),
+  kagiHttp.post("/v1/apps/{app_id}/secret/rotate", async ({params, request, response}) => {
+    const store = readStore();
+    const app = store.apps.find((a) => a.app_id === params.app_id);
+    if (!app) return response(404).json(notFound("app"));
+    const body = await request.json();
+    const overlap = body?.overlap_seconds ?? 86_400;
+    const next: App = {
+      ...app,
+      previous_secret_expires_at: overlap > 0 ? new Date(Date.now() + overlap * 1_000).toISOString() : undefined,
+    };
+    store.apps = store.apps.map((a) => (a.app_id === app.app_id ? next : a));
+    recordAudit("kagi.app.secret_rotated", {type: "app", id: app.app_id});
+    return response(200).json({...next, client_secret: makeSecret(`${app.app_id}:${Date.now()}`)});
+  }),
+  kagiHttp.delete("/v1/apps/{app_id}/secret/previous", ({params, response}) => {
+    const store = readStore();
+    const app = store.apps.find((a) => a.app_id === params.app_id);
+    if (!app) return response(404).json(notFound("app"));
+    const next: App = {...app, previous_secret_expires_at: undefined};
+    store.apps = store.apps.map((a) => (a.app_id === app.app_id ? next : a));
+    recordAudit("kagi.app.previous_secret_ended", {type: "app", id: app.app_id});
+    return response(204).empty();
   }),
   kagiHttp.get("/v1/apps/{app_id}", ({params, response}) => {
     const app = readStore().apps.find((a) => a.app_id === params.app_id);
