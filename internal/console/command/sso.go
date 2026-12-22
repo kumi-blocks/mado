@@ -29,7 +29,8 @@ func (uc *StartSSOSignIn) Execute(ctx context.Context, in StartSSOSignInInput) (
 		return "", errs.New(domain.ErrSignInExpired, "type the email first")
 	}
 	redirect, err := uc.deps.Identity.StartSSOSignIn(ctx, domain.SSOStart{Client: in.Client, Email: in.Flow.Email,
-		CodeChallenge: domain.BuildCodeChallenge(in.Flow.CodeVerifier), Nonce: in.Flow.Nonce, DPoPJkt: in.Flow.ProofKeyThumbprint})
+		CodeChallenge: domain.BuildCodeChallenge(in.Flow.CodeVerifier), Nonce: in.Flow.Nonce, DPoPJkt: in.Flow.ProofKeyThumbprint,
+		StepUp: in.Flow.StepUp})
 	if err != nil {
 		return "", err
 	}
@@ -91,6 +92,7 @@ type SignInProgress struct {
 	Email     string
 	CSRFToken string
 	ReturnTo  string
+	StepUp    bool
 }
 
 type ResumeSignIn struct {
@@ -107,7 +109,8 @@ func (uc *ResumeSignIn) Execute(ctx context.Context, flowID string) (SignInProgr
 	if err != nil {
 		return SignInProgress{}, err
 	}
-	return SignInProgress{Stage: flow.Stage, Email: flow.Email, CSRFToken: flow.CSRFToken, ReturnTo: flow.ReturnTo}, nil
+	return SignInProgress{Stage: flow.Stage, Email: flow.Email, CSRFToken: flow.CSRFToken, ReturnTo: flow.ReturnTo,
+		StepUp: flow.StepUp}, nil
 }
 
 func readLiveFlow(ctx context.Context, deps LoginDeps, flowID string) (domain.SignInFlow, error) {

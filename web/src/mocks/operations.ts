@@ -94,12 +94,12 @@ export const kanriCatalog = [
   ["listTenants", "kanri:tenants:read", false],
   ["createTenant", "kanri:tenants:write", false],
   ["getTenant", "kanri:tenants:read", false],
-  ["requestTenantClose", "kanri:tenants:lifecycle", true],
-  ["approveTenantClose", "kanri:tenants:lifecycle", true],
+  ["requestTenantClose", "kanri:tenants:lifecycle", false],
+  ["approveTenantClose", "kanri:tenants:lifecycle", false],
   ["changeTenantContract", "kanri:tenants:write", false],
-  ["reactivateTenant", "kanri:tenants:lifecycle", true],
+  ["reactivateTenant", "kanri:tenants:lifecycle", false],
   ["getRegistryFile", "kanri:licenses:read", false],
-  ["suspendTenant", "kanri:tenants:lifecycle", true],
+  ["suspendTenant", "kanri:tenants:lifecycle", false],
 ] as const satisfies readonly (readonly [keyof KanriOperations, string, boolean])[];
 
 export const kuraCatalog = [

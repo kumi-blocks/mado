@@ -215,8 +215,9 @@ func (s *Store) InsertSignInFlow(ctx context.Context, f domain.SignInFlow) error
 		return err
 	}
 	_, err = s.db.ReadQuerier(ctx).Exec(ctx, `INSERT INTO sign_in_flows (id_hash, csrf_token, code_verifier, nonce, dpop_key, dpop_jkt,
-    email, stage, flow_token, return_to, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		f.IDHash, f.CSRFToken, verifier, f.Nonce, key, f.ProofKeyThumbprint, f.Email, string(f.Stage), flowToken, f.ReturnTo, f.CreatedAt)
+    email, stage, flow_token, return_to, step_up, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		f.IDHash, f.CSRFToken, verifier, f.Nonce, key, f.ProofKeyThumbprint, f.Email, string(f.Stage), flowToken, f.ReturnTo, f.StepUp,
+		f.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("insert sign-in flow: %w", err)
 	}
@@ -227,8 +228,8 @@ func (s *Store) GetSignInFlow(ctx context.Context, idHash []byte) (domain.SignIn
 	f := domain.SignInFlow{IDHash: idHash}
 	var verifier, key, stage, flowToken string
 	err := s.db.ReadQuerier(ctx).QueryRow(ctx, `SELECT csrf_token, code_verifier, nonce, dpop_key, dpop_jkt, email, stage, flow_token,
-    sso_state_hash, return_to, created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &key,
-		&f.ProofKeyThumbprint, &f.Email, &stage, &flowToken, &f.SSOStateHash, &f.ReturnTo, &f.CreatedAt)
+    sso_state_hash, return_to, step_up, created_at FROM sign_in_flows WHERE id_hash = $1`, idHash).Scan(&f.CSRFToken, &verifier, &f.Nonce, &key,
+		&f.ProofKeyThumbprint, &f.Email, &stage, &flowToken, &f.SSOStateHash, &f.ReturnTo, &f.StepUp, &f.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.SignInFlow{}, false, nil
 	}

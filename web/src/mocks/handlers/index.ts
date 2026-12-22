@@ -4,9 +4,11 @@ import {kanriHandlers} from "./kanri";
 import {kirokuHandlers} from "./kiroku";
 import {kuraHandlers} from "./kura";
 import {nagareHandlers} from "./nagare";
+import {stepUpHandlers} from "./stepUp";
 
 export const handlers = [
   ...bffHandlers,
+  ...stepUpHandlers,
   ...kagiHandlers,
   ...kanriHandlers,
   ...kuraHandlers,

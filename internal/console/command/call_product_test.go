@@ -105,6 +105,45 @@ func TestWithTheSecondFactorOffTheProductsRefusalIsNotAStepUp(t *testing.T) {
 	}
 }
 
+// A challenge with max_age is solved by a sign-in that asks the second factor whatever the tenant's policy (ADR 40).
+func TestAChallengeWithMaxAgeIsAStepUpAlsoWithTheSecondFactorOff(t *testing.T) {
+	for _, policy := range []string{"required", "optional"} {
+		refusal := &http.Response{StatusCode: http.StatusUnauthorized, Body: io.NopCloser(strings.NewReader("{}")),
+			Header: http.Header{"Www-Authenticate": {`Bearer error="insufficient_user_authentication", max_age=600`}}}
+		caller, s := newCaller(t, policy, &recordedUpstream{answer: refusal})
+		s.AMR = []string{"pwd", "mfa"}
+		resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kanri"})
+		closeBody(resp)
+		maxAge, ok := domain.ReadMaxAge(err)
+		if !errs.HasCode(err, domain.ErrStepUpRequired) || !ok || maxAge != 10*time.Minute {
+			t.Errorf("%s: err = %v, max_age = %v %v", policy, err, maxAge, ok)
+		}
+	}
+}
+
+func TestA401WithoutTheChallengeGoesBackAsItIs(t *testing.T) {
+	refusal := &http.Response{StatusCode: http.StatusUnauthorized, Body: io.NopCloser(strings.NewReader("{}")),
+		Header: http.Header{"Www-Authenticate": {`Bearer error="invalid_token", max_age=600`}}}
+	caller, s := newCaller(t, "required", &recordedUpstream{answer: refusal})
+	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kanri"})
+	closeBody(resp)
+	if err != nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp = %v, err = %v", resp, err)
+	}
+}
+
+// Kagi enforces its own step_up marks, so the console sends the call and leaves the answer to it (ADR 40).
+func TestKagiDecidesOnItsOwnMarks(t *testing.T) {
+	refusal := &http.Response{StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"code":"KAGI-0012"}`))}
+	upstream := &recordedUpstream{answer: refusal}
+	caller, s := newCaller(t, "required", upstream)
+	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kagi", NeedsMFA: true})
+	closeBody(resp)
+	if err != nil || resp.StatusCode != http.StatusForbidden || upstream.sent != 1 {
+		t.Fatalf("resp = %v, err = %v, sent = %d", resp, err, upstream.sent)
+	}
+}
+
 func closeBody(resp *http.Response) {
 	if resp != nil {
 		_ = resp.Body.Close()

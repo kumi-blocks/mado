@@ -82,6 +82,36 @@ func checkResumed(t *testing.T, s signIn, flowID string, flow domain.SignInFlow)
 	}
 }
 
+func TestASignInAChallengeAskedForTellsKagiToAskTheSecondFactor(t *testing.T) {
+	for _, stepUp := range []bool{true, false} {
+		s := newSignIn(ids.NewV7(), ids.Nil)
+		ctx := context.Background()
+		out, err := NewStartSignIn(s.deps).Execute(ctx, StartSignInInput{ReturnTo: "/ops/plans", StepUp: stepUp})
+		if err != nil {
+			t.Fatal(err)
+		}
+		flow, err := readLiveFlow(ctx, s.deps, out.FlowID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = NewDiscoverSignIn(s.deps).Execute(ctx, DiscoverSignInInput{Flow: flow, Email: "ana@acme.test"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = NewStartSSOSignIn(s.deps).Execute(ctx, StartSSOSignInInput{Flow: s.read(flow)}); err != nil {
+			t.Fatal(err)
+		}
+		if progress, resumeErr := NewResumeSignIn(s.deps).Execute(ctx, out.FlowID); resumeErr != nil || progress.StepUp != stepUp {
+			t.Errorf("resume = %+v %v, want step_up %v", progress, resumeErr, stepUp)
+		}
+		if _, err = NewSubmitPassword(s.deps).Execute(ctx, SubmitPasswordInput{Flow: s.read(flow), Password: "pw"}); err != nil {
+			t.Fatal(err)
+		}
+		if s.kagi.ssoStarts[0].StepUp != stepUp || s.kagi.passwords[0].StepUp != stepUp {
+			t.Errorf("step_up = %v: sso/start sent %v, password sent %v", stepUp, s.kagi.ssoStarts[0].StepUp, s.kagi.passwords[0].StepUp)
+		}
+	}
+}
+
 func TestTheProvidersReturnOpensTheSessionWhenNoSecondFactorIsAsked(t *testing.T) {
 	tenant := ids.NewV7()
 	s := newSignIn(tenant, ids.Nil)

@@ -58,6 +58,7 @@ export const personas: Record<PersonaKey, Persona> = {
 
 const PERSONA_KEY = "mado.mock.persona";
 const SIGNED_OUT_KEY = "mado.mock.signedOut";
+const SECOND_FACTOR_KEY = "mado.mock.secondFactorAt";
 
 function isPersonaKey(value: unknown): value is PersonaKey {
   return value === "operator" || value === "tenant";
@@ -85,10 +86,19 @@ export function setSignedOut(signedOut: boolean) {
   else localStorage.removeItem(SIGNED_OUT_KEY);
 }
 
+export function recordSecondFactor() {
+  localStorage.setItem(SECOND_FACTOR_KEY, String(Date.now()));
+}
+
+export function hasRecentSecondFactor(maxAgeSeconds: number): boolean {
+  return Date.now() - Number(localStorage.getItem(SECOND_FACTOR_KEY)) <= maxAgeSeconds * 1000;
+}
+
 export function applyPersonaFromURL() {
   const url = new URL(window.location.href);
   const asked = url.searchParams.get("persona");
   if (asked === null) return;
+  localStorage.removeItem(SECOND_FACTOR_KEY);
   if (asked === "signed-out") setSignedOut(true);
   else if (isPersonaKey(asked)) {
     choosePersona(asked);

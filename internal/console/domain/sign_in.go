@@ -23,7 +23,8 @@ const (
 // SignInFlow is a sign-in in flight. Only the hash of its id is stored; the id lives in the browser's login cookie
 // and, while a request of the browser is read, in ID. Kagi's flow token stays here and never reaches the browser. The
 // DPoP key of the session is born with the flow, so Kagi binds the code to its thumbprint and only this flow redeems
-// it (ADR 34, point 1; ADR 31). On the way to the identity provider the flow keeps the hash of Kagi's state.
+// it (ADR 34, point 1; ADR 31). On the way to the identity provider the flow keeps the hash of Kagi's state. StepUp is a
+// sign-in a product's challenge asked for: Kagi asks the second factor whatever the tenant's policy (ADR 40).
 type SignInFlow struct {
 	ID                 string
 	IDHash             []byte
@@ -37,6 +38,7 @@ type SignInFlow struct {
 	FlowToken          string
 	SSOStateHash       []byte
 	ReturnTo           string
+	StepUp             bool
 	CreatedAt          time.Time
 }
 
@@ -76,6 +78,7 @@ type PasswordSignIn struct {
 	CodeChallenge string
 	Nonce         string
 	DPoPJkt       string
+	StepUp        bool
 }
 
 // SSOStart opens a sign-in through the tenant's identity provider: Kagi finds the provider again by the email's
@@ -86,6 +89,7 @@ type SSOStart struct {
 	CodeChallenge string
 	Nonce         string
 	DPoPJkt       string
+	StepUp        bool
 }
 
 // SSORedirect is where the browser goes: the provider's authorization request, with Kagi's state, which the

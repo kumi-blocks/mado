@@ -81,13 +81,14 @@ type resetConfirmRequest struct {
 }
 
 // passwordRequest carries an S256 challenge, Kagi's sign-in takes no other method, and the thumbprint of the console's
-// DPoP key, the only key that redeems the code.
+// DPoP key, the only key that redeems the code. StepUp asks the second factor whatever the tenant's policy (ADR 40).
 type passwordRequest struct {
 	Email         string `json:"email"`
 	Password      string `json:"password"`
 	CodeChallenge string `json:"code_challenge"`
 	Nonce         string `json:"nonce"`
 	DPoPJkt       string `json:"dpop_jkt"`
+	StepUp        bool   `json:"step_up,omitempty"`
 }
 
 type ssoStartRequest struct {
@@ -95,6 +96,7 @@ type ssoStartRequest struct {
 	CodeChallenge string `json:"code_challenge"`
 	Nonce         string `json:"nonce"`
 	DPoPJkt       string `json:"dpop_jkt"`
+	StepUp        bool   `json:"step_up,omitempty"`
 }
 
 type ssoStartResponse struct {
@@ -153,7 +155,8 @@ func (c *Client) DiscoverSignIn(ctx context.Context, client domain.SignInClient,
 }
 
 func (c *Client) SignInWithPassword(ctx context.Context, r domain.PasswordSignIn) (domain.SignInStep, error) {
-	body := passwordRequest{Email: r.Email, Password: r.Password, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce, DPoPJkt: r.DPoPJkt}
+	body := passwordRequest{Email: r.Email, Password: r.Password, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce, DPoPJkt: r.DPoPJkt,
+		StepUp: r.StepUp}
 	return c.sendStep(ctx, r.Client, pathPassword, body)
 }
 
@@ -183,7 +186,7 @@ func (c *Client) VerifySignInMFA(ctx context.Context, r domain.FlowStep) (domain
 
 func (c *Client) StartSSOSignIn(ctx context.Context, r domain.SSOStart) (domain.SSORedirect, error) {
 	var out ssoStartResponse
-	body := ssoStartRequest{Email: r.Email, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce, DPoPJkt: r.DPoPJkt}
+	body := ssoStartRequest{Email: r.Email, CodeChallenge: r.CodeChallenge, Nonce: r.Nonce, DPoPJkt: r.DPoPJkt, StepUp: r.StepUp}
 	if err := c.sendSignIn(ctx, r.Client, pathSSOStart, body, &out); err != nil {
 		return domain.SSORedirect{}, err
 	}

@@ -1,18 +1,35 @@
+import {listScopes} from "../data/kagiScopes";
 import {bffHttp} from "../http";
 import {readSessionBrand} from "./kagi";
 import {kagiCatalog, kanriCatalog, kirokuCatalog, kuraCatalog, nagareCatalog} from "../operations";
-import {choosePersona, isSignedOut, readPersona, readPersonaForEmail, setSignedOut} from "../personas";
+import {
+  choosePersona,
+  isSignedOut,
+  readPersona,
+  readPersonaForEmail,
+  recordSecondFactor,
+  setSignedOut,
+} from "../personas";
 import {makeId, now, TIME_ZONE, tenants} from "../seed";
 
 const CSRF = "mock-csrf-token";
 
-const catalog = [
-  ...kagiCatalog.map(([id, scope, stepUp]) => ({name: `kagi.${id}`, scope, step_up: stepUp})),
-  ...kanriCatalog.map(([id, scope, stepUp]) => ({name: `kanri.${id}`, scope, step_up: stepUp})),
-  ...kuraCatalog.map(([id, scope, stepUp]) => ({name: `kura.${id}`, scope, step_up: stepUp})),
-  ...nagareCatalog.map(([id, scope, stepUp]) => ({name: `nagare.${id}`, scope, step_up: stepUp})),
-  ...kirokuCatalog.map(([id, scope, stepUp]) => ({name: `kiroku.${id}`, scope, step_up: stepUp})),
-];
+const freshScopes = new Set(listScopes((scope) => scope.fresh_mfa));
+
+const catalog = Object.entries({
+  kagi: kagiCatalog,
+  kanri: kanriCatalog,
+  kura: kuraCatalog,
+  nagare: nagareCatalog,
+  kiroku: kirokuCatalog,
+}).flatMap(([service, operations]) =>
+  operations.map(([id, scope, stepUp]) => ({
+    name: `${service}.${id}`,
+    scope,
+    step_up: stepUp,
+    fresh_mfa: freshScopes.has(scope),
+  })),
+);
 
 const sessionRequired = {
   type: "about:blank",
@@ -23,6 +40,8 @@ const sessionRequired = {
 };
 
 let pendingEmail = "";
+let returnTo = "/";
+let stepUp = false;
 
 export const bffHandlers = [
   bffHttp.get("/bff/me", ({response}) => {
@@ -59,12 +78,17 @@ export const bffHandlers = [
     setSignedOut(true);
     return response(204).empty();
   }),
-  bffHttp.get("/bff/sign-in", ({response}) => response(200).json({csrf_token: CSRF})),
+  bffHttp.get("/bff/sign-in", ({query, response}) => {
+    returnTo = query.get("return_to") ?? "/";
+    stepUp = query.get("step_up") === "true";
+    return response(200).json({csrf_token: CSRF});
+  }),
   bffHttp.get("/bff/sign-in/flow", ({response}) =>
     response(200).json({
       csrf_token: CSRF,
       email: pendingEmail,
-      return_to: "/",
+      return_to: returnTo,
+      step_up: stepUp,
       stage: pendingEmail ? "password" : "email",
     }),
   ),
@@ -85,11 +109,11 @@ export const bffHandlers = [
   ),
   bffHttp.post("/bff/sign-in/mfa/confirm", ({response}) => {
     finishSignIn();
-    return response(200).json({next: "done", return_to: "/"});
+    return response(200).json({next: "done", return_to: returnTo});
   }),
   bffHttp.post("/bff/sign-in/mfa/verify", ({response}) => {
     finishSignIn();
-    return response(200).json({next: "done", return_to: "/"});
+    return response(200).json({next: "done", return_to: returnTo});
   }),
   bffHttp.post("/bff/sign-in/password-reset", ({response}) => response(202).empty()),
   bffHttp.post("/bff/sign-in/password-reset/confirm", ({response}) => response(204).empty()),
@@ -99,5 +123,6 @@ export const bffHandlers = [
 function finishSignIn() {
   if (pendingEmail) choosePersona(readPersonaForEmail(pendingEmail));
   setSignedOut(false);
+  recordSecondFactor();
   pendingEmail = "";
 }

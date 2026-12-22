@@ -254,3 +254,23 @@ func TestTheSSOStartRefusesAnAddressTheBrowserShouldNotGoTo(t *testing.T) {
 		t.Errorf("a domain without SSO: %v", err)
 	}
 }
+
+func TestAStepUpSignInSendsStepUpToKagi(t *testing.T) {
+	client, calls := startSignInAPI(t, func(path string) (int, any) {
+		if path == pathSSOStart {
+			return http.StatusOK, map[string]any{"authorize_url": "https://idp.acme.test/authorize", "flow_token": "f", "state": "s"}
+		}
+		return http.StatusOK, map[string]any{"next": "mfa", "flow_token": "flow-1"}
+	})
+	ctx, browser := context.Background(), domain.SignInClient{IP: "203.0.113.9", UserAgent: "Firefox"}
+	if _, err := client.SignInWithPassword(ctx, domain.PasswordSignIn{Client: browser, Email: "ana@acme.test", Password: "pw", StepUp: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.StartSSOSignIn(ctx, domain.SSOStart{Client: browser, Email: "ana@acme.test", StepUp: true}); err != nil {
+		t.Fatal(err)
+	}
+	checkSignInCalls(t, *calls, []map[string]any{
+		{"email": "ana@acme.test", "password": "pw", "code_challenge": "", "nonce": "", "dpop_jkt": "", "step_up": true},
+		{"email": "ana@acme.test", "code_challenge": "", "nonce": "", "dpop_jkt": "", "step_up": true},
+	})
+}

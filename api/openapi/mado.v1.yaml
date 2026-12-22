@@ -16,6 +16,9 @@ components:
     CatalogOperationBody:
       additionalProperties: false
       properties:
+        fresh_mfa:
+          description: "It asks for a recent second factor, whatever the tenant's policy: the product answers MADO-0001 when the last one is too old"
+          type: boolean
         name:
           description: Operation as <service>.<operationId>
           type: string
@@ -23,12 +26,13 @@ components:
           description: Scope it asks for; empty for one any token of the tenant may call
           type: string
         step_up:
-          description: The console asks for the second factor before sending it, when the tenant asks for one
+          description: It asks for a session with the second factor, when the tenant asks for one
           type: boolean
       required:
         - name
         - scope
         - step_up
+        - fresh_mfa
       type: object
     CatalogOutputBody:
       additionalProperties: false
@@ -129,7 +133,7 @@ components:
           description: The login proved a second factor
           type: boolean
         mfa_required:
-          description: The tenant asks for the second factor; off, no action asks for a step-up (ADR 32)
+          description: The tenant asks for the second factor; off, only the fresh_mfa actions ask for it (ADR 32, ADR 40)
           type: boolean
         operations:
           description: Product operations the person may call, as <service>.<operationId>
@@ -321,10 +325,14 @@ components:
             - mfa
             - sso
           type: string
+        step_up:
+          description: The sign-in answers MADO-0001 and asks the second factor whatever the organization's policy (ADR 40)
+          type: boolean
       required:
         - stage
         - csrf_token
         - return_to
+        - step_up
       type: object
     SSOBody:
       additionalProperties: false
@@ -1014,6 +1022,13 @@ paths:
             description: Path of the console to open after the sign-in
             maxLength: 2048
             type: string
+        - description: "The sign-in answers MADO-0001: it asks the second factor, or enrolls it, also when the organization turned it off (ADR 40)"
+          explode: false
+          in: query
+          name: step_up
+          schema:
+            description: "The sign-in answers MADO-0001: it asks the second factor, or enrolls it, also when the organization turned it off (ADR 40)"
+            type: boolean
       responses:
         "200":
           content:

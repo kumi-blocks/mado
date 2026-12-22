@@ -30,6 +30,8 @@ type LoginDeps struct {
 
 type StartSignInInput struct {
 	ReturnTo string
+	// StepUp says a product's challenge asked for this sign-in (ADR 40).
+	StepUp bool
 }
 
 type StartSignInOutput struct {
@@ -73,7 +75,7 @@ func (uc *StartSignIn) Execute(ctx context.Context, in StartSignInInput) (StartS
 		return StartSignInOutput{}, err
 	}
 	flow := domain.SignInFlow{IDHash: idHash, CSRFToken: csrf, CodeVerifier: verifier, Nonce: nonce, ProofKey: key.encoded,
-		ProofKeyThumbprint: key.thumbprint, Stage: domain.StageEmail, ReturnTo: returnTo, CreatedAt: uc.deps.Clock.Now()}
+		ProofKeyThumbprint: key.thumbprint, Stage: domain.StageEmail, ReturnTo: returnTo, StepUp: in.StepUp, CreatedAt: uc.deps.Clock.Now()}
 	if err = uc.deps.Flows.InsertSignInFlow(ctx, flow); err != nil {
 		return StartSignInOutput{}, err
 	}
@@ -149,7 +151,7 @@ func (uc *SubmitPassword) Execute(ctx context.Context, in SubmitPasswordInput) (
 	}
 	step, err := uc.deps.Identity.SignInWithPassword(ctx, domain.PasswordSignIn{Client: in.Client, Email: in.Flow.Email,
 		Password: in.Password, CodeChallenge: domain.BuildCodeChallenge(in.Flow.CodeVerifier), Nonce: in.Flow.Nonce,
-		DPoPJkt: in.Flow.ProofKeyThumbprint})
+		DPoPJkt: in.Flow.ProofKeyThumbprint, StepUp: in.Flow.StepUp})
 	if err != nil {
 		return SignInResult{}, err
 	}

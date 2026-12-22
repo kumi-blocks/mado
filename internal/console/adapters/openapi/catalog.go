@@ -71,7 +71,7 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
-	stepUp := doc.buildStepUp()
+	stepUp, freshMFA := doc.buildStepUp(), doc.readMarked(domain.MarkFreshMFA)
 	paths := make([]string, 0, len(doc.Paths))
 	for p := range doc.Paths {
 		paths = append(paths, p)
@@ -96,7 +96,7 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 				return nil, fmt.Errorf("%s %s has no operationId", strings.ToUpper(method), path)
 			}
 			ops = append(ops, domain.Operation{Service: service, ID: entry.OperationID, Method: strings.ToUpper(method), Path: path,
-				Permission: permission, NeedsMFA: stepUp(permission)})
+				Permission: permission, NeedsMFA: stepUp(permission), NeedsFreshMFA: freshMFA[permission]})
 		}
 	}
 	return ops, nil
@@ -147,16 +147,25 @@ var undeclaredStepUp = []string{"kanri:tenants:lifecycle", "kagi:tenants:onboard
 // buildStepUp answers whether a scope asks for the second factor before the console forwards it: the money and
 // step_up marks of the contract, with Kumi's money scopes as the floor (ADR 32, 2.2).
 func (d document) buildStepUp() func(permission string) bool {
-	declared := map[string]bool{}
-	if d.Scopes != nil {
-		for _, s := range d.Scopes.Scopes {
-			declared[s.Name] = slices.Contains(s.Marks, domain.MarkMoney) || slices.Contains(s.Marks, domain.MarkStepUp)
-		}
-	}
+	declared := d.readMarked(domain.MarkMoney, domain.MarkStepUp)
 	return func(permission string) bool {
 		if auth.IsMoneyPermission(auth.Permission(permission)) || declared[permission] {
 			return true
 		}
 		return d.Scopes == nil && slices.Contains(undeclaredStepUp, permission)
 	}
+}
+
+// readMarked answers the scopes of the contract with any of the marks.
+func (d document) readMarked(marks ...string) map[string]bool {
+	marked := map[string]bool{}
+	if d.Scopes == nil {
+		return marked
+	}
+	for _, s := range d.Scopes.Scopes {
+		if slices.ContainsFunc(s.Marks, func(mark string) bool { return slices.Contains(marks, mark) }) {
+			marked[s.Name] = true
+		}
+	}
+	return marked
 }

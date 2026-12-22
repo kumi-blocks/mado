@@ -234,8 +234,8 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	t.Run("the platform operator creates a plan and publishes its first version", func(t *testing.T) {
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
-		signInOperator(t, b)
-		checkPlanVersion(t, b, madoURL, products)
+		operatorPassword, operatorCodes := signInOperator(t, b)
+		checkPlanVersion(t, b, madoURL, products, operatorPassword, operatorCodes)
 	})
 }
 

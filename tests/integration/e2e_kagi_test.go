@@ -449,15 +449,17 @@ func checkReversal(t *testing.T, b *e2eBrowser, madoURL string, products *e2ePro
 }
 
 // signInOperator signs the platform's bootstrap admin in on the console's screen for the first time: a password
-// change when Kagi asks one and the second factor the platform tenant requires, enrolled on the spot.
-func signInOperator(t *testing.T, b *e2eBrowser) {
+// change when Kagi asks one and the second factor the platform tenant requires, enrolled on the spot. It answers the
+// password and the codes, to sign in again.
+func signInOperator(t *testing.T, b *e2eBrowser) (string, *totpCodes) {
 	t.Helper()
+	password := kagiRootPassword
 	b.fill(t, "#email", "root@example.com")
 	b.clickButton(t, "Continue")
-	b.fill(t, "#password", kagiRootPassword)
+	b.fill(t, "#password", password)
 	b.clickButton(t, "Sign in")
 	if waitAnyText(t, b, "Change password", "Show the QR code") == "Change password" {
-		password := "Root-" + ids.NewV7().String()[:18]
+		password = "Root-" + ids.NewV7().String()[:18]
 		b.fill(t, "#new-password", password)
 		b.fill(t, "#confirm-password", password)
 		b.clickButton(t, "Change password")
@@ -469,17 +471,28 @@ func signInOperator(t *testing.T, b *e2eBrowser) {
 	b.waitText(t, "Save your recovery codes")
 	b.clickButton(t, "Continue to the console")
 	b.run(t, chromedp.WaitVisible(`//nav[@aria-label="Main"]//a[normalize-space()="Plans"]`, chromedp.BySearch))
+	return password, codes
 }
 
 // checkPlanVersion creates a plan in Operations > Plans and publishes its first version in the editor, which sends
-// Kanri the product's rate and meter.
-func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2eProducts) {
+// Kanri the product's rate and meter. Kanri asks for a recent second factor first: the operator signs in again, finds
+// the form as it was and nothing sent, and confirms it (ADR 40).
+func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2eProducts, password string, codes *totpCodes) {
 	t.Helper()
 	b.clickLink(t, "Plans")
 	b.waitText(t, "No plans yet")
 	b.clickButton(t, "Create plan")
 	b.fill(t, "#plan-id", "e2e-plan")
 	b.fill(t, "#plan-name", "E2E plan")
+	products.expireMFA()
+	b.clickDialogButton(t, "Create plan")
+	b.waitPathPrefix(t, madoURL+"/sign-in?return_to=%2Fops%2Fplans&step_up=true")
+	b.shot(t, "16-step-up")
+	b.signIn(t, "root@example.com", password, codes)
+	b.waitPathPrefix(t, madoURL+"/ops/plans")
+	if name := b.readValue(t, "#plan-name"); name != "E2E plan" || len(products.readPlans()) != 0 {
+		t.Fatalf("after the step-up the form has %q and Kanri has %v", name, products.readPlans())
+	}
 	b.clickDialogButton(t, "Create plan")
 	b.waitPathPrefix(t, madoURL+"/ops/plans/e2e-plan")
 	b.waitText(t, "No versions yet")

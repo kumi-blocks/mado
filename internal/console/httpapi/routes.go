@@ -62,7 +62,7 @@ type MeBody struct {
 	Area                string        `json:"area" enum:"tenant,platform" doc:"Which area of the console the session opens"`
 	User                UserBody      `json:"user"`
 	MFA                 bool          `json:"mfa" doc:"The login proved a second factor"`
-	MFARequired         bool          `json:"mfa_required" doc:"The tenant asks for the second factor; off, no action asks for a step-up (ADR 32)"`
+	MFARequired         bool          `json:"mfa_required" doc:"The tenant asks for the second factor; off, only the fresh_mfa actions ask for it (ADR 32, ADR 40)"`
 	CSRFToken           string        `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every write"`
 	ExpiresAt           time.Time     `json:"expires_at" doc:"When the session ends, at most 8 h after the login"`
 	Products            []ProductBody `json:"products" doc:"Products of the tenant: installed, contracted or both"`
@@ -80,9 +80,10 @@ type MeOutput struct {
 }
 
 type CatalogOperationBody struct {
-	Name   string `json:"name" doc:"Operation as <service>.<operationId>"`
-	Scope  string `json:"scope" doc:"Scope it asks for; empty for one any token of the tenant may call"`
-	StepUp bool   `json:"step_up" doc:"The console asks for the second factor before sending it, when the tenant asks for one"`
+	Name     string `json:"name" doc:"Operation as <service>.<operationId>"`
+	Scope    string `json:"scope" doc:"Scope it asks for; empty for one any token of the tenant may call"`
+	StepUp   bool   `json:"step_up" doc:"It asks for a session with the second factor, when the tenant asks for one"`
+	FreshMFA bool   `json:"fresh_mfa" doc:"It asks for a recent second factor, whatever the tenant's policy: the product answers MADO-0001 when the last one is too old"`
 }
 
 type CatalogOutput struct {
@@ -143,7 +144,8 @@ func (h Handlers) readCatalog(ctx context.Context, _ *struct{}) (*CatalogOutput,
 	out := &CatalogOutput{CacheControl: "private, max-age=300"}
 	out.Body.Operations = make([]CatalogOperationBody, 0, len(catalog.Operations))
 	for _, op := range catalog.Operations {
-		out.Body.Operations = append(out.Body.Operations, CatalogOperationBody{Name: op.ReadName(), Scope: op.Permission, StepUp: op.NeedsMFA})
+		out.Body.Operations = append(out.Body.Operations, CatalogOperationBody{Name: op.ReadName(), Scope: op.Permission, StepUp: op.NeedsMFA,
+			FreshMFA: op.NeedsFreshMFA})
 	}
 	return out, nil
 }

@@ -35,6 +35,7 @@ type SignInHandlers struct {
 
 type StartSignInInput struct {
 	ReturnTo string `query:"return_to" maxLength:"2048" doc:"Path of the console to open after the sign-in"`
+	StepUp   bool   `query:"step_up" doc:"The sign-in answers MADO-0001: it asks the second factor, or enrolls it, also when the organization turned it off (ADR 40)"`
 }
 
 type StartSignInOutput struct {
@@ -56,6 +57,7 @@ type ResumeSignInOutput struct {
 		Email     string `json:"email,omitempty" doc:"Email the person typed"`
 		CSRFToken string `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every step of this sign-in"`
 		ReturnTo  string `json:"return_to" doc:"Where to go once done"`
+		StepUp    bool   `json:"step_up" doc:"The sign-in answers MADO-0001 and asks the second factor whatever the organization's policy (ADR 40)"`
 	}
 }
 
@@ -207,7 +209,7 @@ func (h SignInHandlers) Register(api huma.API) {
 }
 
 func (h SignInHandlers) start(ctx context.Context, in *StartSignInInput) (*StartSignInOutput, error) {
-	out, err := h.Start.Execute(ctx, command.StartSignInInput{ReturnTo: in.ReturnTo})
+	out, err := h.Start.Execute(ctx, command.StartSignInInput{ReturnTo: in.ReturnTo, StepUp: in.StepUp})
 	if err != nil {
 		return nil, err
 	}
@@ -250,6 +252,7 @@ func (h SignInHandlers) resume(ctx context.Context, in *ResumeSignInInput) (*Res
 	out := &ResumeSignInOutput{CacheControl: "no-store"}
 	out.Body.Stage, out.Body.Email, out.Body.CSRFToken, out.Body.ReturnTo = string(progress.Stage), progress.Email, progress.CSRFToken,
 		progress.ReturnTo
+	out.Body.StepUp = progress.StepUp
 	return out, nil
 }
 

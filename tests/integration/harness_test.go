@@ -159,11 +159,16 @@ func (h *harness) addPerson(tenant ids.UUID, subject string, amr ...string) stri
 // startSignIn opens a sign-in in the browser, as the console's sign-in screen does first.
 func (b *browser) startSignIn(returnTo string) int {
 	b.h.t.Helper()
-	target := b.h.mado.URL + "/bff/sign-in"
+	query := url.Values{}
 	if returnTo != "" {
-		target += "?" + url.Values{"return_to": {returnTo}}.Encode()
+		query.Set("return_to", returnTo)
 	}
-	resp := b.get(target)
+	return b.openSignIn(query)
+}
+
+func (b *browser) openSignIn(query url.Values) int {
+	b.h.t.Helper()
+	resp := b.get(b.h.mado.URL + "/bff/sign-in?" + query.Encode())
 	defer func() { _ = resp.Body.Close() }()
 	var body struct {
 		CSRFToken string `json:"csrf_token"`

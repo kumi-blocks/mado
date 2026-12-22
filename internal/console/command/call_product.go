@@ -5,7 +5,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
@@ -15,6 +18,8 @@ import (
 )
 
 const insufficientAuthentication = "insufficient_user_authentication"
+
+var maxAgePattern = regexp.MustCompile(`\bmax_age="?(\d{1,9})"?`)
 
 type CallProductDeps struct {
 	UnitOfWork domain.UnitOfWork
@@ -28,8 +33,9 @@ type CallProductDeps struct {
 }
 
 // CallProduct sends a request to a product with the session's token for that product, asking Kagi for one when the
-// stored one is missing or about to expire. With the tenant's second factor off, a product that still asks for it is
-// not a step-up the person can pass: its answer goes back as it is.
+// stored one is missing or about to expire. A product's challenge becomes ErrStepUpRequired. With the tenant's second
+// factor off, only one with max_age does, since the sign-in it leads to asks the factor anyway (ADR 40); without it,
+// the person could not pass the step-up and the answer goes back as it is.
 type CallProduct struct {
 	deps CallProductDeps
 }
@@ -51,15 +57,53 @@ func (uc *CallProduct) CallProduct(ctx context.Context, s domain.Session, r doma
 	if err != nil {
 		return nil, err
 	}
-	if !mfaOptional && resp.StatusCode == http.StatusUnauthorized &&
-		strings.Contains(resp.Header.Get("WWW-Authenticate"), insufficientAuthentication) {
-		_ = resp.Body.Close()
+	challenge, ok := findStepUpChallenge(resp)
+	if !ok {
+		return resp, nil
+	}
+	maxAge, hasMaxAge := readMaxAge(challenge)
+	if !hasMaxAge && mfaOptional {
+		return resp, nil
+	}
+	_ = resp.Body.Close()
+	if !hasMaxAge {
 		return nil, errs.New(domain.ErrStepUpRequired, "this action needs the second factor")
 	}
-	return resp, nil
+	return nil, errs.Wrap(domain.ErrStepUpRequired, &domain.RecentMFA{MaxAge: maxAge}, "this action needs a recent second factor")
 }
 
+// findStepUpChallenge answers the product's insufficient_user_authentication challenge (RFC 9470).
+func findStepUpChallenge(resp *http.Response) (string, bool) {
+	if resp.StatusCode != http.StatusUnauthorized {
+		return "", false
+	}
+	for _, challenge := range resp.Header.Values("WWW-Authenticate") {
+		if strings.Contains(challenge, insufficientAuthentication) {
+			return challenge, true
+		}
+	}
+	return "", false
+}
+
+func readMaxAge(challenge string) (time.Duration, bool) {
+	match := maxAgePattern.FindStringSubmatch(challenge)
+	if match == nil {
+		return 0, false
+	}
+	seconds, err := strconv.Atoi(match[1])
+	if err != nil {
+		return 0, false
+	}
+	return time.Duration(seconds) * time.Second, true
+}
+
+// needsMFA is the console's own check, for the products that do not enforce the step_up mark yet and for money, whose
+// scopes Kagi leaves out of a session without the second factor, so the product answers a missing scope and no
+// challenge. Kagi enforces its own marks (KAGI-0012), and fresh_mfa is always the product's to check (ADR 40).
 func (uc *CallProduct) needsMFA(ctx context.Context, s domain.Session, r domain.ProductRequest) bool {
+	if r.Service == domain.ServiceKagi {
+		return false
+	}
 	return r.NeedsMFA || (uc.deps.Marks != nil && uc.deps.Marks.IsStepUp(ctx, s, r.Permission))
 }
 

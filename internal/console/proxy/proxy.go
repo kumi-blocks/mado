@@ -4,10 +4,12 @@ package proxy
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
 
@@ -45,6 +47,9 @@ func NewHandler(catalog *domain.Catalog, caller domain.ProductCaller, logger *sl
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := h.forward(w, r); err != nil {
+		if maxAge, ok := domain.ReadMaxAge(err); ok {
+			w.Header().Set("WWW-Authenticate", buildChallenge(maxAge))
+		}
 		httpkit.WriteError(w, r, h.logger, err)
 	}
 }
@@ -83,6 +88,12 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request) error {
 		h.logger.WarnContext(r.Context(), "copy the product answer", "service", service, "operation", op.ID, "error", err)
 	}
 	return nil
+}
+
+// buildChallenge tells the SPA how recent the second factor must be, in the terms of RFC 9470. The scheme is the
+// console's session, not the product's token, which the browser never has.
+func buildChallenge(maxAge time.Duration) string {
+	return fmt.Sprintf(`Session error="insufficient_user_authentication", max_age=%d`, int(maxAge.Seconds()))
 }
 
 // splitPath turns /api/kura/kura/v1/ledgers into kura and /kura/v1/ledgers.

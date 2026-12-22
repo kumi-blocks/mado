@@ -307,6 +307,21 @@ func (k *fakeKagi) countRefreshes(resource string) (int, int) {
 	return k.refreshes200[resource], k.reused
 }
 
+// findChallenge answers the step-up a product asks for: any second factor for money, unless the tenant turned it off,
+// and a recent one for a contract, in every tenant (ADR 40).
+func findChallenge(r *http.Request, claims auth.Claims) string {
+	switch {
+	case claims.HasMFA():
+		return ""
+	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/transactions") && !claims.IsMFAOptional():
+		return `DPoP error="insufficient_user_authentication"`
+	case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/contract"):
+		return `DPoP error="insufficient_user_authentication", algs="ES256", max_age=600`
+	default:
+		return ""
+	}
+}
+
 // newFakeProduct checks the token and the DPoP proof as a product does, asks for the second factor on money and
 // echoes what it received.
 func newFakeProduct(t *testing.T, origin func() string) http.Handler {
@@ -325,8 +340,8 @@ func newFakeProduct(t *testing.T, origin func() string) http.Handler {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": fmt.Sprint("invalid_token ", err)})
 			return
 		}
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/transactions") && !claims.HasMFA() && !claims.IsMFAOptional() {
-			w.Header().Set("WWW-Authenticate", `DPoP error="insufficient_user_authentication"`)
+		if challenge := findChallenge(r, claims); challenge != "" {
+			w.Header().Set("WWW-Authenticate", challenge)
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "insufficient_user_authentication"})
 			return
 		}

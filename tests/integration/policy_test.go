@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -68,5 +69,43 @@ func TestAnAddressOutsideTheTenantsAllowlistIsRefused(t *testing.T) {
 	}
 	if !slices.ContainsFunc(h.kagi.readTokenIPs(), func(ip string) bool { return ip == "127.0.0.1" || ip == "::1" }) {
 		t.Fatalf("the token renewals do not name the browser's address: %v", h.kagi.readTokenIPs())
+	}
+}
+
+// With the second factor off, a product's challenge with max_age is a step-up the person can pass: the sign-in it
+// leads to asks the code, and the call then goes through (ADR 40).
+func TestAChallengeWithMaxAgeAsksTheSecondFactorAlsoWhereItIsOff(t *testing.T) {
+	h := newHarness(t)
+	tenant := ids.NewV7()
+	setContract(tenant, "kura")
+	h.kagi.turnMFAOff(tenant)
+	email := h.addPerson(tenant, "user-7", "pwd")
+	b := h.newBrowser()
+	b.startSignIn("")
+	b.step("discover", toJSONString(map[string]string{"email": email}))
+	if status, body := b.step("password", `{"password":"secret-user-7"}`); status != http.StatusOK || body["next"] != "done" {
+		t.Fatalf("password = %d %v", status, body)
+	}
+	b.readMe()
+	change := call{method: http.MethodPut, path: "/api/kanri/kanri/v1/tenants/" + tenant.String() + "/contract", body: `{}`}
+	status, body, header := b.call(change)
+	if status != http.StatusUnauthorized || body["code"] != "MADO-0001" || !strings.Contains(header.Get("WWW-Authenticate"), "max_age=600") {
+		t.Fatalf("without a second factor = %d %v %v", status, body, header)
+	}
+
+	again := h.newBrowser()
+	if status = again.openSignIn(url.Values{"return_to": {"/ops/tenants"}, "step_up": {"true"}}); status != http.StatusOK {
+		t.Fatalf("start = %d", status)
+	}
+	again.step("discover", toJSONString(map[string]string{"email": email}))
+	if status, body = again.step("password", `{"password":"secret-user-7"}`); status != http.StatusOK || body["next"] != "mfa" {
+		t.Fatalf("password of a step-up = %d %v", status, body)
+	}
+	if status, body = again.step("mfa/verify", toJSONString(map[string]string{"passcode": fakePasscode})); status != http.StatusOK || body["return_to"] != "/ops/tenants" {
+		t.Fatalf("code of a step-up = %d %v", status, body)
+	}
+	again.readMe()
+	if status, body, _ = again.call(change); status != http.StatusOK {
+		t.Fatalf("after the step-up = %d %v", status, body)
 	}
 }

@@ -2,7 +2,7 @@ import type {components} from "@/api/schema/kagi";
 
 type Module = components["schemas"]["ModuleBody"];
 type Scope = components["schemas"]["ScopeBody"];
-type Mark = "baseline" | "money" | "platform_only" | "separated" | "step_up";
+type Mark = "baseline" | "fresh_mfa" | "money" | "platform_only" | "separated" | "step_up";
 type ScopeRow = readonly [name: string, description: string, en: string, pt: string, marks?: readonly Mark[]];
 
 const rows: Record<string, readonly ScopeRow[]> = {
@@ -65,14 +65,14 @@ const rows: Record<string, readonly ScopeRow[]> = {
       "Create tenants and change their contract (platform operators only)",
       "Tenants",
       "Tenants",
-      ["platform_only"],
+      ["platform_only", "fresh_mfa"],
     ],
     [
       "kanri:tenants:lifecycle",
       "Suspend, reactivate and close tenants (platform operators only)",
       "Tenants",
       "Tenants",
-      ["platform_only", "step_up"],
+      ["platform_only", "fresh_mfa"],
     ],
     [
       "kanri:registry:write",
@@ -94,7 +94,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
       "Create plans and plan versions (platform operators only)",
       "Plans",
       "Planos",
-      ["platform_only"],
+      ["platform_only", "fresh_mfa"],
     ],
   ],
   kiroku: [
@@ -193,6 +193,7 @@ function buildScope([name, description, en, pt, marks = []]: ScopeRow): Scope {
     description,
     label: {en, pt},
     baseline: marks.includes("baseline"),
+    fresh_mfa: marks.includes("fresh_mfa"),
     money: marks.includes("money"),
     platform_only: marks.includes("platform_only"),
     separated: marks.includes("separated"),

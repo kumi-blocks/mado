@@ -11,7 +11,10 @@ export interface paths {
         /** List the M2M apps */
         get: operations["listApps"];
         put?: never;
-        /** Create an M2M app */
+        /**
+         * Create an M2M app
+         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         */
         post: operations["createApp"];
         delete?: never;
         options?: never;
@@ -30,7 +33,10 @@ export interface paths {
         get: operations["getApp"];
         put?: never;
         post?: never;
-        /** Delete an app */
+        /**
+         * Delete an app
+         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         */
         delete: operations["deleteApp"];
         options?: never;
         head?: never;
@@ -45,7 +51,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace the scopes of an app */
+        /**
+         * Replace the scopes of an app
+         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         */
         put: operations["replaceAppScopes"];
         post?: never;
         delete?: never;
@@ -89,7 +98,7 @@ export interface paths {
         get: operations["getBranding"];
         /**
          * Replace the brand of the tenant
-         * @description Empty fields fall back to the defaults; the logos stay as they are. Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description Empty fields fall back to the defaults; the logos stay as they are. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         put: operations["updateBranding"];
         post?: never;
@@ -113,13 +122,13 @@ export interface paths {
         get: operations["getBrandingLogo"];
         /**
          * Upload a logo of the tenant
-         * @description The body is the image itself: PNG, JPEG or WebP, told by its content and not by Content-Type; SVG is refused. At most 512 KiB, from 32x32 to 1024x1024 pixels and 1 million pixels. Kagi decodes it and stores it again as PNG, without metadata, in KAGI_BRANDING_BUCKET; the logo it replaces is removed. Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description The body is the image itself: PNG, JPEG or WebP, told by its content and not by Content-Type; SVG is refused. At most 512 KiB, from 32x32 to 1024x1024 pixels and 1 million pixels. Kagi decodes it and stores it again as PNG, without metadata, in KAGI_BRANDING_BUCKET; the logo it replaces is removed. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         put: operations["replaceBrandingLogo"];
         post?: never;
         /**
          * Remove a logo of the tenant
-         * @description The console shows the name in its place. Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description The console shows the name in its place. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         delete: operations["deleteBrandingLogo"];
         options?: never;
@@ -142,7 +151,7 @@ export interface paths {
         put?: never;
         /**
          * Claim an email domain
-         * @description The domain is pending until POST /v1/identity-domains/{domain}/verify finds its TXT record. Only the exact domain: each subdomain is claimed apart. Public email domains and public suffixes are refused (KAGI-0041). Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description The domain is pending until POST /v1/identity-domains/{domain}/verify finds its TXT record. Only the exact domain: each subdomain is claimed apart. Public email domains and public suffixes are refused (KAGI-0041). Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         post: operations["claimIdentityDomain"];
         delete?: never;
@@ -163,7 +172,7 @@ export interface paths {
         post?: never;
         /**
          * Remove an email domain
-         * @description A verified domain is free for another tenant to verify. Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description A verified domain is free for another tenant to verify. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         delete: operations["deleteIdentityDomain"];
         options?: never;
@@ -182,7 +191,7 @@ export interface paths {
         put?: never;
         /**
          * Verify an email domain
-         * @description Kagi reads the TXT record now. A record without the claim's value answers KAGI-0042; a domain another tenant verified first answers KAGI-0040. Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description Kagi reads the TXT record now. A record without the claim's value answers KAGI-0042; a domain another tenant verified first answers KAGI-0040. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         post: operations["verifyIdentityDomain"];
         delete?: never;
@@ -223,7 +232,7 @@ export interface paths {
         put?: never;
         /**
          * Federate an identity provider
-         * @description An oidc provider is saved only when its issuer answers its discovery document (KAGI-0026 otherwise).
+         * @description An oidc provider is saved only when its issuer answers its discovery document (KAGI-0026 otherwise). Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         post: operations["createIdentityProvider"];
         delete?: never;
@@ -241,10 +250,16 @@ export interface paths {
         };
         /** Get an identity provider */
         get: operations["getIdentityProvider"];
-        /** Replace an identity provider */
+        /**
+         * Replace an identity provider
+         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         */
         put: operations["replaceIdentityProvider"];
         post?: never;
-        /** Remove an identity provider */
+        /**
+         * Remove an identity provider
+         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         */
         delete: operations["deleteIdentityProvider"];
         options?: never;
         head?: never;
@@ -303,7 +318,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate the signing key now
-         * @description Platform tenant only. The new version is published at once and signs after the activation delay; a key provider that does not rotate answers 409.
+         * @description Platform tenant only. The new version is published at once and signs after the activation delay; a key provider that does not rotate answers 409. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         post: operations["rotateSigningKey"];
         delete?: never;
@@ -401,7 +416,7 @@ export interface paths {
         get: operations["getMfaPolicy"];
         /**
          * Turn the second factor of the tenant on or off
-         * @description Required by default. Turning it off needs a person's token with amr mfa and is refused in the platform tenant; off, the console sign-in ends at the password (next done), the step-up asks nothing, and the people's tokens carry kumi_mfa optional, which lets the products take their money calls without amr mfa, still bound to DPoP. Turning it on asks the second factor of everyone again from their next sign-in.
+         * @description Required by default. Turning it off needs a person's token with amr mfa and is refused in the platform tenant; off, the console sign-in ends at the password (next done) unless it sends step_up, the step_up scopes ask nothing, the fresh_mfa ones still ask, and the people's tokens carry kumi_mfa optional, which lets the products take their money calls without amr mfa, still bound to DPoP. Turning it on asks the second factor of everyone again from their next sign-in.
          */
         put: operations["updateMfaPolicy"];
         post?: never;
@@ -422,7 +437,7 @@ export interface paths {
         get: operations["getPasswordPolicy"];
         /**
          * Replace the password policy
-         * @description The same rule applies to the API and to the login pages; it is checked when a password is set.
+         * @description The same rule applies to the API and to the login pages; it is checked when a password is set. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         put: operations["updatePasswordPolicy"];
         post?: never;
@@ -443,7 +458,7 @@ export interface paths {
         get: operations["getPasswordRecovery"];
         /**
          * Turn the password recovery on or off
-         * @description Turning it on needs the installation's email provider (KAGI_PASSWORD_RESET_EMAIL); a tenant's own provider does not send reset links.
+         * @description Turning it on needs the installation's email provider (KAGI_PASSWORD_RESET_EMAIL); a tenant's own provider does not send reset links. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         put: operations["updatePasswordRecovery"];
         post?: never;
@@ -634,7 +649,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with the email and the password
-         * @description Kagi finds the tenant by the email. A wrong password and an unknown email answer the same sign_in_failed; an expired temporary password and an unavailable tenant are told only after the right password. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         * @description Kagi finds the tenant by the email. A wrong password and an unknown email answer the same sign_in_failed; an expired temporary password and an unavailable tenant are told only after the right password. With step_up the flow proves Kagi's second factor, or enrols it, also in a tenant that turned it off and for a person of the provider, so it never ends at done without it; no session the person has stands for it. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
          */
         post: operations["signInWithPassword"];
         delete?: never;
@@ -714,7 +729,7 @@ export interface paths {
         put?: never;
         /**
          * Finish a sign-in through the tenant's identity provider
-         * @description Takes the state once, redeems the code at the provider and checks its id token, then finds the person: by the subject linked before or, the first time, by an email the provider confirms in a verified domain of the tenant. Only people who already exist sign in. Then the tenant's allowlist with this call's IP and the second factor of the tenant's policy, as after the password: next mfa, mfa_setup or done with the code. A refusal of the provider or of the person is sign_in_failed. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         * @description Takes the state once, redeems the code at the provider and checks its id token, then finds the person: by the subject linked before or, the first time, by an email the provider confirms in a verified domain of the tenant. Only people who already exist sign in. Then the tenant's allowlist with this call's IP and the second factor of the tenant's policy, or of the start's step_up, as after the password: next mfa, mfa_setup or done with the code. A refusal of the provider or of the person is sign_in_failed. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
          */
         post: operations["finishSsoSignIn"];
         delete?: never;
@@ -734,7 +749,7 @@ export interface paths {
         put?: never;
         /**
          * Start a sign-in through the tenant's identity provider
-         * @description Kagi finds the provider of the email's verified domain again and opens a flow at sso; a domain without SSO answers sso_unavailable, the same for every email. The provider sends the browser back to the console's /bff/sso/callback. Counts in the discover limit of the IP. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         * @description Kagi finds the provider of the email's verified domain again and opens a flow at sso; a domain without SSO answers sso_unavailable, the same for every email. The provider sends the browser back to the console's /bff/sso/callback. Counts in the discover limit of the IP. With step_up the flow proves Kagi's second factor, or enrols it, also in a tenant that turned it off and for a person of the provider, so it never ends at done without it; no session the person has stands for it. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
          */
         post: operations["startSsoSignIn"];
         delete?: never;
@@ -755,7 +770,10 @@ export interface paths {
          * @description Any token of a usable tenant may read it: every screen of the console shows dates in the tenant's zone.
          */
         get: operations["getSystemSettings"];
-        /** Replace the system settings of the tenant */
+        /**
+         * Replace the system settings of the tenant
+         * @description Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         */
         put: operations["updateSystemSettings"];
         post?: never;
         delete?: never;
@@ -815,7 +833,7 @@ export interface paths {
         put?: never;
         /**
          * Release the email domain of a tenant
-         * @description Platform tenant only, for a dispute the support settles: the tenant loses its claim, and both audit logs record it. Asks a token with amr mfa from a person, when the tenant requires the second factor.
+         * @description Platform tenant only, for a dispute the support settles: the tenant loses its claim, and both audit logs record it. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         post: operations["releaseTenantDomain"];
         delete?: never;
@@ -900,7 +918,7 @@ export interface paths {
         put?: never;
         /**
          * Create a console user
-         * @description Without a password Kagi issues a temporary one, answered only once: the user's first sign-in must change it before temporary_password_expires_at, after which it no longer signs in. With initial_credential sso the person has no usable password and the answer no credential: the first sign-in through the tenant's provider links them.
+         * @description Without a password Kagi issues a temporary one, answered only once: the user's first sign-in must change it before temporary_password_expires_at, after which it no longer signs in. With initial_credential sso the person has no usable password and the answer no credential: the first sign-in through the tenant's provider links them. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         post: operations["createUser"];
         delete?: never;
@@ -936,7 +954,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the profiles and scopes of a user
-         * @description Taking the tenant-admin from the last enabled person who has it answers 409.
+         * @description Taking the tenant-admin from the last enabled person who has it answers 409. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
          */
         put: operations["updateUserAccess"];
         post?: never;
@@ -1334,7 +1352,7 @@ export interface components {
         };
         MfaPolicyBody: {
             /**
-             * @description required asks the second factor at sign-in and step-up; optional asks it of nobody, also of who enrolled one
+             * @description required asks the second factor at sign-in and step-up; optional asks it of nobody, also of who enrolled one, but in a sign-in with step_up
              * @enum {string}
              */
             mfa: "required" | "optional";
@@ -1550,6 +1568,8 @@ export interface components {
             /** @description Held by every person of the tenant whatever their profiles; no profile or person write grants or revokes it */
             baseline: boolean;
             description: string;
+            /** @description A person's call needs a recent second factor (amr mfa and auth_time), whatever the tenant's policy; an app's is refused */
+            fresh_mfa: boolean;
             /** @description The page of the console the scope serves, in English and Portuguese, as the product's contract names it (Kagi's own catalog for kagi scopes) */
             label: components["schemas"]["ScopeLabelBody"];
             /** @description Moves money: the products ask a DPoP-bound token and, when the tenant requires it, the second factor */
@@ -1559,7 +1579,7 @@ export interface components {
             platform_only: boolean;
             /** @description Out of every system profile; granted scope by scope */
             separated: boolean;
-            /** @description The console asks the second factor before it sends a call that needs it */
+            /** @description A person's call needs a token that proves the second factor (amr mfa) when the tenant requires it; an app's passes */
             step_up: boolean;
         };
         ScopeCatalogOutputBody: {
@@ -1621,6 +1641,8 @@ export interface components {
             /** @description Nonce of the id token */
             nonce: string;
             password: string;
+            /** @description True when the sign-in answers a product's insufficient_user_authentication challenge with max_age (RFC 9470): asks the second factor whatever the tenant's policy, and the token's auth_time is its moment */
+            step_up?: boolean;
         };
         SigningKeyBody: {
             /** Format: date-time */
@@ -1672,6 +1694,8 @@ export interface components {
             email: string;
             /** @description Nonce of the id token */
             nonce: string;
+            /** @description True when the sign-in answers a product's insufficient_user_authentication challenge with max_age (RFC 9470): asks the second factor whatever the tenant's policy, and the token's auth_time is its moment */
+            step_up?: boolean;
         };
         StartSsoSignInOutputBody: {
             /** @description The provider's authorization request, with Kagi's state, nonce and S256 PKCE challenge and the email as login_hint; send the browser there */
@@ -1938,7 +1962,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2138,7 +2162,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -2249,7 +2273,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3637,7 +3661,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3855,7 +3879,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -3960,7 +3984,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -4356,7 +4380,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5596,7 +5620,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -5784,7 +5808,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -7921,7 +7945,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -8929,7 +8953,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9147,7 +9171,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0010" | "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0010" | "KAGI-0011" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };
@@ -9829,7 +9853,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0005" | "KUMI-0003" | "KUMI-0004";
+                        code?: "KAGI-0005" | "KAGI-0012" | "KUMI-0003" | "KUMI-0004";
                     };
                 };
             };

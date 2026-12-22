@@ -25,6 +25,7 @@ type e2eProducts struct {
 	transactions  []map[string]any
 	subscriptions []map[string]any
 	plans         []map[string]any
+	staleMFA      bool
 	kura          *httptest.Server
 	nagare        *httptest.Server
 	kanri         *httptest.Server
@@ -255,6 +256,25 @@ func canWritePlans(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// expireMFA makes the next plan ask for a recent second factor, as Kanri does ten minutes after the last one (ADR 40).
+func (p *e2eProducts) expireMFA() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.staleMFA = true
+}
+
+func (p *e2eProducts) refuseStaleMFA(w http.ResponseWriter) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.staleMFA {
+		return false
+	}
+	p.staleMFA = false
+	w.Header().Set("WWW-Authenticate", `DPoP error="insufficient_user_authentication", algs="ES256", max_age=600`)
+	writeJSON(w, http.StatusUnauthorized, map[string]string{"code": "KUMI-0002", "title": "Unauthenticated"})
+	return true
+}
+
 func summarizePlan(plan map[string]any) map[string]any {
 	versions, _ := plan["versions"].([]map[string]any)
 	return map[string]any{"id": plan["id"], "name": plan["name"], "latest_version": len(versions),
@@ -281,7 +301,7 @@ func (p *e2eProducts) listPlans(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (p *e2eProducts) createPlan(w http.ResponseWriter, r *http.Request) {
-	if !canWritePlans(w, r) {
+	if !canWritePlans(w, r) || p.refuseStaleMFA(w) {
 		return
 	}
 	var body struct {

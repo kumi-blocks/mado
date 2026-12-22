@@ -4,6 +4,7 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
@@ -33,6 +34,7 @@ type fakeFlow struct {
 	challenge string
 	nonce     string
 	jkt       string
+	stepUp    bool
 }
 
 type signInClaims struct {
@@ -69,12 +71,7 @@ func (k *fakeKagi) readClientIPs() []string {
 	return slices.Clone(k.clientIPs)
 }
 
-// mountSignIn is Kagi's sign-in API for the console client: the order is the temporary password, then the TOTP
-// enrollment, then the code (ADR 30, point 1).
-func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
-	mux.HandleFunc("POST /v1/sign-in/discover", k.withConsoleClient(func(w http.ResponseWriter, _ map[string]string) {
-		writeJSON(w, http.StatusOK, map[string]any{"password": true, "sso": nil, "passkey": false, "password_reset": true})
-	}))
+func (k *fakeKagi) mountPasswordReset(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/sign-in/password-reset", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		if _, ok := k.people[body["email"]]; ok {
 			k.resets[ids.NewV7().String()] = body["email"]
@@ -94,14 +91,24 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 			w.WriteHeader(http.StatusNoContent)
 		}
 	}))
+}
+
+// mountSignIn is Kagi's sign-in API for the console client: the order is the temporary password, then the TOTP
+// enrollment, then the code (ADR 30, point 1).
+func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/sign-in/discover", k.withConsoleClient(func(w http.ResponseWriter, _ map[string]string) {
+		writeJSON(w, http.StatusOK, map[string]any{"password": true, "sso": nil, "passkey": false, "password_reset": true})
+	}))
+	k.mountPasswordReset(mux)
 	mux.HandleFunc("POST /v1/sign-in/password", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		p, ok := k.people[body["email"]]
 		if !ok || p.password != body["password"] || len(body["code_challenge"]) != 43 || len(body["dpop_jkt"]) != 43 {
 			writeProblem(w, http.StatusUnauthorized, "KAGI-0014")
 			return
 		}
-		flow := &fakeFlow{person: p, challenge: body["code_challenge"], nonce: body["nonce"], jkt: body["dpop_jkt"]}
-		if k.mfaOff[p.tenantID] && !p.temporary {
+		flow := &fakeFlow{person: p, challenge: body["code_challenge"], nonce: body["nonce"], jkt: body["dpop_jkt"],
+			stepUp: body["step_up"] == "true"}
+		if k.mfaOff[p.tenantID] && !p.temporary && !flow.stepUp {
 			k.issueCode(w, flow, nil)
 			return
 		}
@@ -152,10 +159,14 @@ func (k *fakeKagi) withConsoleClient(next func(w http.ResponseWriter, body map[s
 			writeProblem(w, http.StatusUnauthorized, "KUMI-0002")
 			return
 		}
-		var body map[string]string
-		if err = json.NewDecoder(r.Body).Decode(&body); err != nil {
+		var sent map[string]any
+		if err = json.NewDecoder(r.Body).Decode(&sent); err != nil {
 			writeProblem(w, http.StatusBadRequest, "KUMI-0001")
 			return
+		}
+		body := make(map[string]string, len(sent))
+		for name, value := range sent {
+			body[name] = fmt.Sprint(value)
 		}
 		k.mu.Lock()
 		defer k.mu.Unlock()
@@ -198,9 +209,13 @@ func (k *fakeKagi) issueCode(w http.ResponseWriter, f *fakeFlow, recovery []stri
 			delete(k.flows, token)
 		}
 	}
+	amr := f.person.amr
+	if f.stepUp {
+		amr = []string{"pwd", "otp", "mfa"}
+	}
 	code := ids.NewV7().String()
 	k.codes[code] = grant{tenantID: f.person.tenantID, subject: f.person.subject, nonce: f.nonce, challenge: f.challenge, jkt: f.jkt,
-		amr: f.person.amr}
+		amr: amr}
 	answer := map[string]any{"code": code, "client_id": f.person.tenantID.String() + ".console"}
 	if recovery != nil {
 		answer["recovery_codes"] = recovery

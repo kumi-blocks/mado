@@ -1,6 +1,12 @@
 package domain
 
-import "github.com/kumi-blocks/libs/kumi-core/go/errs"
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/kumi-blocks/libs/kumi-core/go/errs"
+)
 
 var (
 	ErrStepUpRequired       = errs.Define("MADO-0001", "step_up_required", 401, 16, "Second factor required")
@@ -24,3 +30,22 @@ var (
 	ErrResetLinkExpired  = errs.Define("MADO-0018", "reset_link_expired", 400, 9, "The reset link expired or was already used")
 	ErrSSOUnavailable    = errs.Define("MADO-0019", "sso_unavailable", 409, 9, "The email's domain has no single sign-on")
 )
+
+// RecentMFA is the cause of an ErrStepUpRequired a product asked for with max_age (RFC 9470): how recent the second
+// factor must be (ADR 40).
+type RecentMFA struct {
+	MaxAge time.Duration
+}
+
+func (r *RecentMFA) Error() string {
+	return fmt.Sprintf("the second factor must be at most %d s old", int(r.MaxAge.Seconds()))
+}
+
+// ReadMaxAge answers how recent the second factor of a step-up must be, when the product said so.
+func ReadMaxAge(err error) (time.Duration, bool) {
+	var recent *RecentMFA
+	if !errors.As(err, &recent) {
+		return 0, false
+	}
+	return recent.MaxAge, true
+}

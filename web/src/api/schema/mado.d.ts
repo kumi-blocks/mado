@@ -294,11 +294,13 @@ export interface components {
             logo_url?: string;
         };
         CatalogOperationBody: {
+            /** @description It asks for a recent second factor, whatever the tenant's policy: the product answers MADO-0001 when the last one is too old */
+            fresh_mfa: boolean;
             /** @description Operation as <service>.<operationId> */
             name: string;
             /** @description Scope it asks for; empty for one any token of the tenant may call */
             scope: string;
-            /** @description The console asks for the second factor before sending it, when the tenant asks for one */
+            /** @description It asks for a session with the second factor, when the tenant asks for one */
             step_up: boolean;
         };
         CatalogOutputBody: {
@@ -353,7 +355,7 @@ export interface components {
             expires_at: string;
             /** @description The login proved a second factor */
             mfa: boolean;
-            /** @description The tenant asks for the second factor; off, no action asks for a step-up (ADR 32) */
+            /** @description The tenant asks for the second factor; off, only the fresh_mfa actions ask for it (ADR 32, ADR 40) */
             mfa_required: boolean;
             /** @description Product operations the person may call, as <service>.<operationId> */
             operations: string[] | null;
@@ -437,6 +439,8 @@ export interface components {
              * @enum {string}
              */
             stage: "email" | "password" | "password_change" | "mfa_setup" | "mfa" | "sso";
+            /** @description The sign-in answers MADO-0001 and asks the second factor whatever the organization's policy (ADR 40) */
+            step_up: boolean;
         };
         SSOBody: {
             /** @description Name shown on its button */
@@ -770,6 +774,8 @@ export interface operations {
             query?: {
                 /** @description Path of the console to open after the sign-in */
                 return_to?: string;
+                /** @description The sign-in answers MADO-0001: it asks the second factor, or enrolls it, also when the organization turned it off (ADR 40) */
+                step_up?: boolean;
             };
             header?: never;
             path?: never;

@@ -148,7 +148,7 @@ x-kumi-scopes:
   scopes:
     - {name: "kanri:tenants:read", description: Read tenants, label: {en: Tenants, pt: Tenants}}
     - {name: "kanri:plans:write", description: Change plans, label: {en: Plans, pt: Planos}, marks: [step_up]}
-    - {name: "kanri:tenants:lifecycle", description: Suspend tenants, label: {en: Tenants, pt: Tenants}}
+    - {name: "kanri:tenants:lifecycle", description: Suspend tenants, label: {en: Tenants, pt: Tenants}, marks: [platform_only, fresh_mfa]}
 paths:
   /kanri/v1/tenants:
     get: {operationId: listTenants, security: [{bearerAuth: ["kanri:tenants:read"]}]}
@@ -160,11 +160,14 @@ paths:
 	if err != nil {
 		t.Fatal(err)
 	}
-	needs := map[string]bool{}
+	needs, fresh := map[string]bool{}, map[string]bool{}
 	for _, op := range ops {
-		needs[op.ID] = op.NeedsMFA
+		needs[op.ID], fresh[op.ID] = op.NeedsMFA, op.NeedsFreshMFA
 	}
 	if needs["listTenants"] || !needs["createPlan"] || needs["suspendTenant"] {
 		t.Fatalf("step-up = %v", needs)
+	}
+	if fresh["listTenants"] || fresh["createPlan"] || !fresh["suspendTenant"] {
+		t.Fatalf("fresh mfa = %v", fresh)
 	}
 }

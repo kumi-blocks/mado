@@ -29,7 +29,9 @@ type Operation struct {
 	Method     string
 	Path       string
 	Permission string
-	NeedsMFA   bool
+	// NeedsMFA is the money and step_up marks; NeedsFreshMFA, the fresh_mfa one, which only the product checks (ADR 40).
+	NeedsMFA      bool
+	NeedsFreshMFA bool
 }
 
 // ReadName is the name the SPA knows the operation by.
@@ -200,6 +202,7 @@ func listProducts(installed []string, contract Contract) []ProductView {
 const (
 	MarkMoney        = "money"
 	MarkStepUp       = "step_up"
+	MarkFreshMFA     = "fresh_mfa"
 	MarkPlatformOnly = "platform_only"
 	MarkSeparated    = "separated"
 )

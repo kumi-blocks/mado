@@ -16,6 +16,7 @@ function buildScope(name: string, marks: Partial<ScopeEntry> = {}): ScopeEntry {
     description: name,
     money: false,
     step_up: false,
+    fresh_mfa: false,
     platform_only: false,
     separated: false,
     baseline: false,
@@ -41,9 +42,9 @@ const modules = [
 
 const catalog = {
   operations: [
-    {name: "kura.listLedgers", scope: "kura:ledgers:read", step_up: false},
-    {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false},
-    {name: "nagare.listEvents", scope: "nagare:events:read", step_up: false},
+    {name: "kura.listLedgers", scope: "kura:ledgers:read", step_up: false, fresh_mfa: false},
+    {name: "kagi.listUsers", scope: "kagi:users:read", step_up: false, fresh_mfa: false},
+    {name: "nagare.listEvents", scope: "nagare:events:read", step_up: false, fresh_mfa: false},
   ],
 };
 
