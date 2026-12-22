@@ -120,27 +120,42 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 			if !ok {
 				continue
 			}
-			security := doc.Security
-			if entry.Security != nil {
-				security = *entry.Security
-			}
-			permission, ok := readPermission(security)
-			if !ok || !doc.isTokenOnly(security) {
+			permission, ok := doc.readTokenPermission(entry)
+			if !ok {
 				continue
 			}
 			if entry.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", strings.ToUpper(method), path)
 			}
-			scope, declared := scopes[permission]
-			if permission != "" && !declared {
-				return nil, fmt.Errorf("%s asks for the scope %s, which x-kumi-scopes does not declare", entry.OperationID, permission)
+			op, err := buildOperation(entry.OperationID, permission, scopes)
+			if err != nil {
+				return nil, err
 			}
-			ops = append(ops, domain.Operation{Service: service, ID: entry.OperationID, Method: strings.ToUpper(method), Path: path,
-				Permission: permission, Callers: scope.Callers, MovesMoney: scope.movesMoney(),
-				NeedsMFA: scope.movesMoney() || scope.has(domain.MarkStepUp), NeedsFreshMFA: scope.has(domain.MarkFreshMFA)})
+			op.Service, op.Method, op.Path = service, strings.ToUpper(method), path
+			ops = append(ops, op)
 		}
 	}
 	return ops, nil
+}
+
+// buildOperation gives an operation the rule of its scope, or none to one any token of the tenant may call.
+func buildOperation(id, permission string, scopes map[string]scopeEntry) (domain.Operation, error) {
+	scope, declared := scopes[permission]
+	if permission != "" && !declared {
+		return domain.Operation{}, fmt.Errorf("%s asks for the scope %s, which x-kumi-scopes does not declare", id, permission)
+	}
+	return domain.Operation{ID: id, Permission: permission, Callers: scope.Callers, MovesMoney: scope.movesMoney(),
+		NeedsMFA: scope.movesMoney() || scope.has(domain.MarkStepUp), NeedsFreshMFA: scope.has(domain.MarkFreshMFA)}, nil
+}
+
+// readTokenPermission answers the scope of an operation the console may forward, with the default of the document.
+func (d document) readTokenPermission(entry operationEntry) (string, bool) {
+	security := d.Security
+	if entry.Security != nil {
+		security = *entry.Security
+	}
+	permission, ok := readPermission(security)
+	return permission, ok && d.isTokenOnly(security)
 }
 
 func (d document) isTokenOnly(security []map[string][]string) bool {
