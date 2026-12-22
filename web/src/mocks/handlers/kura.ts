@@ -214,7 +214,7 @@ const routeHandlers = [
   kuraHttp.post("/kura/v1/ledgers/{ledger_id}/routes", async ({params, request, response}) => {
     const body = await request.json();
     if (findRoute(store, params.ledger_id, body.code)) {
-      return response(409).json(buildProblem(409, "KUMI-0006", "A route with this code already exists"));
+      return response(409).json(buildProblem(409, "KURA-0025", "A route with this code already exists"));
     }
     const route: Route = {
       id: crypto.randomUUID(),
@@ -330,7 +330,7 @@ const catalogHandlers = [
   kuraHttp.post("/kura/v1/assets", async ({request, response}) => {
     const body = await request.json();
     if (store.assets.some((asset) => asset.code === body.code)) {
-      return response(409).json(buildProblem(409, "KUMI-0006", "An asset with this code already exists"));
+      return response(409).json(buildProblem(409, "KURA-0025", "An asset with this code already exists"));
     }
     const asset = {
       id: crypto.randomUUID(),
@@ -359,7 +359,7 @@ const catalogHandlers = [
   kuraHttp.post("/kura/v1/holders", async ({request, response}) => {
     const body = await request.json();
     if (store.holders.some((holder) => holder.document === body.document)) {
-      return response(409).json(buildProblem(409, "KUMI-0006", "A holder with this document already exists"));
+      return response(409).json(buildProblem(409, "KURA-0025", "A holder with this document already exists"));
     }
     const holder = {
       id: crypto.randomUUID(),
@@ -425,7 +425,7 @@ const accountHandlers = [
         (account.ledger_id === body.ledger_id && account.alias === body.alias) ||
         (body.external_id !== undefined && account.external_id === body.external_id),
     );
-    if (taken) return response(409).json(buildProblem(409, "KUMI-0006", "The alias or external id is already in use"));
+    if (taken) return response(409).json(buildProblem(409, "KURA-0025", "The alias or external id is already in use"));
     const account: Account = {
       id: crypto.randomUUID(),
       ledger_id: body.ledger_id,
