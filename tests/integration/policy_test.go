@@ -80,10 +80,8 @@ func TestAnAddressOutsideTheTenantsAllowlistIsRefused(t *testing.T) {
 // leads to asks the code, and the call then goes through (ADR 40).
 func TestAChallengeWithMaxAgeAsksTheSecondFactorAlsoWhereItIsOff(t *testing.T) {
 	h := newHarness(t)
-	tenant := ids.NewV7()
-	setContract(tenant, "kura")
-	h.kagi.turnMFAOff(tenant)
-	email := h.addPerson(tenant, "user-7", "pwd")
+	h.kagi.turnMFAOff(h.platform)
+	email := h.addPerson(h.platform, "user-7", "pwd")
 	b := h.newBrowser()
 	b.startSignIn("")
 	b.step("discover", toJSONString(map[string]string{"email": email}))
@@ -91,7 +89,7 @@ func TestAChallengeWithMaxAgeAsksTheSecondFactorAlsoWhereItIsOff(t *testing.T) {
 		t.Fatalf("password = %d %v", status, body)
 	}
 	b.readMe()
-	change := call{method: http.MethodPut, path: "/api/kanri/kanri/v1/tenants/" + tenant.String() + "/contract", body: `{}`}
+	change := call{method: http.MethodPut, path: "/api/kanri/kanri/v1/tenants/" + ids.NewV7().String() + "/contract", body: `{}`}
 	status, body, header := b.call(change)
 	if status != http.StatusUnauthorized || body["code"] != "MADO-0001" || !strings.Contains(header.Get("WWW-Authenticate"), "max_age=600") {
 		t.Fatalf("without a second factor = %d %v %v", status, body, header)

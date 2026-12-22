@@ -1898,7 +1898,7 @@ export interface components {
         ScopeBody: {
             /** @description Held by every person of the tenant whatever their profiles; no profile or person write grants or revokes it */
             baseline: boolean;
-            /** @description The kinds of caller that may hold it (ADR 42): person, app, operator or service:<name>; empty while the product's contract does not declare them */
+            /** @description The kinds of caller that may hold it (ADR 42): person, app, operator or service:<name> */
             callers: string[] | null;
             description: string;
             /** @description A person's call needs a recent second factor (amr mfa and auth_time), whatever the tenant's policy; an app's is refused */

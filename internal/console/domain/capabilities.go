@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-tenancy/go/tenancy"
 )
 
@@ -38,11 +39,28 @@ type Operation struct {
 	Method     string
 	Path       string
 	Permission string
+	// Callers are the callers of the scope; an operation without one takes any token.
+	Callers []auth.Caller
 	// MovesMoney is the money mark, the only one the console checks before it sends the operation. NeedsMFA is money and
 	// step_up, and NeedsFreshMFA is fresh_mfa: the screens warn about them, and the product enforces them (ADR 40).
 	MovesMoney    bool
 	NeedsMFA      bool
 	NeedsFreshMFA bool
+}
+
+// Takes says whether a session of the area is a caller of the operation (ADR 42, section 7).
+func (o Operation) Takes(area Area) bool {
+	return o.Permission == "" || auth.Scope{Callers: o.Callers}.Takes(area.readCaller())
+}
+
+// Scope is one scope of a product contract, with the words the screens show it by.
+type Scope struct {
+	auth.Scope
+
+	Service     string
+	Description string
+	LabelEN     string
+	LabelPT     string
 }
 
 // ReadName is the name the SPA knows the operation by.
@@ -84,7 +102,7 @@ func NewCatalog(operations []Operation) (catalog *Catalog, err error) {
 	return catalog, nil
 }
 
-// FindOperation answers the declared operation a request of the SPA is for.
+// FindOperation answers the declared operation a request of the SPA is for, whoever calls it.
 func (c *Catalog) FindOperation(service, method, path string) (Operation, bool) {
 	routes, ok := c.services[service]
 	if !ok || pathpkg.Clean(path) != path {
@@ -209,7 +227,8 @@ func ListVisibleServices(area Area, installed []string, contract Contract) []str
 	return visible
 }
 
-// BuildCapabilities crosses the visible services with the scopes each product token was granted.
+// BuildCapabilities crosses the visible services with the scopes each product token was granted and the callers of each
+// operation.
 func BuildCapabilities(area Area, installed []string, contract Contract, catalog *Catalog, scopes map[string][]string, now time.Time) Capabilities {
 	caps := Capabilities{Products: []ProductView{}, Extensions: []ExtensionView{}, Operations: []string{}}
 	if area == AreaTenant {
@@ -219,7 +238,7 @@ func BuildCapabilities(area Area, installed []string, contract Contract, catalog
 	for _, service := range ListVisibleServices(area, installed, contract) {
 		granted := scopes[service]
 		for _, op := range catalog.ListOperations(service) {
-			if op.Permission == "" || slices.Contains(granted, op.Permission) {
+			if op.Takes(area) && (op.Permission == "" || slices.Contains(granted, op.Permission)) {
 				caps.Operations = append(caps.Operations, op.ReadName())
 			}
 		}

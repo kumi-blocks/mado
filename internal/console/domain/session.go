@@ -23,6 +23,14 @@ const (
 	AreaPlatform Area = "platform"
 )
 
+// readCaller is the kind of caller a session of the area is, the same Kagi signs in its tokens.
+func (a Area) readCaller() auth.Caller {
+	if a == AreaPlatform {
+		return auth.CallerOperator
+	}
+	return auth.CallerPerson
+}
+
 const (
 	AbsoluteLifetime = 8 * time.Hour
 	IdleTimeout      = 30 * time.Minute

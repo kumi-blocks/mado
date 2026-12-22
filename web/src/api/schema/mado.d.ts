@@ -9,8 +9,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Operations of the products
-         * @description Each operation the console forwards with its scope and whether it asks for the second factor, for the profile editor's preview of pages. The label of each scope comes from Kagi's GET /v1/scopes.
+         * Operations and scopes of the products
+         * @description Each operation the console forwards to a session like this one, for the profile editor's preview of pages, and each scope with who may call it and on which tenant (ADR 42).
          */
         get: operations["getConsoleCatalog"];
         put?: never;
@@ -344,7 +344,38 @@ export interface components {
             step_up: boolean;
         };
         CatalogOutputBody: {
+            /** @description Operations the kind of session may call */
             operations: components["schemas"]["CatalogOperationBody"][] | null;
+            /** @description Who may call what, from the contracts of the installed services. The scopes of the installation come only to its operators */
+            scopes: components["schemas"]["CatalogScopeBody"][] | null;
+        };
+        CatalogScopeBody: {
+            /** @description Who may hold it: person, app, operator or service:<name>; an operator also counts as a person in Kumi's own tenant */
+            callers: string[] | null;
+            /** @description What it lets the caller do */
+            description: string;
+            /** @description It asks for a recent second factor, whatever the tenant's policy */
+            fresh_mfa: boolean;
+            /**
+             * @description What it gives to somebody else, when it gives access
+             * @enum {string}
+             */
+            grants?: "credential" | "invitation";
+            /** @description Page or subject it belongs to */
+            label: components["schemas"]["ScopeLabelBody"];
+            /** @description It moves money */
+            money: boolean;
+            /** @description Scope as <service>:<resource>:<action> */
+            name: string;
+            /** @description Service whose contract declares it */
+            service: string;
+            /** @description It asks for a session with the second factor, when the tenant asks for one */
+            step_up: boolean;
+            /**
+             * @description Whose data it acts on: the caller's tenant, the record of customer tenants, or the installation
+             * @enum {string}
+             */
+            tenant: "own" | "customers" | "installation";
         };
         DiscoverInputBody: {
             /**
@@ -522,6 +553,10 @@ export interface components {
         SSOStartOutputBody: {
             /** @description The provider's authorization request: send the browser there */
             authorize_url: string;
+        };
+        ScopeLabelBody: {
+            en: string;
+            pt: string;
         };
         SignInStepBody: {
             /** @description Second factors the person may enroll or use */

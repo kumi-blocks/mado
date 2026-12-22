@@ -157,6 +157,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"KAGI_PASSWORD_RESET_FROM_ADDRESS=no-reply@kumi.test",
 		"trustedProxies=127.0.0.1,::1",
 		"KAGI_SECOND_OPERATOR=off",
+		"DEPLOYMENT_ENV=local",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
 		"KAGI_BOOTSTRAP_ADMIN_EMAIL="+kagiRootEmail,
 		"KAGI_BOOTSTRAP_ADMIN_PASSWORD="+kagiRootPassword,
@@ -401,7 +402,7 @@ func (k *realKagi) seedApp(t *testing.T, tenant ids.UUID, scopes []string) (clie
 	}
 	columns := toJSON(t, map[string]string{
 		"name": tenant.String() + "-" + appID, "display_name": "Seeded", "client_id": clientID, "client_secret": secret, "scopes": toJSON(t, items),
-		"tags": `["m2m"]`, "grant_types": `["client_credentials"]`, "redirect_uris": "[]", "providers": "[]", "signin_methods": "[]",
+		"tags": `["kumi:m2m"]`, "grant_types": `["client_credentials"]`, "redirect_uris": "[]", "providers": "[]", "signin_methods": "[]",
 		"token_attributes": "[]", "federated_credentials": "[]", "token_endpoint_auth_method": "",
 	})
 	if err := k.casdoor.Exec(t.Context(), fmt.Sprintf(`INSERT INTO application SELECT (jsonb_populate_record(a, '%s'::jsonb)).* FROM application a

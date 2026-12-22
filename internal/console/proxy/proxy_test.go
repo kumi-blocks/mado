@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -92,6 +93,33 @@ func TestAStepUpTellsTheBrowserHowRecentTheSecondFactorMustBe(t *testing.T) {
 		if answer.Code != http.StatusUnauthorized || !strings.Contains(answer.Body.String(), "MADO-0001") ||
 			answer.Header().Get("WWW-Authenticate") != c.want {
 			t.Errorf("%s: %d %q %s", name, answer.Code, answer.Header().Get("WWW-Authenticate"), answer.Body)
+		}
+	}
+}
+
+// The operation goes only to the kind of caller its contract names, whatever the token of the session holds (ADR 42).
+func TestAnOperationOfAnotherCallerIsNotForwarded(t *testing.T) {
+	build := func(id, path string, caller auth.Caller) domain.Operation {
+		return domain.Operation{Service: "kagi", ID: id, Method: http.MethodGet, Path: path, Permission: "kagi:" + id + ":read", Callers: []auth.Caller{caller}}
+	}
+	catalog, err := domain.NewCatalog([]domain.Operation{build("person", "/v1/person", auth.CallerPerson), build("app", "/v1/app", auth.CallerApp),
+		build("operator", "/v1/operator", auth.CallerOperator), build("service", "/v1/service", "service:kanri")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger, now := slog.New(slog.DiscardHandler), time.Now()
+	for area, taken := range map[domain.Area][]string{domain.AreaTenant: {"person"}, domain.AreaPlatform: {"person", "operator"}} {
+		sessions := liveSession{session: domain.Session{Area: area, LastSeenAt: now, ExpiresAt: now.Add(time.Hour)}}
+		guard := httpapi.NewGuard(sessions, auth.TrustedProxies{}, clock.System(), "https://console.kumi.test", logger)
+		for _, name := range []string{"person", "app", "operator", "service"} {
+			answer := &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}
+			request := httptest.NewRequest(http.MethodGet, "/api/kagi/v1/"+name, nil)
+			request.AddCookie(&http.Cookie{Name: httpkit.SessionCookie, Value: "session"})
+			recorder := httptest.NewRecorder()
+			guard.Wrap(NewHandler(catalog, answeringCaller{answer: answer}, logger)).ServeHTTP(recorder, request)
+			if forwarded := recorder.Code == http.StatusOK; forwarded != slices.Contains(taken, name) {
+				t.Errorf("%s session on the operation of %s = %d", area, name, recorder.Code)
+			}
 		}
 	}
 }

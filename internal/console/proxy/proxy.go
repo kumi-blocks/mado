@@ -1,5 +1,5 @@
 // Package proxy forwards /api/<service>/<contract path> to the product, only for the operations its contract
-// declares, with the session's token and proof. The product stays the owner of the authorization (ADR 02).
+// declares for the kind of caller of the session, with the session's token and proof. The product stays the owner of the authorization (ADR 02).
 package proxy
 
 import (
@@ -64,7 +64,7 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request) error {
 		return errs.New(domain.ErrOperationNotDeclared, "use /api/<service>/<path of its contract>")
 	}
 	op, ok := h.catalog.FindOperation(service, r.Method, path)
-	if !ok || !domain.IsReachable(s.Area, service) {
+	if !ok || !domain.IsReachable(s.Area, service) || !op.Takes(s.Area) {
 		return errs.New(domain.ErrOperationNotDeclared, r.Method+" "+path+" is not an operation of "+service)
 	}
 	body, err := readBody(r)

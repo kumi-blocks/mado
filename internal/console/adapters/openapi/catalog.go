@@ -17,7 +17,7 @@ import (
 var methods = []string{"get", "put", "post", "delete", "patch"}
 
 type document struct {
-	Scopes     *scopeBlock                          `yaml:"x-kumi-scopes"`
+	Scopes     scopeBlock                           `yaml:"x-kumi-scopes"`
 	Security   []map[string][]string                `yaml:"security"`
 	Paths      map[string]map[string]operationEntry `yaml:"paths"`
 	Components struct {
@@ -34,13 +34,26 @@ func (d document) isTokenScheme(name string) bool {
 	return ok && scheme.Type == "http"
 }
 
-// scopeBlock is the x-kumi-scopes extension at the root of a contract: every scope the product enforces, with its
-// marks (ADR 32, 2.2). The label of each scope reaches the console from Kagi's GET /v1/scopes.
+// scopeBlock is the x-kumi-scopes extension at the root of a contract: every scope the product enforces, with who
+// calls it, on which tenant and its marks (ADR 32, 2.2, and ADR 42).
 type scopeBlock struct {
-	Scopes []struct {
-		Name  string   `yaml:"name"`
-		Marks []string `yaml:"marks"`
-	} `yaml:"scopes"`
+	Scopes []scopeEntry `yaml:"scopes"`
+}
+
+type scopeEntry struct {
+	auth.Scope `yaml:",inline"`
+
+	Description string `yaml:"description"`
+	Label       struct {
+		EN string `yaml:"en"`
+		PT string `yaml:"pt"`
+	} `yaml:"label"`
+}
+
+func (s scopeEntry) has(mark string) bool { return slices.Contains(s.Marks, mark) }
+
+func (s scopeEntry) movesMoney() bool {
+	return s.has(domain.MarkMoney) || auth.IsMoneyPermission(s.Name)
 }
 
 type operationEntry struct {
@@ -66,12 +79,35 @@ func ReadOperations(contracts fs.FS, services []string) ([]domain.Operation, err
 	return all, nil
 }
 
+// ReadScopes reads the scopes <service>.v1.yaml declares, for each service.
+func ReadScopes(contracts fs.FS, services []string) ([]domain.Scope, error) {
+	var all []domain.Scope
+	for _, service := range services {
+		raw, err := fs.ReadFile(contracts, service+".v1.yaml")
+		if err != nil {
+			return nil, fmt.Errorf("contract of %s: %w", service, err)
+		}
+		var doc document
+		if err = yaml.Unmarshal(raw, &doc); err != nil {
+			return nil, fmt.Errorf("contract of %s: %w", service, err)
+		}
+		for _, entry := range doc.Scopes.Scopes {
+			all = append(all, domain.Scope{Scope: entry.Scope, Service: service, Description: entry.Description,
+				LabelEN: entry.Label.EN, LabelPT: entry.Label.PT})
+		}
+	}
+	return all, nil
+}
+
 func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 	var doc document
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
-	money, stepUp, freshMFA := doc.readMarked(domain.MarkMoney), doc.readMarked(domain.MarkStepUp), doc.readMarked(domain.MarkFreshMFA)
+	scopes, err := doc.readScopes()
+	if err != nil {
+		return nil, err
+	}
 	paths := make([]string, 0, len(doc.Paths))
 	for p := range doc.Paths {
 		paths = append(paths, p)
@@ -95,9 +131,13 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 			if entry.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", strings.ToUpper(method), path)
 			}
-			movesMoney := money[permission] || auth.IsMoneyPermission(auth.Permission(permission))
+			scope, declared := scopes[permission]
+			if permission != "" && !declared {
+				return nil, fmt.Errorf("%s asks for the scope %s, which x-kumi-scopes does not declare", entry.OperationID, permission)
+			}
 			ops = append(ops, domain.Operation{Service: service, ID: entry.OperationID, Method: strings.ToUpper(method), Path: path,
-				Permission: permission, MovesMoney: movesMoney, NeedsMFA: movesMoney || stepUp[permission], NeedsFreshMFA: freshMFA[permission]})
+				Permission: permission, Callers: scope.Callers, MovesMoney: scope.movesMoney(),
+				NeedsMFA: scope.movesMoney() || scope.has(domain.MarkStepUp), NeedsFreshMFA: scope.has(domain.MarkFreshMFA)})
 		}
 	}
 	return ops, nil
@@ -140,16 +180,15 @@ func readPermission(security []map[string][]string) (string, bool) {
 	}
 }
 
-// readMarked answers the scopes of the contract with the mark.
-func (d document) readMarked(mark string) map[string]bool {
-	marked := map[string]bool{}
-	if d.Scopes == nil {
-		return marked
-	}
-	for _, s := range d.Scopes.Scopes {
-		if slices.Contains(s.Marks, mark) {
-			marked[s.Name] = true
+// readScopes answers the scopes of the contract by name. One that does not say who calls it stops the startup, as it
+// does in the product.
+func (d document) readScopes() (map[string]scopeEntry, error) {
+	scopes := make(map[string]scopeEntry, len(d.Scopes.Scopes))
+	for _, scope := range d.Scopes.Scopes {
+		if err := scope.Validate(); err != nil {
+			return nil, err
 		}
+		scopes[string(scope.Name)] = scope
 	}
-	return marked
+	return scopes, nil
 }

@@ -107,6 +107,10 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 	if err != nil {
 		return nil, err
 	}
+	scopes, err := openapi.ReadScopes(contracts.FS, listContracted(installed))
+	if err != nil {
+		return nil, err
+	}
 	login := command.LoginDeps{UnitOfWork: d.Store, Flows: d.Store, Sessions: d.Store, Identity: d.Identity, Clock: d.Clock,
 		Logger: d.Logger, PlatformTenantID: d.PlatformTenantID}
 	caller := command.NewCallProduct(command.CallProductDeps{UnitOfWork: d.Store, Sessions: d.Store, Identity: d.Identity,
@@ -141,7 +145,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 			Logout: command.NewLogout(login),
 			ReadMe: query.NewReadMe(query.ReadMeDeps{Contracts: contracts, Settings: settings, Tokens: caller, Catalog: catalog, Installed: installed,
 				OwnInstallation: d.Contract.Source == contract.SourceFile, Clock: d.Clock, Logger: d.Logger}),
-			Catalog:    query.NewReadCatalog(catalog),
+			Catalog:    query.NewReadCatalog(catalog, scopes),
 			ClientKeys: d.Identity.ListClientKeys,
 			Logger:     d.Logger,
 		},

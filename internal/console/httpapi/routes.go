@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-jose/go-jose/v4"
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
 
 	"github.com/kumi-blocks/mado/internal/console/command"
@@ -97,10 +99,29 @@ type CatalogOperationBody struct {
 	FreshMFA bool   `json:"fresh_mfa" doc:"It asks for a recent second factor, whatever the tenant's policy: the product answers MADO-0001 when the last one is too old"`
 }
 
+type ScopeLabelBody struct {
+	EN string `json:"en"`
+	PT string `json:"pt"`
+}
+
+type CatalogScopeBody struct {
+	Name        string         `json:"name" doc:"Scope as <service>:<resource>:<action>"`
+	Service     string         `json:"service" doc:"Service whose contract declares it"`
+	Description string         `json:"description" doc:"What it lets the caller do"`
+	Label       ScopeLabelBody `json:"label" doc:"Page or subject it belongs to"`
+	Callers     []string       `json:"callers" doc:"Who may hold it: person, app, operator or service:<name>; an operator also counts as a person in Kumi's own tenant"`
+	Tenant      string         `json:"tenant" enum:"own,customers,installation" doc:"Whose data it acts on: the caller's tenant, the record of customer tenants, or the installation"`
+	Grants      string         `json:"grants,omitempty" enum:"credential,invitation" doc:"What it gives to somebody else, when it gives access"`
+	Money       bool           `json:"money" doc:"It moves money"`
+	StepUp      bool           `json:"step_up" doc:"It asks for a session with the second factor, when the tenant asks for one"`
+	FreshMFA    bool           `json:"fresh_mfa" doc:"It asks for a recent second factor, whatever the tenant's policy"`
+}
+
 type CatalogOutput struct {
 	CacheControl string `header:"Cache-Control"`
 	Body         struct {
-		Operations []CatalogOperationBody `json:"operations"`
+		Operations []CatalogOperationBody `json:"operations" doc:"Operations the kind of session may call"`
+		Scopes     []CatalogScopeBody     `json:"scopes" doc:"Who may call what, from the contracts of the installed services. The scopes of the installation come only to its operators"`
 	}
 }
 
@@ -117,8 +138,8 @@ func (h Handlers) Register(api huma.API) {
 	}, domain.ErrSessionRequired, domain.ErrAddressNotAllowed), h.readMe)
 	huma.Register(api, httpkit.NewOperation(huma.Operation{
 		OperationID: "getConsoleCatalog", Method: http.MethodGet, Path: "/bff/catalog", Tags: []string{"Session"},
-		Summary:     "Operations of the products",
-		Description: "Each operation the console forwards with its scope and whether it asks for the second factor, for the profile editor's preview of pages. The label of each scope comes from Kagi's GET /v1/scopes.",
+		Summary:     "Operations and scopes of the products",
+		Description: "Each operation the console forwards to a session like this one, for the profile editor's preview of pages, and each scope with who may call it and on which tenant (ADR 42).",
 	}, domain.ErrSessionRequired, domain.ErrAddressNotAllowed), h.readCatalog)
 	huma.Register(api, httpkit.NewOperation(huma.Operation{
 		OperationID: "logout", Method: http.MethodPost, Path: "/bff/logout", Tags: []string{"Session"}, DefaultStatus: http.StatusNoContent,
@@ -163,7 +184,22 @@ func (h Handlers) readCatalog(ctx context.Context, _ *struct{}) (*CatalogOutput,
 		out.Body.Operations = append(out.Body.Operations, CatalogOperationBody{Name: op.ReadName(), Scope: op.Permission, StepUp: op.NeedsMFA,
 			FreshMFA: op.NeedsFreshMFA})
 	}
+	out.Body.Scopes = make([]CatalogScopeBody, 0, len(catalog.Scopes))
+	for _, scope := range catalog.Scopes {
+		out.Body.Scopes = append(out.Body.Scopes, buildScopeBody(scope))
+	}
 	return out, nil
+}
+
+func buildScopeBody(scope domain.Scope) CatalogScopeBody {
+	callers := make([]string, 0, len(scope.Callers))
+	for _, caller := range scope.Callers {
+		callers = append(callers, string(caller))
+	}
+	return CatalogScopeBody{Name: string(scope.Name), Service: scope.Service, Description: scope.Description,
+		Label: ScopeLabelBody{EN: scope.LabelEN, PT: scope.LabelPT}, Callers: callers, Tenant: string(scope.Tenant), Grants: string(scope.Grants),
+		Money:  slices.Contains(scope.Marks, domain.MarkMoney) || auth.IsMoneyPermission(scope.Name),
+		StepUp: slices.Contains(scope.Marks, domain.MarkStepUp), FreshMFA: slices.Contains(scope.Marks, domain.MarkFreshMFA)}
 }
 
 func nonNil(values []string) []string {

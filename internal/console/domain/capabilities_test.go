@@ -6,21 +6,27 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-tenancy/go/tenancy"
 )
 
 var testNow = time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 
+var (
+	customers = []auth.Caller{auth.CallerPerson, auth.CallerApp}
+	operators = []auth.Caller{auth.CallerOperator}
+)
+
 var testOperations = []Operation{
-	{Service: ServiceKagi, ID: "listUsers", Method: http.MethodGet, Path: "/v1/users", Permission: "kagi:users:read"},
-	{Service: ServiceKagi, ID: "createUser", Method: http.MethodPost, Path: "/v1/users", Permission: "kagi:users:write"},
-	{Service: ServiceKanri, ID: "getOwnTenant", Method: http.MethodGet, Path: "/kanri/v1/tenant", Permission: "kanri:tenant:read"},
-	{Service: ServiceKanri, ID: "listTenants", Method: http.MethodGet, Path: "/kanri/v1/tenants", Permission: "kanri:tenants:read"},
-	{Service: ServiceKura, ID: "listLedgers", Method: http.MethodGet, Path: "/kura/v1/ledgers", Permission: "kura:ledgers:read"},
+	{Service: ServiceKagi, ID: "listUsers", Method: http.MethodGet, Path: "/v1/users", Permission: "kagi:users:read", Callers: customers},
+	{Service: ServiceKagi, ID: "createUser", Method: http.MethodPost, Path: "/v1/users", Permission: "kagi:users:write", Callers: customers},
+	{Service: ServiceKanri, ID: "getOwnTenant", Method: http.MethodGet, Path: "/kanri/v1/tenant", Permission: "kanri:tenant:read", Callers: customers},
+	{Service: ServiceKanri, ID: "listTenants", Method: http.MethodGet, Path: "/kanri/v1/tenants", Permission: "kanri:tenants:read", Callers: operators},
+	{Service: ServiceKura, ID: "listLedgers", Method: http.MethodGet, Path: "/kura/v1/ledgers", Permission: "kura:ledgers:read", Callers: customers},
 	{Service: ServiceKura, ID: "createTransaction", Method: http.MethodPost, Path: "/kura/v1/ledgers/{ledger_id}/transactions",
-		Permission: "kura:transactions:write", MovesMoney: true},
-	{Service: ServiceNagare, ID: "listSubscriptions", Method: http.MethodGet, Path: "/nagare/v1/subscriptions", Permission: "nagare:subscriptions:read"},
-	{Service: ServiceKiroku, ID: "listEntries", Method: http.MethodGet, Path: "/kiroku/v1/entries", Permission: "kiroku:audit:read"},
+		Permission: "kura:transactions:write", Callers: customers, MovesMoney: true},
+	{Service: ServiceNagare, ID: "listSubscriptions", Method: http.MethodGet, Path: "/nagare/v1/subscriptions", Permission: "nagare:subscriptions:read", Callers: customers},
+	{Service: ServiceKiroku, ID: "listEntries", Method: http.MethodGet, Path: "/kiroku/v1/entries", Permission: "kiroku:audit:read", Callers: customers},
 }
 
 var allScopes = map[string][]string{
@@ -55,7 +61,7 @@ func buildContract(services ...string) Contract {
 // The menu follows the contract: only Kura, only Nagare, both (KUM-129, "Pronto quando").
 func TestTheMenuFollowsTheContract(t *testing.T) {
 	installed := []string{ServiceKagi, ServiceKanri, ServiceKura, ServiceNagare}
-	org := []string{"kagi.createUser", "kagi.listUsers", "kanri.getOwnTenant", "kanri.listTenants"}
+	org := []string{"kagi.createUser", "kagi.listUsers", "kanri.getOwnTenant"}
 	cases := []struct {
 		name     string
 		contract Contract

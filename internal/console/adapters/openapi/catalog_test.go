@@ -1,6 +1,7 @@
 package openapi
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -94,6 +95,9 @@ func TestPublicOperationsStayOutAndAnyTokenOperationsComeIn(t *testing.T) {
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
+x-kumi-scopes:
+  scopes:
+    - {name: "x:y:read", callers: [person], tenant: own}
 paths:
   /v1/public:
     get:
@@ -131,6 +135,9 @@ components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
     consoleClient: {type: apiKey, in: header, name: Kumi-Client-Assertion}
+x-kumi-scopes:
+  scopes:
+    - {name: "kagi:users:read", callers: [person, app], tenant: own}
 paths:
   /v1/sign-in/password:
     post: {operationId: signInWithPassword, security: [{consoleClient: []}]}
@@ -154,9 +161,9 @@ components:
 x-kumi-scopes:
   module: kanri
   scopes:
-    - {name: "kanri:tenants:read", description: Read tenants, label: {en: Tenants, pt: Tenants}}
-    - {name: "kanri:plans:write", description: Change plans, label: {en: Plans, pt: Planos}, marks: [step_up]}
-    - {name: "kanri:tenants:lifecycle", description: Suspend tenants, label: {en: Tenants, pt: Tenants}, marks: [platform_only, fresh_mfa]}
+    - {name: "kanri:tenants:read", description: Read tenants, label: {en: Tenants, pt: Tenants}, callers: [operator], tenant: customers}
+    - {name: "kanri:plans:write", description: Change plans, label: {en: Plans, pt: Planos}, callers: [operator], tenant: installation, marks: [step_up]}
+    - {name: "kanri:tenants:lifecycle", description: Suspend tenants, label: {en: Tenants, pt: Tenants}, callers: [operator], tenant: customers, marks: [fresh_mfa]}
 paths:
   /kanri/v1/tenants:
     get: {operationId: listTenants, security: [{bearerAuth: ["kanri:tenants:read"]}]}
@@ -177,5 +184,27 @@ paths:
 	}
 	if fresh["listTenants"] || fresh["createPlan"] || !fresh["suspendTenant"] {
 		t.Fatalf("fresh mfa = %v", fresh)
+	}
+}
+
+func TestAContractThatDoesNotSayWhoCallsAScopeIsRefused(t *testing.T) {
+	const contract = `
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+x-kumi-scopes:
+  scopes:
+    - {name: "x:y:read"%s}
+paths:
+  /v1/private:
+    get: {operationId: readPrivate, security: [{bearerAuth: ["%s"]}]}
+`
+	for name, raw := range map[string]string{
+		"no callers":       fmt.Sprintf(contract, "", "x:y:read"),
+		"undeclared scope": fmt.Sprintf(contract, ", callers: [person], tenant: own", "x:z:read"),
+	} {
+		if ops, err := parseOperations("x", []byte(raw)); err == nil {
+			t.Errorf("%s: operations = %+v", name, ops)
+		}
 	}
 }

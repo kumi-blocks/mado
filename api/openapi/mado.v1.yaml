@@ -38,13 +38,77 @@ components:
       additionalProperties: false
       properties:
         operations:
+          description: Operations the kind of session may call
           items:
             $ref: "#/components/schemas/CatalogOperationBody"
           type:
             - array
             - "null"
+        scopes:
+          description: Who may call what, from the contracts of the installed services. The scopes of the installation come only to its operators
+          items:
+            $ref: "#/components/schemas/CatalogScopeBody"
+          type:
+            - array
+            - "null"
       required:
         - operations
+        - scopes
+      type: object
+    CatalogScopeBody:
+      additionalProperties: false
+      properties:
+        callers:
+          description: "Who may hold it: person, app, operator or service:<name>; an operator also counts as a person in Kumi's own tenant"
+          items:
+            type: string
+          type:
+            - array
+            - "null"
+        description:
+          description: What it lets the caller do
+          type: string
+        fresh_mfa:
+          description: It asks for a recent second factor, whatever the tenant's policy
+          type: boolean
+        grants:
+          description: What it gives to somebody else, when it gives access
+          enum:
+            - credential
+            - invitation
+          type: string
+        label:
+          $ref: "#/components/schemas/ScopeLabelBody"
+          description: Page or subject it belongs to
+        money:
+          description: It moves money
+          type: boolean
+        name:
+          description: Scope as <service>:<resource>:<action>
+          type: string
+        service:
+          description: Service whose contract declares it
+          type: string
+        step_up:
+          description: It asks for a session with the second factor, when the tenant asks for one
+          type: boolean
+        tenant:
+          description: "Whose data it acts on: the caller's tenant, the record of customer tenants, or the installation"
+          enum:
+            - own
+            - customers
+            - installation
+          type: string
+      required:
+        - name
+        - service
+        - description
+        - label
+        - callers
+        - tenant
+        - money
+        - step_up
+        - fresh_mfa
       type: object
     DiscoverInputBody:
       additionalProperties: false
@@ -430,6 +494,17 @@ components:
       required:
         - authorize_url
       type: object
+    ScopeLabelBody:
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        pt:
+          type: string
+      required:
+        - en
+        - pt
+      type: object
     SignInStepBody:
       additionalProperties: false
       properties:
@@ -522,7 +597,7 @@ openapi: 3.1.0
 paths:
   /bff/catalog:
     get:
-      description: Each operation the console forwards with its scope and whether it asks for the second factor, for the profile editor's preview of pages. The label of each scope comes from Kagi's GET /v1/scopes.
+      description: Each operation the console forwards to a session like this one, for the profile editor's preview of pages, and each scope with who may call it and on which tenant (ADR 42).
       operationId: getConsoleCatalog
       responses:
         "200":
@@ -695,7 +770,7 @@ paths:
           description: Service Unavailable
       security:
         - sessionCookie: []
-      summary: Operations of the products
+      summary: Operations and scopes of the products
       tags:
         - Session
       x-kumi-error-codes:
