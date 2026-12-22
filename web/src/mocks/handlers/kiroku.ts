@@ -4,7 +4,7 @@ import {
   buildCheckpoints,
   checkpointKey,
   type Entry,
-  entryStore,
+  listEntriesOf,
   exportStore,
   type Export,
   readChainEntries,
@@ -42,7 +42,7 @@ function buildProblem<Code extends string>(
 }
 
 function readEntries(): Entry[] {
-  return readPersona().tenantId === tenants.orla.id ? entryStore : [];
+  return listEntriesOf(readPersona().tenantId);
 }
 
 function readLimit(value: string | number | null, fallback: number, max: number): number {

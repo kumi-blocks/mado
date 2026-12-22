@@ -7,9 +7,12 @@ import {
   ledgers,
   makeId,
   now,
+  operators,
   orlaApps,
   orlaPeople,
+  platform,
   subscriptions,
+  tenants,
   transactionId,
 } from "../seed";
 import {
@@ -459,11 +462,15 @@ function readTime(random: () => number, businessHours: boolean): number {
   return Math.min(base.getTime(), now.getTime() - 5 * 60_000);
 }
 
-function buildEntries(): Entry[] {
-  const random = createRandom(30);
+interface TimedDraft {
+  time: number;
+  draft: Draft;
+}
+
+function listOrlaDrafts(random: () => number): TimedDraft[] {
   const total = templates.reduce((sum, [weight]) => sum + weight, 0);
   const counter = {transaction: 76, hold: 1};
-  const timed: {time: number; draft: Draft}[] = [];
+  const timed: TimedDraft[] = [];
   for (let i = 0; i < 194; i += 1) {
     let roll = random() * total;
     const template = templates.find(([weight]) => (roll -= weight) < 0)?.[1] ?? templates[0]?.[1];
@@ -474,7 +481,54 @@ function buildEntries(): Entry[] {
   for (const fixed of fixedDrafts) {
     timed.push({time: new Date(daysAgo(fixed.days, fixed.hour, fixed.minute)).getTime(), draft: fixed.draft});
   }
-  timed.sort((a, b) => a.time - b.time);
+  return timed;
+}
+
+function buildAct(
+  days: number,
+  operator: keyof typeof operators,
+  action: string,
+  target: Draft["target"],
+  details = {},
+): TimedDraft {
+  return {
+    time: new Date(daysAgo(days, 14, days % 60)).getTime(),
+    draft: {
+      kind: "change",
+      source: "kanri",
+      action,
+      actor: {id: operators[operator].id, type: "user", label: operators[operator].name},
+      target,
+      result: "success",
+      details,
+      ip: "203.0.113.24",
+      businessHours: true,
+    },
+  };
+}
+
+// listOperatorDrafts are the acts of Kumi's operators: Kanri records them in Kumi's own trail and in the customer's.
+function listOperatorDrafts(tenantId?: string): TimedDraft[] {
+  return [
+    buildAct(
+      110,
+      "helena",
+      "tenant.contract_changed",
+      {type: "tenant", id: tenants.vereda.id},
+      {plan: "enterprise v2"},
+    ),
+    buildAct(45, "helena", "tenant.contract_changed", {type: "tenant", id: tenants.orla.id}, {plan: "growth v3"}),
+    buildAct(30, "bruno", "tenant.contract_changed", {type: "tenant", id: makeId("tenant:ancora")}),
+    buildAct(12, "bruno", "tenant.suspended", {type: "tenant", id: makeId("tenant:vento-sul")}, {reason: "request"}),
+    buildAct(6, "bruno", "tenant.suspended", {type: "tenant", id: tenants.pacato.id}, {reason: "payment"}),
+    buildAct(5, "helena", "tenant.close_requested", {type: "tenant", id: tenants.ferro.id}),
+    buildAct(4, "bruno", "tenant.closed", {type: "tenant", id: tenants.ferro.id}),
+    buildAct(2, "helena", "tenant.created", {type: "tenant", id: tenants.nimbo.id}, {plan: "growth v3"}),
+  ].filter((entry) => tenantId === undefined || entry.draft.target.id === tenantId);
+}
+
+function buildEntries(random: () => number, drafts: TimedDraft[]): Entry[] {
+  const timed = drafts.toSorted((a, b) => a.time - b.time);
   const heads: Record<Chain, {seq: number; hash: string}> = {
     change: {seq: firstSeq.change - 1, hash: readHash("chain:change:archive")},
     access: {seq: firstSeq.access - 1, hash: readHash("chain:access:archive")},
@@ -508,7 +562,17 @@ function buildEntries(): Entry[] {
   });
 }
 
-export const entryStore: Entry[] = buildEntries().toReversed();
+const orlaRandom = createRandom(30);
+
+export const entryStore: Entry[] = buildEntries(orlaRandom, listOrlaDrafts(orlaRandom)).toReversed();
+
+const platformEntries = buildEntries(createRandom(7), listOperatorDrafts()).toReversed();
+const veredaEntries = buildEntries(createRandom(8), listOperatorDrafts(tenants.vereda.id)).toReversed();
+
+export function listEntriesOf(tenantId: string): Entry[] {
+  if (tenantId === tenants.orla.id) return entryStore;
+  return tenantId === platform.tenantId ? platformEntries : veredaEntries;
+}
 
 export function readChainEntries(chain: Chain): Entry[] {
   return entryStore.filter((entry) => entry.chain === chain).toSorted((a, b) => a.integrity.seq - b.integrity.seq);

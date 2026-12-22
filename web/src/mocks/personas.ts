@@ -1,7 +1,10 @@
 import {kagiOperations, kanriOperations, kirokuOperations, kuraOperations, nagareOperations} from "./operations";
-import {operators, orlaPeople, platform, type Person, tenants} from "./seed";
+import {chooseExtensions} from "./data/kanri";
+import {operators, orlaPeople, platform, type Person, tenants, veredaPeople} from "./seed";
 
-export type PersonaKey = "operator" | "tenant";
+// operator is Kumi's, tenant a customer of the SaaS, byoc the account of a customer that runs its own installation,
+// and installation the console inside that installation.
+export type PersonaKey = "operator" | "tenant" | "byoc" | "installation";
 
 export interface Persona {
   key: PersonaKey;
@@ -25,9 +28,25 @@ const platformOnlyKagi = new Set<string>([
   "reissueTemporaryPassword",
 ]);
 
+const customerKanri = new Set<string>(["getOwnTenant", "switchExtension", "listOwnLicenses", "getOwnLicensePackage"]);
+const ownLicense = new Set<string>(["getLicense"]);
+
 function name(service: string, ids: readonly string[]): string[] {
   return ids.map((id) => `${service}.${id}`);
 }
+
+const customerOperations = [
+  ...name(
+    "kagi",
+    kagiOperations.filter((id) => !platformOnlyKagi.has(id)),
+  ),
+  ...name("kiroku", kirokuOperations),
+];
+
+const customerKanriOperations = name(
+  "kanri",
+  kanriOperations.filter((id) => customerKanri.has(id)),
+);
 
 export const personas: Record<PersonaKey, Persona> = {
   operator: {
@@ -36,7 +55,14 @@ export const personas: Record<PersonaKey, Persona> = {
     tenantId: platform.tenantId,
     tenantName: platform.name,
     person: operators.helena,
-    operations: [...name("kagi", kagiOperations), ...name("kanri", kanriOperations)],
+    operations: [
+      ...name("kagi", kagiOperations),
+      ...name(
+        "kanri",
+        kanriOperations.filter((id) => !customerKanri.has(id)),
+      ),
+      ...name("kiroku", kirokuOperations),
+    ],
   },
   tenant: {
     key: "tenant",
@@ -45,14 +71,30 @@ export const personas: Record<PersonaKey, Persona> = {
     tenantName: tenants.orla.name,
     person: orlaPeople.marina,
     operations: [
+      ...customerOperations,
+      ...customerKanriOperations,
       ...name(
-        "kagi",
-        kagiOperations.filter((id) => !platformOnlyKagi.has(id)),
+        "kura",
+        kuraOperations.filter((id) => !ownLicense.has(id)),
       ),
-      ...name("kura", kuraOperations),
       ...name("nagare", nagareOperations),
-      ...name("kiroku", kirokuOperations),
     ],
+  },
+  byoc: {
+    key: "byoc",
+    area: "tenant",
+    tenantId: tenants.vereda.id,
+    tenantName: tenants.vereda.name,
+    person: veredaPeople.sofia,
+    operations: [...customerOperations, ...customerKanriOperations],
+  },
+  installation: {
+    key: "installation",
+    area: "tenant",
+    tenantId: tenants.vereda.id,
+    tenantName: "",
+    person: veredaPeople.sofia,
+    operations: [...customerOperations, ...name("kura", kuraOperations)],
   },
 };
 
@@ -61,7 +103,7 @@ const SIGNED_OUT_KEY = "mado.mock.signedOut";
 const SECOND_FACTOR_KEY = "mado.mock.secondFactorAt";
 
 function isPersonaKey(value: unknown): value is PersonaKey {
-  return value === "operator" || value === "tenant";
+  return typeof value === "string" && Object.hasOwn(personas, value);
 }
 
 export function readPersona(): Persona {
@@ -74,7 +116,9 @@ export function choosePersona(key: PersonaKey) {
 }
 
 export function readPersonaForEmail(email: string): PersonaKey {
-  return email.trim().toLowerCase().endsWith(`@${platform.domain}`) ? "operator" : "tenant";
+  const domain = email.trim().toLowerCase().split("@").at(-1);
+  if (domain === platform.domain) return "operator";
+  return domain === tenants.vereda.domain ? "byoc" : "tenant";
 }
 
 export function isSignedOut(): boolean {
@@ -96,6 +140,12 @@ export function hasRecentSecondFactor(maxAgeSeconds: number): boolean {
 
 export function applyPersonaFromURL() {
   const url = new URL(window.location.href);
+  const extensions = url.searchParams.get("extensions");
+  if (extensions !== null) {
+    chooseExtensions(extensions.split(","));
+    url.searchParams.delete("extensions");
+    window.history.replaceState(null, "", url);
+  }
   const asked = url.searchParams.get("persona");
   if (asked === null) return;
   localStorage.removeItem(SECOND_FACTOR_KEY);

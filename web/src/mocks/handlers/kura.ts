@@ -1,5 +1,7 @@
 import type {HttpHandler} from "msw";
 import {kuraHttp} from "../http";
+import {describeOwnLicense, listTenantLicenses} from "../data/licenses";
+import {readPersona} from "../personas";
 import {makeId} from "../seed";
 import {kuraStore as store} from "../data/kura";
 import {buildClose, buildCloseBalances, buildCloses, listCloseDays} from "../data/kura-closes";
@@ -799,7 +801,26 @@ const scheduledHandlers = [
   }),
 ];
 
+const licenseHandlers = [
+  kuraHttp.get("/kura/v1/license", ({response}) => {
+    const {tenantId} = readPersona();
+    const license = listTenantLicenses(tenantId)[0];
+    if (!license) return response(404).json(buildProblem(404, "KUMI-0005", "No license is installed"));
+    const {id, products, not_before, expires_at, state} = describeOwnLicense(license);
+    return response(200).json({
+      license_id: id,
+      products: products ?? [],
+      not_before,
+      expires_at,
+      days_remaining: Math.floor((new Date(expires_at).getTime() - Date.now()) / 86_400_000),
+      state: state === "expiring" || state === "expired" ? state : "active",
+      registry_matches: true,
+    });
+  }),
+];
+
 export const kuraHandlers: HttpHandler[] = [
+  ...licenseHandlers,
   ...ledgerHandlers,
   ...routeHandlers,
   ...catalogHandlers,

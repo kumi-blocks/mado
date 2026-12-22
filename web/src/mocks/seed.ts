@@ -90,6 +90,10 @@ export const orlaPeople = {
   beatriz: person("beatriz", "Beatriz Nogueira", tenants.orla.domain, "finance-operator"),
 };
 
+export const veredaPeople = {
+  sofia: person("sofia", "Sofia Arruda", tenants.vereda.domain, "admin"),
+};
+
 export const orlaApps = {
   payments: {id: makeId("app:orla-payments"), name: "payments-api", displayName: "Payments API"},
   backoffice: {id: makeId("app:orla-backoffice"), name: "backoffice", displayName: "Backoffice worker"},

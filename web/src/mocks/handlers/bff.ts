@@ -1,10 +1,12 @@
 import {listScopes} from "../data/kagiScopes";
+import {readSwitches} from "../data/kanri";
 import {bffHttp} from "../http";
 import {readSessionBrand} from "./kagi";
 import {kagiCatalog, kanriCatalog, kirokuCatalog, kuraCatalog, nagareCatalog} from "../operations";
 import {
   choosePersona,
   isSignedOut,
+  type PersonaKey,
   readPersona,
   readPersonaForEmail,
   recordSecondFactor,
@@ -31,6 +33,21 @@ const catalog = Object.entries({
   })),
 );
 
+const tenantKinds = {operator: "platform", tenant: "saas", byoc: "byoc", installation: "saas"} as const;
+
+// listExtensions gives the installation Kiroku alone, so the console there shows one installed and one not.
+function listExtensions(persona: PersonaKey) {
+  if (persona === "operator") return [];
+  if (persona === "installation") return [{name: "kiroku", installed: true, enabled: true, always_on: true}];
+  const switches = readSwitches();
+  return (["kiroku", "nagare"] as const).map((name) => ({
+    name,
+    installed: true,
+    enabled: persona === "byoc" || switches[name].enabled,
+    always_on: persona === "byoc",
+  }));
+}
+
 const sessionRequired = {
   type: "about:blank",
   title: "Sign in to continue",
@@ -50,7 +67,7 @@ export const bffHandlers = [
     const scopes = [...new Set(catalog.filter((op) => persona.operations.includes(op.name)).map((op) => op.scope))];
     return response(200).json({
       area: persona.area,
-      brand: persona.area === "tenant" ? {display_name: tenants.orla.name, ...readSessionBrand()} : {},
+      brand: persona.key === "tenant" ? {display_name: tenants.orla.name, ...readSessionBrand()} : {},
       client_ip: "",
       contract_unavailable: false,
       csrf_token: CSRF,
@@ -58,14 +75,11 @@ export const bffHandlers = [
       mfa: true,
       mfa_required: true,
       operations: persona.operations,
+      own_installation: persona.key === "installation",
+      tenant_kind: tenantKinds[persona.key],
       products:
-        persona.area === "tenant"
-          ? [
-              {name: "kura", installed: true, contracted: true, usage_blocked: false},
-              {name: "nagare", installed: true, contracted: true, usage_blocked: false},
-              {name: "kiroku", installed: true, contracted: true, usage_blocked: false},
-            ]
-          : [],
+        persona.area === "tenant" ? [{name: "kura", installed: true, contracted: true, usage_blocked: false}] : [],
+      extensions: listExtensions(persona.key),
       scopes: scopes.filter(Boolean),
       tenant_id: persona.tenantId,
       tenant_name: persona.tenantName,

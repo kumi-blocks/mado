@@ -33,6 +33,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ["kura:routes:write", "Create, update and delete routes", "Routes", "Rotas"],
     ["kura:fees:read", "Read and simulate fees", "Fees", "Tarifas"],
     ["kura:fees:write", "Set and delete fees", "Fees", "Tarifas", ["step_up"]],
+    ["kura:license:read", "Read the license of this installation", "License", "Licença"],
   ],
   nagare: [
     [
@@ -82,12 +83,21 @@ const rows: Record<string, readonly ScopeRow[]> = {
       ["platform_only"],
     ],
     [
+      "kanri:extensions:write",
+      "Turn the extensions of your own tenant on and off",
+      "Extensions",
+      "Extensões",
+      ["fresh_mfa"],
+    ],
+    [
       "kanri:licenses:read",
-      "Read the registry file of a tenant (platform operators only)",
-      "Registry",
-      "Registro",
+      "Read the licenses of every tenant and download their drafts and packages",
+      "Licenses",
+      "Licenças",
       ["platform_only"],
     ],
+    ["kanri:licenses:issue", "Register and cancel licenses", "Licenses", "Licenças", ["platform_only", "fresh_mfa"]],
+    ["kanri:tenant_licenses:read", "Read and download the licenses of your own tenant", "Licenses", "Licenças"],
     ["kanri:plans:read", "Read plans (platform operators only)", "Plans", "Planos", ["platform_only"]],
     [
       "kanri:plans:write",
