@@ -71,7 +71,7 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
-	stepUp, freshMFA := doc.buildStepUp(), doc.readMarked(domain.MarkFreshMFA)
+	money, stepUp, freshMFA := doc.readMarked(domain.MarkMoney), doc.readMarked(domain.MarkStepUp), doc.readMarked(domain.MarkFreshMFA)
 	paths := make([]string, 0, len(doc.Paths))
 	for p := range doc.Paths {
 		paths = append(paths, p)
@@ -95,8 +95,9 @@ func parseOperations(service string, raw []byte) ([]domain.Operation, error) {
 			if entry.OperationID == "" {
 				return nil, fmt.Errorf("%s %s has no operationId", strings.ToUpper(method), path)
 			}
+			movesMoney := money[permission] || auth.IsMoneyPermission(auth.Permission(permission))
 			ops = append(ops, domain.Operation{Service: service, ID: entry.OperationID, Method: strings.ToUpper(method), Path: path,
-				Permission: permission, NeedsMFA: stepUp(permission), NeedsFreshMFA: freshMFA[permission]})
+				Permission: permission, MovesMoney: movesMoney, NeedsMFA: movesMoney || stepUp[permission], NeedsFreshMFA: freshMFA[permission]})
 		}
 	}
 	return ops, nil
@@ -139,31 +140,15 @@ func readPermission(security []map[string][]string) (string, bool) {
 	}
 }
 
-// undeclaredStepUp is the step-up of the products whose contract has no x-kumi-scopes block yet: they change whether a
-// whole tenant works or who first enters it, and Kanri (KANRI-0003) and Kagi (KAGI-0012) refuse them without the
-// second factor with a 403 instead of the 401 of RFC 9470. It goes away with the block of each product (ADR 32, 2.2).
-var undeclaredStepUp = []string{"kanri:tenants:lifecycle", "kagi:tenants:onboard"}
-
-// buildStepUp answers whether a scope asks for the second factor before the console forwards it: the money and
-// step_up marks of the contract, with Kumi's money scopes as the floor (ADR 32, 2.2).
-func (d document) buildStepUp() func(permission string) bool {
-	declared := d.readMarked(domain.MarkMoney, domain.MarkStepUp)
-	return func(permission string) bool {
-		if auth.IsMoneyPermission(auth.Permission(permission)) || declared[permission] {
-			return true
-		}
-		return d.Scopes == nil && slices.Contains(undeclaredStepUp, permission)
-	}
-}
-
-// readMarked answers the scopes of the contract with any of the marks.
-func (d document) readMarked(marks ...string) map[string]bool {
+// readMarked answers the scopes of the contract with the mark. Kagi's contract has no x-kumi-scopes block: its marks
+// reach the screens with its GET /v1/scopes.
+func (d document) readMarked(mark string) map[string]bool {
 	marked := map[string]bool{}
 	if d.Scopes == nil {
 		return marked
 	}
 	for _, s := range d.Scopes.Scopes {
-		if slices.ContainsFunc(s.Marks, func(mark string) bool { return slices.Contains(marks, mark) }) {
+		if slices.Contains(s.Marks, mark) {
 			marked[s.Name] = true
 		}
 	}

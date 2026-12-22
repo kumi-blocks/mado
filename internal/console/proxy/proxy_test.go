@@ -1,7 +1,9 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -30,6 +32,40 @@ type refusingCaller struct{ err error }
 
 func (c refusingCaller) CallProduct(context.Context, domain.Session, domain.ProductRequest) (*http.Response, error) {
 	return nil, c.err
+}
+
+type answeringCaller struct{ answer *http.Response }
+
+func (c answeringCaller) CallProduct(context.Context, domain.Session, domain.ProductRequest) (*http.Response, error) {
+	return c.answer, nil
+}
+
+// The license holds the hash of the bytes in the zip, so nothing may change on the way (ADR 39).
+func TestAZipReachesTheBrowserByteForByte(t *testing.T) {
+	catalog, err := domain.NewCatalog([]domain.Operation{{Service: "kanri", ID: "getOwnLicensePackage", Method: http.MethodGet,
+		Path: "/kanri/v1/tenant/licenses/{license_id}/package"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := []byte("PK\x03\x04\x00\r\n\xff\xfe\n\x00")
+	logger, now := slog.New(slog.DiscardHandler), time.Now()
+	sessions := liveSession{session: domain.Session{Area: domain.AreaTenant, LastSeenAt: now, ExpiresAt: now.Add(time.Hour)}}
+	guard := httpapi.NewGuard(sessions, httpkit.TrustedProxies{}, clock.System(), "https://console.kumi.test", logger)
+	answer := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(content)), Header: http.Header{
+		"Content-Type": {"application/zip"}, "Content-Disposition": {`attachment; filename="license.zip"`}, "Cache-Control": {"no-store"}}}
+	request := httptest.NewRequest(http.MethodGet, "/api/kanri/kanri/v1/tenant/licenses/0199/package", nil)
+	request.AddCookie(&http.Cookie{Name: httpkit.SessionCookie, Value: "session"})
+	recorder := httptest.NewRecorder()
+	guard.Wrap(NewHandler(catalog, answeringCaller{answer: answer}, logger)).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || !bytes.Equal(recorder.Body.Bytes(), content) {
+		t.Fatalf("answer = %d %q", recorder.Code, recorder.Body.Bytes())
+	}
+	for name, want := range map[string]string{"Content-Type": "application/zip", "Content-Disposition": `attachment; filename="license.zip"`,
+		"Cache-Control": "no-store"} {
+		if got := recorder.Header().Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
 }
 
 func TestAStepUpTellsTheBrowserHowRecentTheSecondFactorMustBe(t *testing.T) {

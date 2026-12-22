@@ -73,7 +73,7 @@ func (h *Handler) forward(w http.ResponseWriter, r *http.Request) error {
 	}
 	_, escaped, _ := splitPath(r.URL.EscapedPath())
 	resp, err := h.caller.CallProduct(r.Context(), s, domain.ProductRequest{Service: service, Method: r.Method, Path: escaped,
-		RawQuery: r.URL.RawQuery, Header: copyRequestHeaders(r.Header), Body: body, NeedsMFA: op.NeedsMFA, Operation: op.ReadName(), Permission: op.Permission})
+		RawQuery: r.URL.RawQuery, Header: copyRequestHeaders(r.Header), Body: body, MovesMoney: op.MovesMoney, Operation: op.ReadName()})
 	if err != nil {
 		return err
 	}

@@ -275,7 +275,7 @@ export interface components {
             id: string;
             /** Format: date-time */
             last_attempt_at?: string;
-            /** @description Network or timeout error of the last attempt. */
+            /** @description Network or timeout error of the last attempt, or why the delivery ended without one. */
             last_error?: string;
             /** Format: int32 */
             last_response_status?: number;
@@ -571,7 +571,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -672,7 +672,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -779,7 +779,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -890,7 +890,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1023,7 +1023,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1120,7 +1120,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0017";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0017" | "KUMI-0018";
                     };
                 };
             };
@@ -1227,7 +1227,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1332,7 +1332,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1443,7 +1443,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1569,7 +1569,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1678,7 +1678,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1787,7 +1787,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -1910,7 +1910,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -2033,7 +2033,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };
@@ -2145,7 +2145,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };

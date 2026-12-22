@@ -95,11 +95,9 @@ type ProductRequest struct {
 	RawQuery string
 	Header   http.Header
 	Body     io.Reader
-	// NeedsMFA asks for the second factor before sending, unless the tenant turned it off or the product is Kagi, which
-	// checks it (ADR 24, section 7; ADR 32; ADR 40).
-	NeedsMFA   bool
+	// MovesMoney asks for the second factor before sending, unless the tenant turned it off (ADR 24, section 7; ADR 32).
+	MovesMoney bool
 	Operation  string
-	Permission string
 }
 
 // Upstream sends a request to the public origin of a product, with the token and a fresh DPoP proof.
@@ -110,11 +108,6 @@ type Upstream interface {
 // ProductCaller is a call to a product on behalf of a session.
 type ProductCaller interface {
 	CallProduct(ctx context.Context, s Session, r ProductRequest) (*http.Response, error)
-}
-
-// StepUpMarks are Kagi's marks of the scopes that ask for the second factor before the console sends them (ADR 32).
-type StepUpMarks interface {
-	IsStepUp(ctx context.Context, s Session, scope string) bool
 }
 
 // ContractSource answers what the tenant of a session contracted: Kanri in SaaS, the registry file in BYOC.

@@ -69,7 +69,7 @@ func newCaller(t *testing.T, policy string, upstream *recordedUpstream) (*CallPr
 func TestMoneyWithoutTheSecondFactorAsksForTheStepUpWhileTheTenantRequiresIt(t *testing.T) {
 	upstream := &recordedUpstream{}
 	caller, s := newCaller(t, "required", upstream)
-	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kura", NeedsMFA: true, Operation: "kura.createTransaction"})
+	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kura", MovesMoney: true, Operation: "kura.createTransaction"})
 	closeBody(resp)
 	if !errs.HasCode(err, domain.ErrStepUpRequired) || upstream.sent != 0 {
 		t.Fatalf("err = %v, sent = %d", err, upstream.sent)
@@ -79,7 +79,7 @@ func TestMoneyWithoutTheSecondFactorAsksForTheStepUpWhileTheTenantRequiresIt(t *
 func TestWithTheTenantsSecondFactorOffMoneyGoesWithoutAStepUp(t *testing.T) {
 	upstream := &recordedUpstream{}
 	caller, s := newCaller(t, "optional", upstream)
-	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kura", NeedsMFA: true})
+	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kura", MovesMoney: true})
 	closeBody(resp)
 	if err != nil || resp.StatusCode != http.StatusCreated || upstream.sent != 1 {
 		t.Fatalf("resp = %v, err = %v", resp, err)
@@ -94,7 +94,7 @@ func TestWithTheSecondFactorOffTheProductsRefusalIsNotAStepUp(t *testing.T) {
 	for policy, wantStepUp := range map[string]bool{"required": true, "optional": false} {
 		caller, s := newCaller(t, policy, &recordedUpstream{answer: refusal})
 		s.AMR = []string{"pwd", "mfa"}
-		resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kura", NeedsMFA: true})
+		resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kura", MovesMoney: true})
 		closeBody(resp)
 		if wantStepUp != errs.HasCode(err, domain.ErrStepUpRequired) {
 			t.Errorf("%s: err = %v", policy, err)
@@ -132,12 +132,12 @@ func TestA401WithoutTheChallengeGoesBackAsItIs(t *testing.T) {
 	}
 }
 
-// Kagi enforces its own step_up marks, so the console sends the call and leaves the answer to it (ADR 40).
-func TestKagiDecidesOnItsOwnMarks(t *testing.T) {
+// Every product enforces its own step_up marks, so the console sends the call and leaves the answer to it (ADR 40).
+func TestTheProductDecidesOnItsStepUpMarks(t *testing.T) {
 	refusal := &http.Response{StatusCode: http.StatusForbidden, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"code":"KAGI-0012"}`))}
 	upstream := &recordedUpstream{answer: refusal}
 	caller, s := newCaller(t, "required", upstream)
-	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kagi", NeedsMFA: true})
+	resp, err := caller.CallProduct(context.Background(), s, domain.ProductRequest{Service: "kagi"})
 	closeBody(resp)
 	if err != nil || resp.StatusCode != http.StatusForbidden || upstream.sent != 1 {
 		t.Fatalf("resp = %v, err = %v, sent = %d", resp, err, upstream.sent)

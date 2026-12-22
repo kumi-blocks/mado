@@ -695,6 +695,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/kura/v1/license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the license of this installation
+         * @description What the license installed next to Kura covers and until when, never its token. An expired license
+         *     refuses the administrative operations (`KUMI-0017`) and never the money ones. Where Kumi runs Kura
+         *     the license is Kumi's, and the answer is `404`.
+         */
+        get: operations["getLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/kura/v1/scheduled-transactions": {
         parameters: {
             query?: never;
@@ -1582,6 +1604,27 @@ export interface components {
             balance_key?: string;
             /** @enum {string} */
             direction: "debit" | "credit";
+        };
+        License: {
+            /**
+             * Format: int64
+             * @description Whole days until expires_at, negative after it.
+             */
+            days_remaining: number;
+            /** Format: date-time */
+            expires_at: string;
+            license_id: string;
+            /** Format: date-time */
+            not_before: string;
+            /** @description Products the license covers. Extensions are not in it: they come with any product. */
+            products: string[];
+            /** @description Whether the tenants file on disk is the one this license was issued with. While it is false Kura keeps the last good file and does not start again. */
+            registry_matches: boolean;
+            /**
+             * @description `expiring`: inside the warning period before `expires_at`.
+             * @enum {string}
+             */
+            state: "active" | "expiring" | "expired";
         };
         Page: {
             has_more: boolean;
@@ -2810,6 +2853,8 @@ export interface operations {
             /** @description Unauthorized */
             401: {
                 headers: {
+                    /** @description `error="insufficient_user_authentication"` with `max_age=600` (RFC 9470) when a token issued to a person has no `mfa` in `amr` and the tenant does not make it optional: sign in again with the second factor. The scheme is `Bearer`, or `DPoP` for a request with a proof. */
+                    "WWW-Authenticate"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6247,6 +6292,8 @@ export interface operations {
             /** @description Unauthorized */
             401: {
                 headers: {
+                    /** @description `error="insufficient_user_authentication"` with `max_age=600` (RFC 9470) when a token issued to a person has no `mfa` in `amr` and the tenant does not make it optional: sign in again with the second factor. The scheme is `Bearer`, or `DPoP` for a request with a proof. */
+                    "WWW-Authenticate"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6379,6 +6426,8 @@ export interface operations {
             /** @description Unauthorized */
             401: {
                 headers: {
+                    /** @description `error="insufficient_user_authentication"` with `max_age=600` (RFC 9470) when a token issued to a person has no `mfa` in `amr` and the tenant does not make it optional: sign in again with the second factor. The scheme is `Bearer`, or `DPoP` for a request with a proof. */
+                    "WWW-Authenticate"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6722,6 +6771,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Route"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    getLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installed license */
+            200: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["License"];
                 };
             };
             /** @description Bad Request */

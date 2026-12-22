@@ -351,7 +351,7 @@ func checkResetLink(t *testing.T, link *browser, token string) {
 	}
 }
 
-func TestTheOperatorAreaReachesOnlyKagiAndKanri(t *testing.T) {
+func TestTheOperatorAreaReachesOnlyKagiKanriAndItsOwnTrail(t *testing.T) {
 	h := newHarness(t)
 	b := h.newBrowser()
 	b.signIn(h.addPerson(h.platform, "operator"), "")
@@ -360,11 +360,11 @@ func TestTheOperatorAreaReachesOnlyKagiAndKanri(t *testing.T) {
 		t.Fatalf("me = %+v", me)
 	}
 	for _, op := range me.Operations {
-		if !strings.HasPrefix(op, "kagi.") && !strings.HasPrefix(op, "kanri.") {
+		if !strings.HasPrefix(op, "kagi.") && !strings.HasPrefix(op, "kanri.") && !strings.HasPrefix(op, "kiroku.") {
 			t.Errorf("operator offered %s", op)
 		}
 	}
-	if !slices.Contains(me.Operations, "kanri.listTenants") {
+	if !slices.Contains(me.Operations, "kanri.listTenants") || !slices.Contains(me.Operations, "kiroku.listEntries") {
 		t.Errorf("operations = %v", me.Operations)
 	}
 	if status, body, _ := b.call(call{method: http.MethodGet, path: "/api/kura/kura/v1/ledgers"}); status != http.StatusNotFound || body["code"] != "MADO-0004" {

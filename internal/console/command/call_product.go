@@ -28,12 +28,12 @@ type CallProductDeps struct {
 	Upstream   domain.Upstream
 	Clock      clock.Clock
 	Logger     *slog.Logger
-	// Marks adds Kagi's step-up marks to those of the contracts; nil leaves the contracts' alone.
-	Marks domain.StepUpMarks
 }
 
 // CallProduct sends a request to a product with the session's token for that product, asking Kagi for one when the
-// stored one is missing or about to expire. A product's challenge becomes ErrStepUpRequired. With the tenant's second
+// stored one is missing or about to expire. Money asks for the second factor before it is sent, because Kagi leaves its
+// scopes out of a session without one and the product would answer a missing scope with no challenge; every other mark
+// is the product's to enforce (ADR 40). A product's challenge becomes ErrStepUpRequired. With the tenant's second
 // factor off, only one with max_age does, since the sign-in it leads to asks the factor anyway (ADR 40); without it,
 // the person could not pass the step-up and the answer goes back as it is.
 type CallProduct struct {
@@ -50,7 +50,7 @@ func (uc *CallProduct) CallProduct(ctx context.Context, s domain.Session, r doma
 		return nil, err
 	}
 	mfaOptional := token.IsMFAOptional()
-	if !s.HasMFA() && !mfaOptional && uc.needsMFA(ctx, s, r) {
+	if r.MovesMoney && !s.HasMFA() && !mfaOptional {
 		return nil, errs.New(domain.ErrStepUpRequired, r.Operation+" needs the second factor")
 	}
 	resp, err := uc.deps.Upstream.Send(ctx, r, token, proof)
@@ -96,19 +96,6 @@ func readMaxAge(challenge string) (time.Duration, bool) {
 	}
 	return time.Duration(seconds) * time.Second, true
 }
-
-// needsMFA is the console's own check, for the products that do not enforce the step_up mark yet and for money, whose
-// scopes Kagi leaves out of a session without the second factor, so the product answers a missing scope and no
-// challenge. Kagi enforces its own marks (KAGI-0012), and fresh_mfa is always the product's to check (ADR 40).
-func (uc *CallProduct) needsMFA(ctx context.Context, s domain.Session, r domain.ProductRequest) bool {
-	if r.Service == domain.ServiceKagi {
-		return false
-	}
-	return r.NeedsMFA || (uc.deps.Marks != nil && uc.deps.Marks.IsStepUp(ctx, s, r.Permission))
-}
-
-// SetMarks gives the caller Kagi's step-up marks, which are read through the caller itself.
-func (uc *CallProduct) SetMarks(marks domain.StepUpMarks) { uc.deps.Marks = marks }
 
 // ObtainToken answers a fresh token of the product and the signer of the session's key.
 func (uc *CallProduct) ObtainToken(ctx context.Context, s domain.Session, service string) (domain.ProductToken, *auth.ProofSigner, error) {

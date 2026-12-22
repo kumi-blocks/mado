@@ -78,6 +78,27 @@ components:
         - passkey
         - password_reset
       type: object
+    ExtensionBody:
+      additionalProperties: false
+      properties:
+        always_on:
+          description: "It has no switch: installed is on"
+          type: boolean
+        enabled:
+          description: It is on for the tenant now
+          type: boolean
+        installed:
+          description: The extension runs in this installation
+          type: boolean
+        name:
+          description: Extension, such as nagare
+          type: string
+      required:
+        - name
+        - installed
+        - enabled
+        - always_on
+      type: object
     FieldError:
       additionalProperties: false
       properties:
@@ -129,6 +150,13 @@ components:
           description: When the session ends, at most 8 h after the login
           format: date-time
           type: string
+        extensions:
+          description: Extensions of the tenant, on or off (ADR 41)
+          items:
+            $ref: "#/components/schemas/ExtensionBody"
+          type:
+            - array
+            - "null"
         mfa:
           description: The login proved a second factor
           type: boolean
@@ -142,6 +170,9 @@ components:
           type:
             - array
             - "null"
+        own_installation:
+          description: This console runs in the customer's own installation, with its contract in the registry file
+          type: boolean
         products:
           description: "Products of the tenant: installed, contracted or both"
           items:
@@ -159,6 +190,13 @@ components:
         tenant_id:
           description: Tenant of the session
           type: string
+        tenant_kind:
+          description: Customer of Kumi's SaaS, customer that runs its own installation, or Kumi itself; empty when the contract could not be read
+          enum:
+            - saas
+            - byoc
+            - platform
+          type: string
         tenant_name:
           description: Name of the tenant in its contract; empty in the platform area or without a contract
           type: string
@@ -169,6 +207,7 @@ components:
           $ref: "#/components/schemas/UserBody"
       required:
         - tenant_id
+        - own_installation
         - area
         - user
         - mfa
@@ -176,6 +215,7 @@ components:
         - csrf_token
         - expires_at
         - products
+        - extensions
         - operations
         - scopes
         - contract_unavailable

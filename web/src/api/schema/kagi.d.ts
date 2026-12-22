@@ -72,8 +72,7 @@ export interface paths {
         };
         /**
          * List the audit log, newest first
-         * @deprecated
-         * @description Deprecated: the tenant's audit trail is in Kiroku, GET /kiroku/v1/entries?source=kagi, which also proves it was not changed. This route answers until the console reads from Kiroku.
+         * @description The changes to the tenant's identity and access, which Kagi keeps even while the tenant has Kiroku off (ADR 41). While it is on, GET /kiroku/v1/entries?source=kagi answers them too and proves they were not changed.
          */
         get: operations["listAudit"];
         put?: never;
@@ -792,7 +791,7 @@ export interface paths {
         get?: never;
         /**
          * Apply the state of a tenant from the Kanri
-         * @description Platform tenant only, for the Kanri (ADR 21): creates the organization, the console and the admin app when missing, enables them when the status is active and disables them otherwise, revoking every token of the tenant when it leaves active, and keeps the products. The version already applied changes nothing; an older one answers 409 with applied_version.
+         * @description Platform tenant only, for the Kanri (ADR 21): creates the organization, the console and the admin app when missing, enables them when the status is active and disables them otherwise, revoking every token of the tenant when it leaves active, and keeps the products and extensions. The version already applied changes nothing; an older one answers 409 with applied_version.
          */
         put: operations["applyTenantState"];
         post?: never;
@@ -1123,7 +1122,7 @@ export interface components {
             client_secret: string;
         };
         ApplyTenantStateInputBody: {
-            /** @description The products the tenant contracted */
+            /** @description The products the tenant contracted and the extensions (nagare, kiroku) available to it, on or off */
             products: string[] | null;
             /**
              * @description Only active enables the organization, the console and the apps
@@ -1226,7 +1225,7 @@ export interface components {
             description?: string;
             /** @description Not the name of a system profile */
             name: string;
-            /** @description Scopes of the catalog; in a tenant whose products Kagi knows, only of contracted products */
+            /** @description Scopes of the catalog; in a tenant whose contract Kagi knows, only of its products and of the extensions available to it */
             scopes: string[] | null;
         };
         CreateUserInputBody: {
@@ -1466,7 +1465,7 @@ export interface components {
         };
         ProfileWriteBody: {
             description?: string;
-            /** @description Scopes of the catalog; in a tenant whose products Kagi knows, only of contracted products */
+            /** @description Scopes of the catalog; in a tenant whose contract Kagi knows, only of its products and of the extensions available to it */
             scopes: string[] | null;
         };
         ProviderBody: {
@@ -2344,8 +2343,6 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
-                    Deprecation?: string;
-                    Link?: string;
                     [name: string]: unknown;
                 };
                 content: {

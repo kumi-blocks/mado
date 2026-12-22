@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strconv"
 	"sync"
@@ -47,17 +48,31 @@ func NewSource(cfg Config, caller domain.ProductCaller, c clock.Clock) (domain.C
 		return nil, err
 	}
 	if cfg.Source == SourceFile {
-		return &FileSource{path: cfg.File}, nil
+		return &FileSource{path: cfg.File, clock: c}, nil
 	}
 	return &KanriSource{caller: caller, clock: c, cache: map[string]cached{}}, nil
 }
 
-func buildContract(status tenancy.Status, plan *registry.PlanRef, products map[string]tenancy.Entitlement) domain.Contract {
-	contract := domain.Contract{Status: string(status), Products: map[string]domain.ProductContract{}}
+// buildContract takes extensions as the source answered them; nil is a source of before the extensions, which lists
+// them among the products, always on (ADR 41).
+func buildContract(kind tenancy.Kind, status tenancy.Status, plan *registry.PlanRef, products map[string]tenancy.Entitlement,
+	extensions map[string]domain.ExtensionSwitch) domain.Contract {
+	contract := domain.Contract{Kind: kind, Status: string(status), Products: map[string]domain.ProductContract{},
+		Extensions: map[string]domain.ExtensionSwitch{}}
+	if contract.Kind == "" {
+		contract.Kind = tenancy.KindSaaS
+	}
+	maps.Copy(contract.Extensions, extensions)
 	if plan != nil && plan.ID != "" {
 		contract.Plan = plan.ID + " v" + strconv.Itoa(plan.Version)
 	}
 	for name, e := range products {
+		if domain.IsExtension(name) {
+			if extensions == nil {
+				contract.Extensions[name] = domain.ExtensionSwitch{Enabled: true, Desired: true}
+			}
+			continue
+		}
 		contract.Products[name] = domain.ProductContract{UsageBlocked: e.UsageBlocked}
 	}
 	return contract
@@ -77,10 +92,30 @@ type cached struct {
 }
 
 type ownTenant struct {
-	Name     string                         `json:"name"`
-	Status   tenancy.Status                 `json:"status"`
-	Plan     registry.PlanRef               `json:"plan"`
-	Products map[string]tenancy.Entitlement `json:"products"`
+	Name       string                         `json:"name"`
+	Kind       tenancy.Kind                   `json:"kind"`
+	Status     tenancy.Status                 `json:"status"`
+	Plan       registry.PlanRef               `json:"plan"`
+	Products   map[string]tenancy.Entitlement `json:"products"`
+	Extensions map[string]ownExtension        `json:"extensions"`
+}
+
+type ownExtension struct {
+	Enabled     bool       `json:"enabled"`
+	Desired     bool       `json:"desired"`
+	EffectiveAt *time.Time `json:"effective_at"`
+	AlwaysOn    bool       `json:"always_on"`
+}
+
+func (t ownTenant) buildSwitches() map[string]domain.ExtensionSwitch {
+	if t.Extensions == nil {
+		return nil
+	}
+	switches := make(map[string]domain.ExtensionSwitch, len(t.Extensions))
+	for name, e := range t.Extensions {
+		switches[name] = domain.ExtensionSwitch(e)
+	}
+	return switches
 }
 
 func (k *KanriSource) ReadContract(ctx context.Context, s domain.Session) (domain.Contract, error) {
@@ -105,7 +140,7 @@ func (k *KanriSource) ReadContract(ctx context.Context, s domain.Session) (domai
 	if err = json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(&body); err != nil {
 		return domain.Contract{}, fmt.Errorf("read the tenant from Kanri: %w", err)
 	}
-	contract := buildContract(body.Status, &body.Plan, body.Products)
+	contract := buildContract(body.Kind, body.Status, &body.Plan, body.Products, body.buildSwitches())
 	contract.Name = body.Name
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -120,7 +155,8 @@ func (k *KanriSource) ReadContract(ctx context.Context, s domain.Session) (domai
 
 // FileSource reads the tenants.json of the installation at each call: the file is small and changes by hand.
 type FileSource struct {
-	path string
+	path  string
+	clock clock.Clock
 }
 
 func (f *FileSource) ReadContract(_ context.Context, s domain.Session) (domain.Contract, error) {
@@ -130,8 +166,20 @@ func (f *FileSource) ReadContract(_ context.Context, s domain.Session) (domain.C
 	}
 	for _, r := range records {
 		if r.TenantID == s.TenantID {
-			return buildContract(r.Status, r.Plan, r.Products), nil
+			return buildContract(r.Kind, r.Status, r.Plan, r.Products, buildSwitches(r, f.clock.Now())), nil
 		}
 	}
 	return domain.Contract{Products: map[string]domain.ProductContract{}}, nil
+}
+
+func buildSwitches(r registry.Record, now time.Time) map[string]domain.ExtensionSwitch {
+	if r.Extensions == nil {
+		return nil
+	}
+	switches := make(map[string]domain.ExtensionSwitch, len(r.Extensions))
+	for name, e := range r.Extensions {
+		on := e.IsOn(now)
+		switches[name] = domain.ExtensionSwitch{Enabled: on, Desired: on, AlwaysOn: e.AlwaysOn}
+	}
+	return switches
 }

@@ -25,14 +25,18 @@ import (
 	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 	"github.com/kumi-blocks/libs/kumi-testkit/go/authtest"
+
+	"github.com/kumi-blocks/mado/internal/console/domain"
 )
 
 // scopesByResource is what Kagi grants a tenant admin per product.
 var scopesByResource = map[string][]string{
-	"urn:kumi:kagi":   {"kagi:users:read", "kagi:users:write", "kagi:apps:read", "kagi:apps:write"},
-	"urn:kumi:kanri":  {"kanri:tenant:read", "kanri:tenants:read", "kanri:tenants:write", "kanri:tenants:lifecycle", "kanri:plans:read"},
+	"urn:kumi:kagi": {"kagi:users:read", "kagi:users:write", "kagi:apps:read", "kagi:apps:write"},
+	"urn:kumi:kanri": {"kanri:tenant:read", "kanri:tenants:read", "kanri:tenants:write", "kanri:tenants:lifecycle", "kanri:plans:read",
+		"kanri:extensions:write", "kanri:licenses:read"},
 	"urn:kumi:kura":   {"kura:ledgers:read", "kura:transactions:write"},
 	"urn:kumi:nagare": {"nagare:subscriptions:read", "nagare:subscriptions:write"},
+	"urn:kumi:kiroku": {"kiroku:audit:read"},
 }
 
 type grant struct {
@@ -193,7 +197,7 @@ func (k *fakeKagi) signAccess(g grant, resource, jkt string) string {
 	optional := k.mfaOff[g.tenantID]
 	var scopes []string
 	for _, s := range scopesByResource[resource] {
-		if strings.HasPrefix(s, "kanri:tenants:") && g.tenantID != k.platform {
+		if (strings.HasPrefix(s, "kanri:tenants:") || strings.HasPrefix(s, "kanri:licenses:")) && g.tenantID != k.platform {
 			continue
 		}
 		if auth.IsMoneyPermission(auth.Permission(s)) && !slices.Contains(g.amr, "mfa") && !optional {
@@ -308,14 +312,14 @@ func (k *fakeKagi) countRefreshes(resource string) (int, int) {
 }
 
 // findChallenge answers the step-up a product asks for: any second factor for money, unless the tenant turned it off,
-// and a recent one for a contract, in every tenant (ADR 40).
+// and a recent one for a contract or a suspension, in every tenant (ADR 40).
 func findChallenge(r *http.Request, claims auth.Claims) string {
 	switch {
 	case claims.HasMFA():
 		return ""
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/transactions") && !claims.IsMFAOptional():
 		return `DPoP error="insufficient_user_authentication"`
-	case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/contract"):
+	case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/contract"), strings.HasSuffix(r.URL.Path, "/suspend"):
 		return `DPoP error="insufficient_user_authentication", algs="ES256", max_age=600`
 	default:
 		return ""
@@ -346,8 +350,7 @@ func newFakeProduct(t *testing.T, origin func() string) http.Handler {
 			return
 		}
 		if r.URL.Path == "/kanri/v1/tenant" {
-			writeJSON(w, http.StatusOK, map[string]any{"status": "active", "plan": map[string]any{"id": "growth", "version": 3},
-				"products": contractedProducts(claims.TenantID)})
+			writeJSON(w, http.StatusOK, buildOwnTenant(claims.TenantID))
 			return
 		}
 		if r.Method == http.MethodGet && (r.URL.Path == "/v1/system-settings" || r.URL.Path == "/v1/branding") {
@@ -400,20 +403,28 @@ func readTenantLook(tenantID ids.UUID, path string) map[string]any {
 	return map[string]any{}
 }
 
-func setContract(tenantID ids.UUID, products ...string) {
+// setContract contracts the products and turns on the extensions named; the other extensions are off.
+func setContract(tenantID ids.UUID, services ...string) {
 	contractsMu.Lock()
 	defer contractsMu.Unlock()
-	contracts[tenantID] = products
+	contracts[tenantID] = services
 }
 
-func contractedProducts(tenantID ids.UUID) map[string]any {
+func buildOwnTenant(tenantID ids.UUID) map[string]any {
 	contractsMu.Lock()
 	defer contractsMu.Unlock()
-	out := map[string]any{}
-	for _, p := range contracts[tenantID] {
-		out[p] = map[string]any{"usage_blocked": false}
+	products, extensions := map[string]any{}, map[string]any{}
+	for _, name := range []string{domain.ServiceKiroku, domain.ServiceNagare} {
+		on := slices.Contains(contracts[tenantID], name)
+		extensions[name] = map[string]any{"name": name, "enabled": on, "desired": on, "always_on": false, "resource_limits": map[string]any{}}
 	}
-	return out
+	for _, name := range contracts[tenantID] {
+		if !domain.IsExtension(name) {
+			products[name] = map[string]any{"usage_blocked": false}
+		}
+	}
+	return map[string]any{"name": "Acme", "kind": "saas", "status": "active", "plan": map[string]any{"id": "growth", "version": 3},
+		"products": products, "extensions": extensions}
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

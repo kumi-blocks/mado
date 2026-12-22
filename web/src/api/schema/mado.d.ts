@@ -323,6 +323,16 @@ export interface components {
             /** @description Single sign-on of the organization, when it has one */
             sso: components["schemas"]["SSOBody"];
         };
+        ExtensionBody: {
+            /** @description It has no switch: installed is on */
+            always_on: boolean;
+            /** @description It is on for the tenant now */
+            enabled: boolean;
+            /** @description The extension runs in this installation */
+            installed: boolean;
+            /** @description Extension, such as nagare */
+            name: string;
+        };
         FieldError: {
             code: string;
             field: string;
@@ -353,18 +363,27 @@ export interface components {
              * @description When the session ends, at most 8 h after the login
              */
             expires_at: string;
+            /** @description Extensions of the tenant, on or off (ADR 41) */
+            extensions: components["schemas"]["ExtensionBody"][] | null;
             /** @description The login proved a second factor */
             mfa: boolean;
             /** @description The tenant asks for the second factor; off, only the fresh_mfa actions ask for it (ADR 32, ADR 40) */
             mfa_required: boolean;
             /** @description Product operations the person may call, as <service>.<operationId> */
             operations: string[] | null;
+            /** @description This console runs in the customer's own installation, with its contract in the registry file */
+            own_installation: boolean;
             /** @description Products of the tenant: installed, contracted or both */
             products: components["schemas"]["ProductBody"][] | null;
             /** @description Scopes the person holds in the products the session reaches; a profile is built only from these */
             scopes: string[] | null;
             /** @description Tenant of the session */
             tenant_id: string;
+            /**
+             * @description Customer of Kumi's SaaS, customer that runs its own installation, or Kumi itself; empty when the contract could not be read
+             * @enum {string}
+             */
+            tenant_kind?: "saas" | "byoc" | "platform";
             /** @description Name of the tenant in its contract; empty in the platform area or without a contract */
             tenant_name?: string;
             /** @description IANA time zone the screens show dates in; America/Sao_Paulo until the tenant picks one */

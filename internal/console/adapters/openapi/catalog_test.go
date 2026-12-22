@@ -3,7 +3,6 @@ package openapi
 import (
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/kumi-blocks/mado/contracts"
@@ -22,11 +21,17 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	perService := map[string]int{}
-	var withMFA, anyToken []string
+	var money, withMFA, fresh, anyToken []string
 	for _, op := range ops {
 		perService[op.Service]++
 		if op.NeedsMFA {
 			withMFA = append(withMFA, op.Service+"."+op.ID)
+		}
+		if op.MovesMoney {
+			money = append(money, op.Service+"."+op.ID)
+		}
+		if op.NeedsFreshMFA {
+			fresh = append(fresh, op.Service+"."+op.ID)
 		}
 		if op.ID == "" {
 			t.Errorf("%+v has no id", op)
@@ -40,29 +45,22 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 			t.Errorf("%s has no operation", s)
 		}
 	}
-	checkSecondFactor(t, withMFA)
+	checkOperations(t, "money", money, "kura.createTransaction", "kura.reverseTransaction", "kura.createHold", "kura.commitHold",
+		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction")
+	checkOperations(t, "money and step_up", withMFA, append(money, "kura.setOverdraftLimit", "kura.putFeePackage",
+		"kura.deactivateFeePackage", "kiroku.createExport", "kiroku.updateSettings")...)
+	checkOperations(t, "fresh_mfa", fresh, "kanri.createPlan", "kanri.createPlanVersion", "kanri.createTenant", "kanri.changeTenantContract",
+		"kanri.suspendTenant", "kanri.reactivateTenant", "kanri.requestTenantClose", "kanri.approveTenantClose", "kanri.registerLicense",
+		"kanri.cancelLicense", "kanri.switchExtension")
 	if !slices.Equal(anyToken, []string{"kagi.getBranding", "kagi.getBrandingLogo", "kagi.getScopeCatalog", "kagi.getSystemSettings"}) {
 		t.Errorf("operations open to any token = %v", anyToken)
 	}
 }
 
-// checkSecondFactor is the step-up the contracts mark: money, the overdraft limit and fees, the tenant lifecycle,
-// the onboarding of customer people and the audit trail's exports and settings, and nothing else.
-func checkSecondFactor(t *testing.T, withMFA []string) {
+func checkOperations(t *testing.T, mark string, got []string, want ...string) {
 	t.Helper()
-	for _, name := range []string{"kura.createTransaction", "kanri.suspendTenant", "kanri.reactivateTenant",
-		"kanri.requestTenantClose", "kanri.approveTenantClose", "kagi.listOnboardings", "kagi.createOnboardingPerson",
-		"kagi.reissueTemporaryPassword", "kagi.cancelOnboarding", "kura.reverseTransaction", "kura.setOverdraftLimit",
-		"kiroku.createExport", "kiroku.updateSettings"} {
-		if !slices.Contains(withMFA, name) {
-			t.Errorf("%s does not ask for the second factor", name)
-		}
-	}
-	for _, name := range withMFA {
-		if !strings.HasPrefix(name, "kura.") && !strings.HasPrefix(name, "kanri.") && !strings.Contains(name, "Onboard") &&
-			name != "kagi.reissueTemporaryPassword" && name != "kiroku.createExport" && name != "kiroku.updateSettings" {
-			t.Errorf("%s asks for the second factor outside the marked scopes", name)
-		}
+	if got, want = slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(want)); !slices.Equal(got, want) {
+		t.Errorf("operations marked %s = %v, want %v", mark, got, want)
 	}
 }
 

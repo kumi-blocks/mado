@@ -97,7 +97,7 @@ export interface paths {
         put?: never;
         /**
          * Export the entries a filter selects
-         * @description Answers at once with a `pending` export; poll `GET /kiroku/v1/exports/{export_id}` until it is `ready`. The file is kept 7 days. An installation without object storage answers `409` `KIROKU-0004`.
+         * @description Answers at once with a `pending` export; poll `GET /kiroku/v1/exports/{export_id}` until it is `ready`. The file is kept 7 days. With the trail off it can take up to an hour. An installation without object storage answers `409` `KIROKU-0004`.
          */
         post: operations["createExport"];
         delete?: never;
@@ -151,7 +151,7 @@ export interface paths {
         get: operations["getSettings"];
         /**
          * Change the audit settings of the tenant
-         * @description Only the fields sent change. The read policy reaches every product in seconds through `kiroku.settings.v1`; the change itself is an entry of the tenant's trail with before and after. Retention has floors: `change_hot_days` at least 30, `access_hot_days` from 1 to 395, `archive_years` from 1 to 10.
+         * @description Only the fields sent change. The read policy reaches every service in seconds through `kiroku.settings.v1`; the change itself is an entry of the tenant's trail with before and after. Retention has floors: `change_hot_days` at least 30, `access_hot_days` from 1 to 395, `archive_years` from 1 to 10. With the trail off it answers `403` `KUMI-0018`.
          */
         put: operations["updateSettings"];
         post?: never;
@@ -649,7 +649,7 @@ export interface operations {
                 from?: string;
                 /** @description Entries recorded before */
                 to?: string;
-                /** @description The product the entry came from: kura, kagi, kanri, nagare, kiroku */
+                /** @description The service the entry came from: kura, kagi, kanri, nagare, kiroku */
                 source?: string;
                 /** @description Only entries of this chain */
                 kind?: "change" | "access";
@@ -1461,7 +1461,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0003" | "KUMI-0004";
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0018";
                     };
                 };
             };

@@ -50,6 +50,13 @@ type ProductBody struct {
 	UsageBlocked bool   `json:"usage_blocked" doc:"Metered actions are blocked for the tenant"`
 }
 
+type ExtensionBody struct {
+	Name      string `json:"name" doc:"Extension, such as nagare"`
+	Installed bool   `json:"installed" doc:"The extension runs in this installation"`
+	Enabled   bool   `json:"enabled" doc:"It is on for the tenant now"`
+	AlwaysOn  bool   `json:"always_on" doc:"It has no switch: installed is on"`
+}
+
 type BrandBody struct {
 	DisplayName string `json:"display_name,omitempty" doc:"Name the customer shows inside the console"`
 	LogoURL     string `json:"logo_url,omitempty" doc:"Path of the logo for a light background, through the console's proxy and with its version"`
@@ -57,21 +64,24 @@ type BrandBody struct {
 }
 
 type MeBody struct {
-	TenantID            string        `json:"tenant_id" doc:"Tenant of the session"`
-	TenantName          string        `json:"tenant_name,omitempty" doc:"Name of the tenant in its contract; empty in the platform area or without a contract"`
-	Area                string        `json:"area" enum:"tenant,platform" doc:"Which area of the console the session opens"`
-	User                UserBody      `json:"user"`
-	MFA                 bool          `json:"mfa" doc:"The login proved a second factor"`
-	MFARequired         bool          `json:"mfa_required" doc:"The tenant asks for the second factor; off, only the fresh_mfa actions ask for it (ADR 32, ADR 40)"`
-	CSRFToken           string        `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every write"`
-	ExpiresAt           time.Time     `json:"expires_at" doc:"When the session ends, at most 8 h after the login"`
-	Products            []ProductBody `json:"products" doc:"Products of the tenant: installed, contracted or both"`
-	Operations          []string      `json:"operations" doc:"Product operations the person may call, as <service>.<operationId>"`
-	Scopes              []string      `json:"scopes" doc:"Scopes the person holds in the products the session reaches; a profile is built only from these"`
-	ContractUnavailable bool          `json:"contract_unavailable" doc:"The contract could not be read; only the organization is shown"`
-	TimeZone            string        `json:"time_zone" doc:"IANA time zone the screens show dates in; America/Sao_Paulo until the tenant picks one"`
-	Brand               BrandBody     `json:"brand" doc:"The customer's brand inside the console; the sign-in screen stays Kumi's"`
-	ClientIP            string        `json:"client_ip" doc:"The address the console sees the browser at, so the IP allowlist never locks its editor out"`
+	TenantID            string          `json:"tenant_id" doc:"Tenant of the session"`
+	TenantName          string          `json:"tenant_name,omitempty" doc:"Name of the tenant in its contract; empty in the platform area or without a contract"`
+	TenantKind          string          `json:"tenant_kind,omitempty" enum:"saas,byoc,platform" doc:"Customer of Kumi's SaaS, customer that runs its own installation, or Kumi itself; empty when the contract could not be read"`
+	OwnInstallation     bool            `json:"own_installation" doc:"This console runs in the customer's own installation, with its contract in the registry file"`
+	Area                string          `json:"area" enum:"tenant,platform" doc:"Which area of the console the session opens"`
+	User                UserBody        `json:"user"`
+	MFA                 bool            `json:"mfa" doc:"The login proved a second factor"`
+	MFARequired         bool            `json:"mfa_required" doc:"The tenant asks for the second factor; off, only the fresh_mfa actions ask for it (ADR 32, ADR 40)"`
+	CSRFToken           string          `json:"csrf_token" doc:"Send it in X-Mado-CSRF with every write"`
+	ExpiresAt           time.Time       `json:"expires_at" doc:"When the session ends, at most 8 h after the login"`
+	Products            []ProductBody   `json:"products" doc:"Products of the tenant: installed, contracted or both"`
+	Extensions          []ExtensionBody `json:"extensions" doc:"Extensions of the tenant, on or off (ADR 41)"`
+	Operations          []string        `json:"operations" doc:"Product operations the person may call, as <service>.<operationId>"`
+	Scopes              []string        `json:"scopes" doc:"Scopes the person holds in the products the session reaches; a profile is built only from these"`
+	ContractUnavailable bool            `json:"contract_unavailable" doc:"The contract could not be read; only the organization is shown"`
+	TimeZone            string          `json:"time_zone" doc:"IANA time zone the screens show dates in; America/Sao_Paulo until the tenant picks one"`
+	Brand               BrandBody       `json:"brand" doc:"The customer's brand inside the console; the sign-in screen stays Kumi's"`
+	ClientIP            string          `json:"client_ip" doc:"The address the console sees the browser at, so the IP allowlist never locks its editor out"`
 }
 
 type MeOutput struct {
@@ -128,7 +138,12 @@ func (h Handlers) readMe(ctx context.Context, _ *struct{}) (*MeOutput, error) {
 	for _, p := range me.Capabilities.Products {
 		products = append(products, ProductBody{Name: p.Name, Installed: p.Installed, Contracted: p.Contracted, UsageBlocked: p.UsageBlocked})
 	}
+	extensions := make([]ExtensionBody, 0, len(me.Capabilities.Extensions))
+	for _, e := range me.Capabilities.Extensions {
+		extensions = append(extensions, ExtensionBody{Name: e.Name, Installed: e.Installed, Enabled: e.Enabled, AlwaysOn: e.AlwaysOn})
+	}
 	return &MeOutput{CacheControl: "no-store", Body: MeBody{TenantID: s.TenantID.String(), TenantName: me.TenantName, Area: string(s.Area),
+		TenantKind: string(me.TenantKind), OwnInstallation: me.OwnInstallation, Extensions: extensions,
 		User: UserBody{Subject: s.Subject, Name: s.DisplayName, Email: s.Email}, MFA: s.HasMFA(), MFARequired: me.MFARequired, Scopes: nonNil(me.Scopes), CSRFToken: s.CSRFToken, ExpiresAt: s.ExpiresAt,
 		Products: products, Operations: me.Capabilities.Operations, ContractUnavailable: me.ContractUnavailable, TimeZone: me.TimeZone,
 		Brand:    BrandBody{DisplayName: me.Brand.DisplayName, LogoURL: me.Brand.LogoURL, LogoDarkURL: me.Brand.LogoDarkURL},

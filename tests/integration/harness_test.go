@@ -92,7 +92,8 @@ func newHarness(t *testing.T) *harness {
 	if err = identity.EnsureClientKey(ctx); err != nil {
 		t.Fatal(err)
 	}
-	up, err := upstream.NewClient(map[string]string{"kagi": h.kagi.URL(), "kanri": product.URL, "kura": product.URL, "nagare": product.URL})
+	up, err := upstream.NewClient(map[string]string{"kagi": h.kagi.URL(), "kanri": product.URL, "kura": product.URL, "nagare": product.URL,
+		"kiroku": product.URL})
 	if err != nil {
 		t.Fatal(err)
 	}

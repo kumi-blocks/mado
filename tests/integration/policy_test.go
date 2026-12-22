@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
+
+	"github.com/kumi-blocks/mado/internal/console/httpapi"
 )
 
 // With the tenant's second factor off, the sign-in asks for no code and money goes without a step-up (ADR 32).
@@ -31,8 +33,10 @@ func TestWithTheSecondFactorOffTheSignInAndMoneyAskForNoCode(t *testing.T) {
 	if me.MFA || me.MFARequired || !slices.Contains(me.Operations, "kura.createTransaction") {
 		t.Fatalf("me = %+v", me)
 	}
-	if slices.ContainsFunc(me.Operations, func(op string) bool { return strings.HasPrefix(op, "nagare.") }) {
-		t.Errorf("a product outside the contract is offered: %v", me.Operations)
+	if len(me.Products) != 1 || me.Products[0].Name != "kura" || !slices.ContainsFunc(me.Extensions, func(e httpapi.ExtensionBody) bool {
+		return e.Name == "nagare" && e.Installed && !e.Enabled
+	}) {
+		t.Errorf("products = %+v, extensions = %+v, want only kura, and nagare off", me.Products, me.Extensions)
 	}
 	if status, body, _ := b.call(call{method: http.MethodPost, path: createTransaction, body: `{}`}); status != http.StatusCreated {
 		t.Fatalf("money with the second factor off = %d %v", status, body)
