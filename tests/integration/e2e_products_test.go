@@ -26,6 +26,7 @@ type e2eProducts struct {
 	subscriptions []map[string]any
 	plans         []map[string]any
 	staleMFA      bool
+	nagareSwitch  map[string]any
 	kura          *httptest.Server
 	nagare        *httptest.Server
 	kanri         *httptest.Server
@@ -77,13 +78,52 @@ func startE2EProducts(t *testing.T, kagiURL string, contracted []string) *e2ePro
 
 func (p *e2eProducts) routeKanri(mux *http.ServeMux) {
 	mux.HandleFunc("GET /kanri/v1/tenant", func(w http.ResponseWriter, _ *http.Request) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
 		products := map[string]any{}
 		for _, name := range p.contracted {
 			products[name] = map[string]any{"usage_blocked": false}
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"status": "active", "plan": map[string]any{"id": "growth", "version": 1}, "products": products})
+		writeJSON(w, http.StatusOK, map[string]any{"kind": "saas", "status": "active", "contract_ends_on": nil,
+			"plan": map[string]any{"id": "growth", "version": 1}, "products": products,
+			"extensions": map[string]any{"kiroku": buildE2EExtension("kiroku"), "nagare": p.readNagare()}})
 	})
+	mux.HandleFunc("PUT /kanri/v1/tenant/extensions/nagare", p.switchNagare)
 	p.routePlans(mux)
+}
+
+func buildE2EExtension(name string) map[string]any {
+	return map[string]any{"name": name, "enabled": true, "desired": true, "effective_at": nil, "always_on": false,
+		"resource_limits": map[string]any{}}
+}
+
+func (p *e2eProducts) readNagare() map[string]any {
+	if p.nagareSwitch == nil {
+		return buildE2EExtension("nagare")
+	}
+	return maps.Clone(p.nagareSwitch)
+}
+
+// switchNagare keeps the switch on its way, with its reason, for a session that holds the scope (ADR 41).
+func (p *e2eProducts) switchNagare(w http.ResponseWriter, r *http.Request) {
+	if !slices.Contains(readClaims(r.Context()).Scopes, "kanri:extensions:write") || r.Header.Get("Idempotency-Key") == "" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"code": "KANRI-0403", "title": "refused"})
+		return
+	}
+	var body struct {
+		Enabled bool   `json:"enabled"`
+		Reason  string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Reason == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "KANRI-0400", "title": "reason"})
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.nagareSwitch = buildE2EExtension("nagare")
+	p.nagareSwitch["desired"] = body.Enabled
+	p.nagareSwitch["effective_at"] = time.Now().Add(2 * time.Minute).UTC().Format(time.RFC3339)
+	writeJSON(w, http.StatusOK, p.nagareSwitch)
 }
 
 func (p *e2eProducts) routeKura(mux *http.ServeMux) {
@@ -337,7 +377,8 @@ func (p *e2eProducts) createPlanVersion(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var body struct {
-		Products map[string]any `json:"products"`
+		Products   map[string]any `json:"products"`
+		Extensions map[string]any `json:"extensions"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Products) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"code": "KANRI-0400", "title": "products"})
@@ -352,7 +393,7 @@ func (p *e2eProducts) createPlanVersion(w http.ResponseWriter, r *http.Request) 
 	}
 	versions, _ := plan["versions"].([]map[string]any)
 	version := map[string]any{"plan_id": plan["id"], "version": len(versions) + 1, "created_at": "2026-12-01T10:00:00Z",
-		"products": body.Products}
+		"products": body.Products, "extensions": body.Extensions}
 	plan["versions"] = append(versions, version)
 	writeJSON(w, http.StatusCreated, version)
 }

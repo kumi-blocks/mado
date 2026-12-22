@@ -43,8 +43,8 @@ var e2eAdminScopes = []string{"kura:ledgers:read", "kura:accounts:read", "kura:a
 // TestTheConsoleInABrowserAgainstKagi is the e2e of the console (ADR 24, section 10, and ADR 30): the real Kagi,
 // built from its repository, signs the customer admin in on the console's own screen through its sign-in API, with
 // the temporary password changed at the first sign-in and a TOTP enrolled on the spot; the admin manages the team and
-// the apps in the real Kagi through the console, posts a Kura transaction and creates a Nagare subscription, and signs
-// out, which revokes the session. The admin then builds a tenant profile in the console's editor and gives it to a
+// the apps in the real Kagi through the console, posts a Kura transaction, creates a Nagare subscription and turns
+// Nagare off (ADR 41), and signs out, which revokes the session. The admin then builds a tenant profile in the console's editor and gives it to a
 // person, who sees only its pages (ADR 26, part A). Signed out, the admin resets the password with the link Kagi emails
 // to an SMTP test server (ADR 30 phase B), then turns the organization's second factor off, after which the sign-in
 // asks no code and money asks no step-up (ADR 32). Kura, Nagare and the Kanri contract are stand-ins that check the
@@ -62,7 +62,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	}
 	madoURL := fmt.Sprintf("http://localhost:%d", listener.Addr().(*net.TCPAddr).Port)
 	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
-	products := startE2EProducts(t, k.url, []string{"kura", "nagare"})
+	products := startE2EProducts(t, k.url, []string{"kura"})
 
 	tenant := ids.NewV7()
 	admin := kagiPerson{username: "ana", name: "Ana Admin"}
@@ -176,6 +176,17 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		if subs := products.readSubscriptions(); len(subs) != 1 || fmt.Sprint(subs[0]["event_types"]) != "[kura.transaction.posted]" {
 			t.Errorf("subscriptions = %v", subs)
 		}
+	})
+
+	t.Run("the admin turns Nagare off, which takes two minutes", func(t *testing.T) {
+		b.clickLink(t, "Extensions")
+		b.clickButton(t, "Turn off Nagare")
+		b.waitText(t, "Your webhooks and their secrets are kept.")
+		b.fill(t, "#extension-reason-nagare", "Not used yet")
+		b.shot(t, "10a-turn-nagare-off")
+		b.clickDialogButton(t, "Turn off Nagare")
+		b.waitText(t, "It keeps working until then.")
+		b.waitText(t, "Turn on Nagare")
 	})
 
 	t.Run("the admin uploads the organization's logo in Settings > Brand and the sidebar shows it", func(t *testing.T) {

@@ -503,6 +503,8 @@ func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2e
 	b.clickButton(t, "Add meter")
 	b.fill(t, "#product-0-meter-0-name", "transactions")
 	b.fill(t, "#product-0-meter-0-included", "1000")
+	b.fill(t, "#extension-nagare-rps", "10")
+	b.fill(t, "#extension-nagare-burst", "20")
 	b.shot(t, "16-plan-version-editor")
 	b.clickButton(t, "Publish version 1")
 	b.waitText(t, "What version 1 gives")
@@ -517,6 +519,9 @@ func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2e
 	}
 	if terms := fmt.Sprint(versions[0]["products"]); !strings.Contains(terms, "rps:50") || !strings.Contains(terms, "name:transactions") {
 		t.Errorf("version 1 gives %s", terms)
+	}
+	if terms := fmt.Sprint(versions[0]["extensions"]); !strings.Contains(terms, "nagare") || strings.Contains(terms, "kiroku") {
+		t.Errorf("version 1 limits the extensions with %s", terms)
 	}
 }
 
