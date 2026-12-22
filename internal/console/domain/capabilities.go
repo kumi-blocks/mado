@@ -258,9 +258,8 @@ func listExtensions(installed []string, contract Contract, now time.Time) []Exte
 }
 
 const (
-	MarkMoney        = "money"
-	MarkStepUp       = "step_up"
-	MarkFreshMFA     = "fresh_mfa"
-	MarkPlatformOnly = "platform_only"
-	MarkSeparated    = "separated"
+	MarkMoney     = "money"
+	MarkStepUp    = "step_up"
+	MarkFreshMFA  = "fresh_mfa"
+	MarkSeparated = "separated"
 )
