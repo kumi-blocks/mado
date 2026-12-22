@@ -1,0 +1,10 @@
+# Domain rules of Mado
+
+What the service does and must keep doing. The ADRs of `kumi-blocks/architecture` say why. Update this file in the
+same commit that changes the behavior.
+
+- `contracts/*.v1.yaml` are copies of the products' OpenAPI documents. Refresh them with `make contracts` (reads `PRODUCTS_DIR`, default `..`). Do not hand-edit them. The proxy forwards only the operations they declare for the kind of caller of the session (ADR 42), and a contract whose scopes do not say who calls them stops the startup.
+- Mado keeps sessions only. No business data, no ledger cache, no screen preferences (those stay in `localStorage`).
+- The browser never holds a token. Tokens, refresh tokens and DPoP keys stay in the BFF, encrypted with `kumi-keys`.
+- No impersonation, and no path for a Kumi operator to customer data. The area comes from the session's `tid`.
+- Mado changes no other service. A missing product feature is fixed in that product's `/v1`, not worked around in the BFF.

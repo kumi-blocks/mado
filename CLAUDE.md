@@ -1,3 +1,9 @@
+# This file
+
+Only commands, code conventions and traps that the code does not show. What the product does, and why, goes in
+`docs/domain-rules.md` or in an ADR, never here. Read `docs/domain-rules.md` before changing behavior. A new line here
+must name something an agent would get wrong without it.
+
 # Commands
 
 - Build and unit tests: `make build`, `make test`. One Go test: `go test ./internal/console/command -run TestName`.
@@ -9,7 +15,7 @@
 # Conventions
 
 - `/bff/*` is code-first with huma. After changing a `/bff` operation, run `make openapi` to rewrite `api/openapi/mado.v1.yaml`, then `cd web && bun run api` to regenerate `web/src/api/schema`. Commit both. CI fails on any diff.
-- `contracts/*.v1.yaml` are copies of the products' OpenAPI documents. Refresh them with `make contracts` (reads `PRODUCTS_DIR`, default `..`). Do not hand-edit them. The proxy forwards only the operations they declare for the kind of caller of the session (ADR 42), and a contract whose scopes do not say who calls them stops the startup.
+- `contracts/*.v1.yaml` are copies of the products' OpenAPI documents. Refresh them with `make contracts` (reads `PRODUCTS_DIR`, default `..`). Do not hand-edit them.
 - UI text goes in `web/src/locales/<lang>/*.json`, never inline. English is the default.
 - Problem responses are translated by their `code` on the SPA. New BFF errors are `MADO-*` in `internal/console/domain/errors.go`.
 - Lint and format the SPA with oxlint and oxfmt, not ESLint or Prettier. Components come from the shadcn CLI (`web/components.json`), on Base UI. For UI work follow the shadcn skills in `web/.agents/skills` (`shadcn`, `migrate-radix-to-base`): pick the shadcn component that fits before writing markup.
@@ -23,9 +29,8 @@
 - Sign-in fails until the tenant's console app (`<tid>.console`) trusts `<MADO_PUBLIC_ORIGIN>/bff/jwks` (`private_key_jwt`).
 - `go.mod` requires the libs by published version, with no `replace`. Bump them with tools `scripts/release/libs-bump.sh <version>`; try an unreleased libs change from a `go.work` outside the repos. CI uses `GOWORK=off`.
 
-# Boundaries
+# Code rules
 
-- Mado keeps sessions only. No business data, no ledger cache, no screen preferences (those stay in `localStorage`).
-- The browser never holds a token. Tokens, refresh tokens and DPoP keys stay in the BFF, encrypted with `kumi-keys`.
-- No impersonation, and no path for a Kumi operator to customer data. The area comes from the session's `tid`.
-- Mado changes no other service. A missing product feature is fixed in that product's `/v1`, not worked around in the BFF.
+- Do not store business data in the BFF. Screen preferences stay in `localStorage`.
+- Never send a token, a refresh token or a DPoP key to the browser.
+- Fix a missing product feature in that product's `/v1`. Do not work around it in the BFF.
