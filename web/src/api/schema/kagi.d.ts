@@ -465,6 +465,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the operators of the installation
+         * @description Everyone of the platform tenant with a scope only an operator holds, whatever gave it, and the requests that wait for a second operator.
+         */
+        get: operations["listOperators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operators/requests/{request_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the operator access another operator asked for
+         * @description Until then the person has the profile or the scope and it gives nothing. Whoever asked, the person themselves and a request older than 24 hours are refused, and so is a person who has not registered their second factor. It takes a caller who holds every scope the request asks for.
+         */
+        post: operations["confirmOperator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/password-policy": {
         parameters: {
             query?: never;
@@ -551,6 +591,70 @@ export interface paths {
          * @description A profile people have answers 409 with users_count. Asks a token with amr mfa from a person, when the tenant requires the second factor, as it changes the access of every person who has the profile.
          */
         delete: operations["deleteProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how the tenant recovers its access
+         * @description The contact, the last recovery and whether the tenant would be left without a way back.
+         */
+        get: operations["getRecovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recovery/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the recovery under way
+         * @description The link stops working and the contact is told. Whoever the platform told that the tenant lost its access was wrong: someone still gets in.
+         */
+        post: operations["cancelRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recovery/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Register or change the recovery contact
+         * @description The contact gets an email, and so do the former one and every admin when it changes. A recovery under way ends. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
+         */
+        put: operations["saveRecoveryContact"];
+        post?: never;
+        /**
+         * Remove the recovery contact
+         * @description The contact and every admin get an email, and a recovery under way ends. Only a person who holds every scope of the tenant-admin changes how the tenant signs in.
+         */
+        delete: operations["deleteRecoveryContact"];
         options?: never;
         head?: never;
         patch?: never;
@@ -777,6 +881,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sign-in/recovery/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the recovery of a tenant
+         * @description Makes the contact the tenant's admin with the password they chose, turns off the access of the former admins and uses the link up; a password the policy refuses keeps the link. It signs nobody in: the sign-in asks for a new second factor. The link works 72 hours after the recovery starts, once, and any admin cancels it meanwhile. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         */
+        post: operations["acceptRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sign-in/sso/finish": {
         parameters: {
             query?: never;
@@ -893,7 +1017,7 @@ export interface paths {
         put?: never;
         /**
          * Invite the first admin of a customer tenant
-         * @description Sends a single-use link to the email, where the person chooses a password and becomes a tenant-admin. The link goes only in the email: no answer, audit entry or log has it. A tenant has one invitation: a new one cancels the former and removes the person who accepted it without entering. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
+         * @description Asks for the invitation; another operator confirms the email within 24 hours and only then the single-use link goes to it, where the person chooses a password and becomes a tenant-admin. An installation with KAGI_SECOND_OPERATOR=off sends it at once. The link goes only in the email: no answer, audit entry or log has it. A tenant has one invitation: a new one cancels the former and removes the person who accepted it without entering. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["inviteFirstAdmin"];
         delete?: never;
@@ -922,6 +1046,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tenants/{tenant_id}/invitations/{invitation_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an invitation another operator asked for
+         * @description Sends the link. Whoever asked for it is refused, and so is a request older than 24 hours, which is asked again. The link goes only in the email: no answer, audit entry or log has it. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
+         */
+        post: operations["confirmInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/tenants/{tenant_id}/invitations/{invitation_id}/resend": {
         parameters: {
             query?: never;
@@ -933,9 +1077,33 @@ export interface paths {
         put?: never;
         /**
          * Send a new link of an invitation
-         * @description Only while nobody accepted it; the previous link stops working and the expiry starts again. The link goes only in the email: no answer, audit entry or log has it. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
+         * @description Only of a confirmed invitation nobody accepted; the previous link stops working and the expiry starts again. The link goes only in the email: no answer, audit entry or log has it. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. The audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tenants/{tenant_id}/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the recovery of a customer tenant
+         * @description Whether the tenant registered a contact, and the last recovery. The address of the contact is never answered.
+         */
+        get: operations["getTenantRecovery"];
+        put?: never;
+        /**
+         * Start the recovery of a customer tenant that lost its admins
+         * @description Sends the link to the contact the tenant registered and warns every admin. The link works 72 hours after the recovery starts, once, and any admin cancels it meanwhile. Whoever accepts becomes the admin, registers a new second factor, and the access of the former admins is turned off. A tenant without a contact answers 409 and has no other way in through the platform. The audit goes to the platform tenant and to the customer tenant.
+         */
+        post: operations["startTenantRecovery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1134,6 +1302,11 @@ export interface components {
             invitation_token: string;
             new_password: string;
         };
+        AcceptRecoveryInputBody: {
+            new_password: string;
+            /** @description The token of the recovery's link */
+            recovery_token: string;
+        };
         AllowlistEntryBody: {
             /** @description A network, at least /8 for IPv4 and /32 for IPv6 */
             cidr: string;
@@ -1293,6 +1466,12 @@ export interface components {
             scopes?: string[] | null;
             username: string;
         };
+        CustomerRecoveryOutputBody: {
+            /** @description The tenant registered a contact, whose address is never answered. Without one the platform cannot recover it */
+            has_contact: boolean;
+            /** @description The last one the platform started */
+            recovery?: components["schemas"]["RecoveryBody"];
+        };
         DiscoverSignInInputBody: {
             /** Format: email */
             email: string;
@@ -1393,7 +1572,7 @@ export interface components {
             email?: string;
             /**
              * Format: date-time
-             * @description When the current link stops working
+             * @description When the current link stops working or, before there is one, when the request does
              */
             expires_at: string;
             /**
@@ -1402,14 +1581,18 @@ export interface components {
              */
             id: string;
             /** Format: date-time */
-            sent_at: string;
-            /** @description Subject of the operator who sent the current link */
-            sent_by: string;
+            requested_at: string;
+            /** @description Subject of the operator who asked for the invitation, who cannot confirm it */
+            requested_by: string;
+            /** Format: date-time */
+            sent_at?: string;
+            /** @description Subject of the operator who confirmed the invitation or sent the current link again; absent before the first link */
+            sent_by?: string;
             /**
-             * @description accepted: the person chose a password and may not have entered yet. closed: a person entered the tenant before the link was used
+             * @description awaiting_confirmation: another operator confirms the email before the link goes out. accepted: the person chose a password and may not have entered yet. closed: a person entered the tenant before the link was used
              * @enum {string}
              */
-            status: "pending" | "expired" | "accepted" | "cancelled" | "closed";
+            status: "awaiting_confirmation" | "pending" | "expired" | "accepted" | "cancelled" | "closed";
             username: string;
         };
         InvitationListOutputBody: {
@@ -1456,6 +1639,57 @@ export interface components {
             block: string;
             module: string;
             scopes: components["schemas"]["ScopeBody"][] | null;
+        };
+        OperatorBody: {
+            /** @description A part of the operator access is confirmed and in force */
+            active: boolean;
+            /** @description Whoever gave the access also confirmed it, with KAGI_SECOND_OPERATOR=off */
+            confirmed_alone: boolean;
+            /** Format: date-time */
+            confirmed_at?: string;
+            /** @description Subject of the operator who confirmed last, or configuration */
+            confirmed_by?: string;
+            display_name?: string;
+            email?: string;
+            enabled: boolean;
+            /** @description Nobody confirms a person before they register their own second factor */
+            mfa_enrolled: boolean;
+            /** @description Operator scopes of the person that are not in force */
+            missing_scopes: string[] | null;
+            request?: components["schemas"]["OperatorRequestBody"];
+            /**
+             * @description unconfirmed: something nobody confirmed or asked for; an operator who holds it asks by saving the person's access again
+             * @enum {string}
+             */
+            status: "confirmed" | "awaiting_confirmation" | "expired" | "unconfirmed";
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+        };
+        OperatorListOutputBody: {
+            data: components["schemas"]["OperatorBody"][] | null;
+            /**
+             * @description off: whoever asks for an invitation or for an operator confirms it alone
+             * @enum {string}
+             */
+            second_operator: "required" | "off";
+        };
+        OperatorRequestBody: {
+            /** Format: date-time */
+            expires_at: string;
+            /** @description System profiles with an operator scope */
+            profiles: string[] | null;
+            /**
+             * Format: uuid
+             * @description Changes when what it asks for does
+             */
+            request_id: string;
+            /** Format: date-time */
+            requested_at: string;
+            /** @description Subjects of everyone who asked for a part of it; none of them confirms it */
+            requested_by: string[] | null;
+            /** @description Operator scopes that come from elsewhere: given one by one or through a profile of the tenant */
+            scopes: string[] | null;
         };
         PasswordPolicyBody: {
             forbid_repeated_characters: boolean;
@@ -1579,6 +1813,35 @@ export interface components {
             /** @description The redirect URI to register at the provider, the same for every type */
             redirect_uri: string;
         };
+        RecoveryBody: {
+            /** Format: date-time */
+            accepted_at?: string;
+            /** Format: date-time */
+            cancelled_at?: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            requested_at: string;
+            /**
+             * @description waiting: the link does not work yet. usable: it works until expires_at
+             * @enum {string}
+             */
+            status: "waiting" | "usable" | "expired" | "accepted" | "cancelled";
+            /**
+             * Format: date-time
+             * @description When the link starts to work
+             */
+            usable_at: string;
+        };
+        RecoveryContactBody: {
+            email: string;
+            /** Format: date-time */
+            set_at: string;
+            /** @description Subject of the admin who registered it */
+            set_by: string;
+        };
         ReplaceAppScopesInputBody: {
             scopes: string[] | null;
         };
@@ -1611,6 +1874,13 @@ export interface components {
             /** @enum {string} */
             tls: "starttls" | "tls";
             username?: string;
+        };
+        SaveRecoveryContactInputBody: {
+            /**
+             * Format: email
+             * @description Who gets the link. Not the email of a person of another tenant
+             */
+            email: string;
         };
         SaveSMSProviderInputBody: {
             auth_header_name?: string;
@@ -1807,6 +2077,20 @@ export interface components {
         };
         TenantProfileListOutputBody: {
             data: components["schemas"]["TenantProfileBody"][] | null;
+        };
+        TenantRecoveryOutputBody: {
+            /**
+             * Format: int64
+             * @description Enabled people with the tenant-admin
+             */
+            admins: number;
+            /** @description false where the installation's configuration recovers the tenant: a BYOC and the platform tenant */
+            available: boolean;
+            contact?: components["schemas"]["RecoveryContactBody"];
+            /** @description One admin and no contact: losing that access has no way back. Register a contact or add a second admin */
+            needs_setup: boolean;
+            /** @description The last one the platform started */
+            recovery?: components["schemas"]["RecoveryBody"];
         };
         TenantStateBody: {
             products: string[] | null;
@@ -5762,6 +6046,216 @@ export interface operations {
             };
         };
     };
+    listOperators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorListOutputBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    confirmOperator: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0051" | "KAGI-0052";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
     getPasswordPolicy: {
         parameters: {
             query?: never;
@@ -6659,6 +7153,446 @@ export interface operations {
                          * @description How many people have the profile, with ProfileInUse
                          */
                         users_count?: number;
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    getRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantRecoveryOutputBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    cancelRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    saveRecoveryContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRecoveryContactInputBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryContactBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0020" | "KAGI-0048" | "KAGI-0054" | "KUMI-0006";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0008";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    deleteRecoveryContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0011" | "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0048" | "KAGI-0054";
                     };
                 };
             };
@@ -7975,6 +8909,124 @@ export interface operations {
             };
         };
     };
+    acceptRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptRecoveryInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0004" | "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0056" | "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0019" | "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0020" | "KAGI-0055" | "KUMI-0006";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0016" | "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
     finishSsoSignIn: {
         parameters: {
             query?: never;
@@ -8983,6 +10035,138 @@ export interface operations {
             };
         };
     };
+    confirmInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Customer tenant */
+                tenant_id: string;
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0013" | "KAGI-0020" | "KAGI-0047" | "KAGI-0048" | "KAGI-0051" | "KUMI-0006";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0008";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
     resendInvitation: {
         parameters: {
             query?: never;
@@ -9061,7 +10245,245 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0013" | "KAGI-0047" | "KAGI-0048";
+                        code?: "KAGI-0013" | "KAGI-0047" | "KAGI-0048" | "KAGI-0051";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0008";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    getTenantRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Customer tenant */
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRecoveryOutputBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    startTenantRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Customer tenant */
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryBody"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0048" | "KAGI-0053" | "KUMI-0006";
                     };
                 };
             };

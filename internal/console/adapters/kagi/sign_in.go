@@ -35,6 +35,7 @@ const (
 	pathPasswordReset  = "/v1/sign-in/password-reset"
 	pathResetConfirm   = "/v1/sign-in/password-reset/confirm"
 	pathInvitation     = "/v1/sign-in/invitation/accept"
+	pathRecovery       = "/v1/sign-in/recovery/accept"
 	pathSSOStart       = "/v1/sign-in/sso/start"
 	pathSSOFinish      = "/v1/sign-in/sso/finish"
 )
@@ -59,6 +60,8 @@ var signInErrors = map[string]errs.Definition{
 	"KAGI-0043": domain.ErrSSOUnavailable,
 	"KAGI-0044": domain.ErrLoginFailed,
 	"KAGI-0049": domain.ErrInvitationExpired,
+	"KAGI-0055": domain.ErrRecoveryWaiting,
+	"KAGI-0056": domain.ErrRecoveryExpired,
 }
 
 type discoverRequest struct {
@@ -87,6 +90,11 @@ type resetConfirmRequest struct {
 type invitationAcceptRequest struct {
 	InvitationToken string `json:"invitation_token"`
 	NewPassword     string `json:"new_password"`
+}
+
+type recoveryAcceptRequest struct {
+	RecoveryToken string `json:"recovery_token"`
+	NewPassword   string `json:"new_password"`
 }
 
 // passwordRequest carries an S256 challenge, Kagi's sign-in takes no other method, and the thumbprint of the console's
@@ -225,6 +233,10 @@ func (c *Client) ConfirmPasswordReset(ctx context.Context, r domain.PasswordRese
 
 func (c *Client) AcceptInvitation(ctx context.Context, r domain.InvitationAccept) error {
 	return c.sendSignIn(ctx, r.Client, pathInvitation, invitationAcceptRequest{InvitationToken: r.Token, NewPassword: r.NewPassword}, nil)
+}
+
+func (c *Client) AcceptRecovery(ctx context.Context, r domain.RecoveryAccept) error {
+	return c.sendSignIn(ctx, r.Client, pathRecovery, recoveryAcceptRequest{RecoveryToken: r.Token, NewPassword: r.NewPassword}, nil)
 }
 
 func (c *Client) sendStep(ctx context.Context, client domain.SignInClient, path string, body any) (domain.SignInStep, error) {

@@ -84,6 +84,7 @@ type fakeIdentity struct {
 	resetEmails []string
 	resets      []domain.PasswordReset
 	accepts     []domain.InvitationAccept
+	recoveries  []domain.RecoveryAccept
 	ssoStarts   []domain.SSOStart
 	ssoFinishes []domain.SSOFinish
 }
@@ -167,6 +168,12 @@ func (f *fakeIdentity) ConfirmPasswordReset(_ context.Context, r domain.Password
 func (f *fakeIdentity) AcceptInvitation(_ context.Context, r domain.InvitationAccept) error {
 	f.accepts = append(f.accepts, r)
 	_, err := f.record("invitation/accept")
+	return err
+}
+
+func (f *fakeIdentity) AcceptRecovery(_ context.Context, r domain.RecoveryAccept) error {
+	f.recoveries = append(f.recoveries, r)
+	_, err := f.record("recovery/accept")
 	return err
 }
 

@@ -236,6 +236,22 @@ func TestAnInvitationKagiRefusesSaysWhy(t *testing.T) {
 	}
 }
 
+func TestTheRecoveryCallsKagiAndItsRefusalSaysWhy(t *testing.T) {
+	client, calls := startSignInAPI(t, func(string) (int, any) { return http.StatusNoContent, nil })
+	if err := client.AcceptRecovery(context.Background(), domain.RecoveryAccept{Token: "tok", NewPassword: "new pw"}); err != nil {
+		t.Fatal(err)
+	}
+	if (*calls)[0].path != pathRecovery {
+		t.Fatalf("calls = %+v", *calls)
+	}
+	for code, want := range map[string]errs.Definition{"KAGI-0055": domain.ErrRecoveryWaiting, "KAGI-0056": domain.ErrRecoveryExpired} {
+		client, _ = startSignInAPI(t, func(string) (int, any) { return http.StatusConflict, map[string]any{"code": code} })
+		if err := client.AcceptRecovery(context.Background(), domain.RecoveryAccept{Token: "tok", NewPassword: "pw"}); !errs.HasCode(err, want) {
+			t.Errorf("%s reads as %v", code, err)
+		}
+	}
+}
+
 func TestTheSSOSignInCallsKagiWithTheConsolesKeysAndTheProvidersAnswer(t *testing.T) {
 	tenant := ids.NewV7()
 	authorizeURL := "https://idp.acme.test/authorize?state=s"

@@ -19,6 +19,7 @@
     "tenants": "Tenants",
     "plans": "Plans",
     "clientPeople": "First administrators",
+    "operators": "Operators",
     "signingKeys": "Signing keys",
     "platformTrail": "Access changes",
     "registry": "Registry",

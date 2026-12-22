@@ -49,5 +49,13 @@
   "MADO-0020": "This invitation expired or was already used. Ask Kumi for a new one.",
   "MADO-0021": "Someone else already has the email or the username of this invitation. Ask Kumi for a new one.",
   "KAGI-0008": "The mail server did not take the message, so nothing changed. Try again in a moment.",
-  "KAGI-0048": "This installation has no email set up, so it cannot send invitations. Set Kagi's email up first."
+  "KAGI-0048": "This installation has no email set up, so it cannot send this. Set Kagi's email up first.",
+  "KAGI-0051": "You cannot confirm this. It takes another operator than who asked for it, within 24 hours.",
+  "KAGI-0052": "This person must first sign in and set up the second factor.",
+  "KAGI-0053": "This tenant has no recovery contact, so Kumi cannot recover its access.",
+  "KAGI-0054": "This organization is recovered by the configuration of the installation, not by a contact.",
+  "KAGI-0055": "The recovery link does not work yet. The organization still has time to cancel it.",
+  "KAGI-0056": "This recovery link expired, was cancelled or was already used.",
+  "MADO-0022": "This recovery link expired, was cancelled or was already used.",
+  "MADO-0023": "This link does not work yet. The email says when it starts."
 }

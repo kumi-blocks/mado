@@ -146,6 +146,13 @@ type InvitationAccept struct {
 	NewPassword string
 }
 
+// RecoveryAccept makes the recovery contact of a tenant its administrator, with the token of the link (ADR 42).
+type RecoveryAccept struct {
+	Client      SignInClient
+	Token       string
+	NewPassword string
+}
+
 // MFASetup is the TOTP being enrolled: the browser draws the QR code from the otpauth URL.
 type MFASetup struct {
 	Secret     string

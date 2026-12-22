@@ -8,10 +8,11 @@ import {ProblemAlert} from "@/components/ProblemAlert";
 import {isApiError} from "@/api/problem";
 import {goTo} from "@/api/navigation";
 import {NewPasswordForm, SIGN_IN_EXPIRED, SignInCard} from "./SignInPage";
-import {acceptInvitation, confirmPasswordReset, startSignInQuery} from "./steps";
+import {acceptInvitation, acceptRecovery, confirmPasswordReset, startSignInQuery} from "./steps";
 
 const RESET_LINK_EXPIRED = "MADO-0018";
 const INVITATION_EXPIRED = "MADO-0020";
+const RECOVERY_EXPIRED = "MADO-0022";
 
 // readLinkToken takes the token of the link out of the address fragment, which never reaches a server, and drops it
 // from the address so it stays out of the history.
@@ -24,7 +25,7 @@ function readLinkToken(): string {
 }
 
 interface PasswordLink {
-  texts: "reset" | "invitation";
+  texts: "reset" | "invitation" | "tenantRecovery";
   submit: (token: string, password: string) => Promise<void>;
   expiredCode: string;
 }
@@ -115,4 +116,9 @@ export function ResetPasswordPage() {
 // AcceptInvitationPage is where the invitation of an organization's first administrator lands (ADR 42).
 export function AcceptInvitationPage() {
   return <PasswordLinkPage texts="invitation" submit={acceptInvitation} expiredCode={INVITATION_EXPIRED} />;
+}
+
+// AcceptRecoveryPage is where the link of an organization's recovery contact lands (ADR 42).
+export function AcceptRecoveryPage() {
+  return <PasswordLinkPage texts="tenantRecovery" submit={acceptRecovery} expiredCode={RECOVERY_EXPIRED} />;
 }

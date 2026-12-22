@@ -89,6 +89,17 @@
     "again": "Go to the sign-in",
     "restarted": "The page waited too long. Set the password again."
   },
+  "tenantRecovery": {
+    "title": "Recover the access to your organization",
+    "hint": "Choose your password to become the administrator. The access of the former administrators is turned off, and you can turn it on again later.",
+    "submit": "Recover the access",
+    "doneTitle": "You are the administrator now",
+    "done": "Sign in with your password and set up your second factor. Then check the people and the apps of the organization, and register a new recovery contact.",
+    "signIn": "Go to the sign-in",
+    "expired": "This link expired, was cancelled or was already used. If you already chose your password, sign in with it; otherwise ask Kumi for a new one.",
+    "again": "Go to the sign-in",
+    "restarted": "The page waited too long. Set the password again."
+  },
   "restarted": "The sign-in expired. Start again with your email.",
   "sso": {
     "title": "Continue to your organization",

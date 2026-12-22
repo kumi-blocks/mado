@@ -1,6 +1,6 @@
 import {queryOptions} from "@tanstack/react-query";
 import {kagi} from "@/api/client";
-import {isApiError, readData} from "@/api/problem";
+import {isApiError, readData, sendCommand} from "@/api/problem";
 import type {components} from "@/api/schema/kagi";
 
 export type PasswordPolicy = components["schemas"]["PasswordPolicyBody"];
@@ -82,6 +82,25 @@ export const identityDomainsQuery = queryOptions({
   queryKey: ["kagi", "identity-domains"],
   queryFn: () => readData(kagi.GET("/v1/identity-domains")),
 });
+
+export type Recovery = components["schemas"]["RecoveryBody"];
+
+export const recoveryQuery = queryOptions({
+  queryKey: ["kagi", "recovery"],
+  queryFn: () => readData(kagi.GET("/v1/recovery")),
+});
+
+export function saveRecoveryContact(email: string) {
+  return readData(kagi.PUT("/v1/recovery/contact", {body: {email}}));
+}
+
+export function deleteRecoveryContact() {
+  return sendCommand(kagi.DELETE("/v1/recovery/contact"));
+}
+
+export function cancelRecovery() {
+  return sendCommand(kagi.POST("/v1/recovery/cancel"));
+}
 
 export type SignInPolicy = components["schemas"]["SignInPolicyOutputBody"];
 

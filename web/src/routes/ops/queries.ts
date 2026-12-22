@@ -114,6 +114,37 @@ export function cancelInvitation(tenantId: string, invitationId: string) {
   );
 }
 
+export function confirmInvitation(tenantId: string, invitationId: string) {
+  return readData(
+    kagi.POST("/v1/tenants/{tenant_id}/invitations/{invitation_id}/confirm", {
+      params: {path: {tenant_id: tenantId, invitation_id: invitationId}},
+    }),
+  );
+}
+
+export function customerRecoveryQuery(tenantId: string) {
+  return queryOptions({
+    queryKey: ["kagi", "customer-recovery", tenantId],
+    queryFn: () => readData(kagi.GET("/v1/tenants/{tenant_id}/recovery", {params: {path: {tenant_id: tenantId}}})),
+  });
+}
+
+export function startRecovery(tenantId: string) {
+  return readData(kagi.POST("/v1/tenants/{tenant_id}/recovery", {params: {path: {tenant_id: tenantId}}}));
+}
+
+export type Operator = KagiSchemas["OperatorBody"];
+export type OperatorStatus = Operator["status"];
+
+export const operatorsQuery = queryOptions({
+  queryKey: ["kagi", "operators"],
+  queryFn: () => readData(kagi.GET("/v1/operators")),
+});
+
+export function confirmOperator(requestId: string) {
+  return readData(kagi.POST("/v1/operators/requests/{request_id}/confirm", {params: {path: {request_id: requestId}}}));
+}
+
 export type SigningKey = KagiSchemas["SigningKeyBody"];
 export type SigningKeyStatus = SigningKey["status"];
 

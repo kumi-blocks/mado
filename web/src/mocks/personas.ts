@@ -25,6 +25,11 @@ const platformOnlyKagi = new Set<string>([
   "inviteFirstAdmin",
   "resendInvitation",
   "cancelInvitation",
+  "confirmInvitation",
+  "listOperators",
+  "confirmOperator",
+  "getTenantRecovery",
+  "startTenantRecovery",
 ]);
 
 const customerKanri = new Set<string>(["getOwnTenant", "switchExtension", "listOwnLicenses", "getOwnLicensePackage"]);

@@ -23,6 +23,42 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("the recovery of the organization", () => {
+  const operations = ["kagi.getRecovery", "kagi.saveRecoveryContact", "kagi.cancelRecovery"];
+
+  function stubRecovery(body: object) {
+    return stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/recovery" && method === "GET") return {body};
+      if (path === "/api/kagi/v1/recovery/cancel") return {status: 204};
+      return answerSecurity(method, path);
+    });
+  }
+
+  it("asks the only administrator for a contact on every page", async () => {
+    stubRecovery({available: true, admins: 1, needs_setup: true});
+    renderAt("/", buildMe(operations));
+    expect(await screen.findByTestId("recovery-setup")).toHaveTextContent("You are the only administrator");
+    expect(screen.getByRole("button", {name: "Register a contact"})).toBeInTheDocument();
+  });
+
+  it("lets an administrator cancel the recovery under way", async () => {
+    const recovery = {
+      id: "r-1",
+      status: "waiting",
+      requested_at: "2026-12-20T10:00:00Z",
+      usable_at: "2026-12-23T10:00:00Z",
+      expires_at: "2026-12-26T10:00:00Z",
+    };
+    const calls = stubRecovery({available: true, admins: 2, needs_setup: false, recovery});
+    renderAt("/", buildMe(operations));
+    expect(await screen.findByTestId("recovery-notice")).toHaveTextContent("Someone asked to recover the access");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Cancel the recovery"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Cancel the recovery"}));
+    await waitFor(() => expect(calls.some((c) => c.path === "/api/kagi/v1/recovery/cancel")).toBe(true));
+  });
+});
+
 describe("the security", () => {
   it("turns the second factor off after warning what it gives up", async () => {
     const calls = stubFetch(({method, path}) => answerSecurity(method, path));

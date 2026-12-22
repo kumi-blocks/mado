@@ -60,7 +60,8 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		"kagi.createIdentityProvider", "kagi.deleteIdentityProvider", "kagi.replaceIdentityProvider", "kagi.saveEmailProvider",
 		"kagi.deleteEmailProvider", "kagi.testEmailProvider", "kagi.saveSmsProvider", "kagi.deleteSmsProvider", "kagi.testSmsProvider",
 		"kagi.releaseTenantDomain", "kagi.listInvitations", "kagi.inviteFirstAdmin", "kagi.cancelInvitation", "kagi.resendInvitation",
-		"kagi.resetUserMfa")
+		"kagi.confirmInvitation", "kagi.confirmOperator", "kagi.getTenantRecovery", "kagi.startTenantRecovery", "kagi.saveRecoveryContact",
+		"kagi.deleteRecoveryContact", "kagi.cancelRecovery", "kagi.resetUserMfa")
 	if !slices.Equal(anyToken, []string{"kagi.getBranding", "kagi.getBrandingLogo", "kagi.getScopeCatalog", "kagi.getSystemSettings"}) {
 		t.Errorf("operations open to any token = %v", anyToken)
 	}

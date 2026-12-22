@@ -2,7 +2,7 @@ import {HttpResponse, type HttpHandler} from "msw";
 import type {components} from "@/api/schema/kagi";
 import {kagiHttp} from "../http";
 import {readPersona} from "../personas";
-import {daysAhead, makeId, platform} from "../seed";
+import {daysAgo, daysAhead, makeId, platform} from "../seed";
 import {
   type App,
   buildApp,
@@ -26,9 +26,13 @@ import {
   buildAudit,
   buildKid,
   buildInvitations,
+  buildOperatorAccess,
+  buildRecoveries,
   buildSigningKeys,
   type Invitation,
+  OPERATOR_PROFILES,
   type TenantInvitations,
+  type TenantRecovery,
 } from "../data/kagiPlatform";
 import {baselineScopes, scopeModules} from "../data/kagiScopes";
 import {
@@ -80,6 +84,8 @@ function readStore(): TenantStore {
 const signingKeys = buildSigningKeys();
 const audit: AuditEntry[] = buildAudit(signingKeys);
 const invitations = buildInvitations();
+const operatorAccess = buildOperatorAccess();
+const recoveries = buildRecoveries();
 
 function isPlatformSession(): boolean {
   return readPersona().area === "platform";
@@ -244,6 +250,58 @@ function readInvitations(tenantId: string): TenantInvitations {
   const none: TenantInvitations = {list: []};
   invitations.set(tenantId, none);
   return none;
+}
+
+function readRecovery(tenantId: string): TenantRecovery {
+  const found = recoveries.get(tenantId);
+  if (found) return found;
+  const none: TenantRecovery = {};
+  recoveries.set(tenantId, none);
+  return none;
+}
+
+function isUnderWay({recovery}: TenantRecovery): boolean {
+  return recovery?.status === "waiting" || recovery?.status === "usable";
+}
+
+function endRecovery(state: TenantRecovery) {
+  if (state.recovery && isUnderWay(state)) {
+    state.recovery = {...state.recovery, status: "cancelled", cancelled_at: new Date().toISOString()};
+    recordAudit("kagi.recovery.cancelled", {type: "tenant", id: readPersona().tenantId});
+  }
+}
+
+function refuseConfirmation() {
+  return buildProblem(409, "KAGI-0051", "Another operator confirms it, within 24 hours");
+}
+
+function listOperators(): Schemas["OperatorBody"][] {
+  return readStore()
+    .users.filter((user) => (user.profiles ?? []).some((profile) => OPERATOR_PROFILES.has(profile)))
+    .map((user) => {
+      const access = operatorAccess.get(user.user_id);
+      const confirmed = Boolean(access?.confirmedBy);
+      const body: Schemas["OperatorBody"] = {
+        user_id: user.user_id,
+        username: user.username,
+        display_name: user.display_name,
+        email: user.email,
+        enabled: user.enabled,
+        mfa_enrolled: user.mfa_enrolled,
+        status: "unconfirmed",
+        active: confirmed,
+        confirmed_alone: false,
+        missing_scopes: [],
+      };
+      if (access?.request) return {...body, status: "awaiting_confirmation", request: access.request};
+      if (!access || !confirmed) return body;
+      return {
+        ...body,
+        status: "confirmed",
+        confirmed_by: access.confirmedBy,
+        confirmed_at: daysAgo(access.confirmedDaysAgo ?? 0, 15, 10),
+      };
+    });
 }
 
 function closeInvitation(invitation: Invitation) {
@@ -738,7 +796,7 @@ const platformHandlers = [
   kagiHttp.get("/v1/tenants/{tenant_id}/invitations", ({params, request, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
     const {enteredAt, list} = readInvitations(params.tenant_id);
-    const newest = list.toSorted((a, b) => b.sent_at.localeCompare(a.sent_at));
+    const newest = list.toSorted((a, b) => b.requested_at.localeCompare(a.requested_at));
     return response(200).json({...readPage(newest, request.url), entered_at: enteredAt});
   }),
   kagiHttp.post("/v1/tenants/{tenant_id}/invitations", async ({params, request, response}) => {
@@ -755,14 +813,99 @@ const platformHandlers = [
       username,
       email: body.email.trim().toLowerCase(),
       display_name: body.display_name?.trim() || username,
-      status: "pending",
-      sent_at: new Date().toISOString(),
-      sent_by: readPersona().person.id,
-      expires_at: daysAhead(3),
+      status: "awaiting_confirmation",
+      requested_at: new Date().toISOString(),
+      requested_by: readPersona().person.id,
+      expires_at: daysAhead(1),
     };
     list.push(invitation);
-    recordAudit("kagi.invitation.sent", {type: "user", id: invitation.id});
+    recordAudit("kagi.invitation.requested", {type: "user", id: invitation.id});
     return response(201).json(invitation);
+  }),
+  kagiHttp.post("/v1/tenants/{tenant_id}/invitations/{invitation_id}/confirm", ({params, response}) => {
+    if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
+    const invitation = readInvitations(params.tenant_id).list.find((i) => i.id === params.invitation_id);
+    if (!invitation) return response(404).json(notFound("invitation"));
+    const me = readPersona().person.id;
+    if (invitation.status !== "awaiting_confirmation" || invitation.requested_by === me) {
+      return response(409).json(refuseConfirmation());
+    }
+    invitation.status = "pending";
+    invitation.sent_at = new Date().toISOString();
+    invitation.sent_by = me;
+    invitation.expires_at = daysAhead(3);
+    recordAudit("kagi.invitation.sent", {type: "user", id: invitation.id});
+    return response(200).json(invitation);
+  }),
+  kagiHttp.get("/v1/operators", ({response}) => {
+    if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
+    return response(200).json({second_operator: "required", data: listOperators()});
+  }),
+  kagiHttp.post("/v1/operators/requests/{request_id}/confirm", ({params, response}) => {
+    if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
+    const store = readStore();
+    const me = readPersona().person.id;
+    const found = [...operatorAccess].find(([, access]) => access.request?.request_id === params.request_id);
+    const user = found && findUser(store, found[0]);
+    if (!found || !user) return response(404).json(notFound("request"));
+    if (user.user_id === me || found[1].request?.requested_by?.includes(me)) {
+      return response(409).json(refuseConfirmation());
+    }
+    operatorAccess.set(user.user_id, {confirmedBy: me, confirmedDaysAgo: 0});
+    recordAudit("kagi.operator.confirmed", {type: "user", id: user.user_id});
+    return response(200).json(presentUser(store, user));
+  }),
+  kagiHttp.get("/v1/tenants/{tenant_id}/recovery", ({params, response}) => {
+    if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
+    const {contact, recovery} = readRecovery(params.tenant_id);
+    return response(200).json({has_contact: contact !== undefined, recovery});
+  }),
+  kagiHttp.post("/v1/tenants/{tenant_id}/recovery", ({params, response}) => {
+    if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
+    const state = readRecovery(params.tenant_id);
+    if (!state.contact) return response(409).json(buildProblem(409, "KAGI-0053", "The tenant has no recovery contact"));
+    if (isUnderWay(state)) return response(409).json(buildProblem(409, "KUMI-0006", "A recovery is under way"));
+    state.recovery = {
+      id: makeId(`recovery:${params.tenant_id}:${Date.now()}`),
+      status: "waiting",
+      requested_at: new Date().toISOString(),
+      usable_at: daysAhead(3),
+      expires_at: daysAhead(6),
+    };
+    recordAudit("kagi.recovery.started", {type: "tenant", id: params.tenant_id});
+    return response(201).json(state.recovery);
+  }),
+  kagiHttp.get("/v1/recovery", ({response}) => {
+    const persona = readPersona();
+    const admins = readStore().users.filter((u) => u.enabled && (u.profiles ?? []).includes("tenant-admin")).length;
+    if (persona.key === "operator" || persona.key === "installation") {
+      return response(200).json({available: false, admins, needs_setup: false});
+    }
+    const {contact, recovery} = readRecovery(persona.tenantId);
+    return response(200).json({available: true, admins, needs_setup: !contact && admins < 2, contact, recovery});
+  }),
+  kagiHttp.put("/v1/recovery/contact", async ({request, response}) => {
+    const {person, tenantId} = readPersona();
+    const {email} = await request.json();
+    const state = readRecovery(tenantId);
+    endRecovery(state);
+    state.contact = {email: email.trim().toLowerCase(), set_by: person.id, set_at: new Date().toISOString()};
+    recordAudit("kagi.recovery_contact.saved", {type: "login_settings", id: "recovery_contact"});
+    return response(200).json(state.contact);
+  }),
+  kagiHttp.delete("/v1/recovery/contact", ({response}) => {
+    const state = readRecovery(readPersona().tenantId);
+    if (!state.contact) return response(404).json(notFound("recovery contact"));
+    endRecovery(state);
+    state.contact = undefined;
+    recordAudit("kagi.recovery_contact.deleted", {type: "login_settings", id: "recovery_contact"});
+    return response(204).empty();
+  }),
+  kagiHttp.post("/v1/recovery/cancel", ({response}) => {
+    const state = readRecovery(readPersona().tenantId);
+    if (!isUnderWay(state)) return response(404).json(notFound("recovery"));
+    endRecovery(state);
+    return response(204).empty();
   }),
   kagiHttp.post("/v1/tenants/{tenant_id}/invitations/{invitation_id}/resend", ({params, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());

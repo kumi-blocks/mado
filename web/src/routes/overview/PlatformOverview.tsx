@@ -14,6 +14,7 @@ import {canCall, useMe} from "@/api/session";
 import {readTimeZone} from "@/lib/dates";
 import {translateAction} from "@/lib/actions";
 import {TenantStatusBadge} from "@/routes/ops/TenantsPage";
+import {OperatorsNotice} from "@/routes/ops/OperatorsNotice";
 import type {Tenant} from "@/routes/ops/queries";
 import {ExpiringLicensesNotice} from "./LicenseNotices";
 import {Panel, PanelBody, StatCard} from "./OverviewParts";
@@ -74,6 +75,7 @@ export function PlatformOverview() {
 
   return (
     <div className="grid gap-6">
+      <OperatorsNotice linked />
       {canCall(me, "kanri.listLicenses") && <ExpiringLicensesNotice />}
       {(readsTenants || readsPlans) && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

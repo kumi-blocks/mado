@@ -21,6 +21,7 @@ import {
   RiPuzzle2Line,
   RiSettings4Line,
   RiShieldCheckLine,
+  RiShieldUserLine,
   RiTeamLine,
   RiUserLine,
   RiWebhookLine,
@@ -71,6 +72,7 @@ export const securityOperations = [
   "kagi.listIdentityProviders",
   "kagi.listIdentityDomains",
   "kagi.getSignInPolicy",
+  "kagi.getRecovery",
 ];
 
 // The main menu holds the daily work: the products, the access to them and, for Kumi's operators, the tenants.
@@ -194,6 +196,13 @@ const sections: NavSection[] = [
         to: "/ops/people",
         icon: RiTeamLine,
         operation: "kagi.listInvitations",
+      },
+      {
+        key: "operators",
+        label: "nav.operators",
+        to: "/ops/operators",
+        icon: RiShieldUserLine,
+        operation: "kagi.listOperators",
       },
       {
         key: "licenses",

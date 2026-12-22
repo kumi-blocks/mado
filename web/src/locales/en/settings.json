@@ -8,7 +8,51 @@
       "password": "Password",
       "sso": "Single sign-on",
       "domains": "Domains",
-      "policy": "SSO policy"
+      "policy": "SSO policy",
+      "recovery": "Recovery"
+    }
+  },
+  "recovery": {
+    "title": "Recovery contact",
+    "description": "Who gets the organization back if it loses every administrator. Kumi can only send a link to this contact, and does not see the address.",
+    "unavailable": "This console is recovered by the configuration of the installation: whoever operates it creates a new administrator there.",
+    "none": "No contact registered. If the organization loses every administrator, nobody can give the access back, not even Kumi.",
+    "since": "Registered on {{date}}",
+    "register": "Register a contact",
+    "registerHint": "Choose someone you trust who is not the only administrator. They get an email saying so, and have no access meanwhile.",
+    "change": "Change the contact",
+    "changeHint": "The former contact and every administrator are told by email. A recovery under way ends.",
+    "save": "Save contact",
+    "saved": "Recovery contact saved",
+    "email": "Email",
+    "emailHint": "The recovery link goes to it. It cannot belong to a person of another organization.",
+    "emailFormat": "Not an email address",
+    "remove": "Remove",
+    "removeTitle": "Remove the recovery contact?",
+    "removeHint": "The contact and every administrator are told by email. Without a contact, nobody can give the access back if the organization loses every administrator.",
+    "removed": "Recovery contact removed",
+    "cancel": "Cancel the recovery",
+    "cancelTitle": "Cancel the recovery?",
+    "cancelHint": "The link sent to the recovery contact stops working, and nobody loses access.",
+    "cancelled": "Recovery cancelled",
+    "underWayTitle": "Someone asked to recover the access to this organization",
+    "underWay": "Kumi sent a link to the recovery contact. It works from {{date}}, and whoever uses it becomes the administrator and turns off the access of everyone who is one now. If you did not lose the access, cancel it.",
+    "setupTitle": "You are the only administrator",
+    "setup": "If you lose your access, nobody can give it back, not even Kumi. Register a recovery contact or add a second administrator.",
+    "addAdmin": "Add an administrator",
+    "statuses": {
+      "waiting": "Waiting",
+      "usable": "Link works",
+      "expired": "Expired",
+      "accepted": "Recovered",
+      "cancelled": "Cancelled"
+    },
+    "details": {
+      "waiting": "Asked on {{asked}}. The link works from {{from}} to {{until}}.",
+      "usable": "Asked on {{asked}}. The link works until {{until}}.",
+      "expired": "Asked on {{asked}}. The link was not used.",
+      "accepted": "Asked on {{asked}}. The contact became the administrator.",
+      "cancelled": "Asked on {{asked}}. The link no longer works."
     }
   },
   "mfa": {

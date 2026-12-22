@@ -21,7 +21,7 @@ func inviteFirstAdmin(t *testing.T, b *e2eBrowser, madoURL string, tenant ids.UU
 	b.fill(t, "#person-name", admin.name)
 	b.fill(t, "#person-username", admin.username)
 	b.shot(t, "01a-invite-first-admin")
-	b.clickDialogButton(t, "Send invitation")
+	b.clickDialogButton(t, "Ask for the invitation")
 	b.waitText(t, "Waiting for the answer")
 	b.shot(t, "01b-invitation-sent")
 	invitations := b.fetchText(t, "/api/kagi/v1/tenants/"+tenant.String()+"/invitations")

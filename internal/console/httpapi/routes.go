@@ -35,7 +35,7 @@ func ListCatalog() []errs.Definition {
 		domain.ErrRequestTooLarge, domain.ErrSignInExpired,
 		domain.ErrPasswordExpired, domain.ErrSignInLocked, domain.ErrMFAFailed, domain.ErrTenantUnavailable,
 		domain.ErrPasswordRejected, domain.ErrAddressNotAllowed, domain.ErrResetLinkExpired, domain.ErrSSOUnavailable,
-		domain.ErrInvitationExpired, domain.ErrInvitationTaken}
+		domain.ErrInvitationExpired, domain.ErrInvitationTaken, domain.ErrRecoveryExpired, domain.ErrRecoveryWaiting}
 }
 
 type UserBody struct {

@@ -1,5 +1,5 @@
 import type {components} from "@/api/schema/kagi";
-import {daysAgo, makeId, operators, orlaPeople, tenants} from "../seed";
+import {daysAgo, makeId, minutesAgo, operators, orlaPeople, tenants} from "../seed";
 import {controlPlaneApp} from "./kagiAccess";
 
 type Schemas = components["schemas"];
@@ -38,10 +38,14 @@ function buildInvitation(seed: InvitationSeed): Invitation {
     id: makeId(`user:${seed.key}`),
     username: seed.username,
     status: seed.status,
-    sent_at: daysAgo(seed.sentDaysAgo, 13, 20),
-    sent_by: seed.sentBy,
+    requested_by: seed.sentBy,
+    requested_at: daysAgo(seed.sentDaysAgo, 13, 20),
     expires_at: daysAgo(seed.sentDaysAgo - 3, 13, 20),
   };
+  if (seed.status !== "awaiting_confirmation") {
+    body.sent_at = daysAgo(seed.sentDaysAgo, 13, 20);
+    body.sent_by = seed.sentBy === operators.helena.id ? operators.bruno.id : operators.helena.id;
+  }
   if (seed.name) body.display_name = seed.name;
   if (seed.email) body.email = seed.email;
   if (seed.status === "accepted") body.accepted_at = daysAgo(seed.sentDaysAgo - 1, 9, 12);
@@ -87,9 +91,9 @@ export function buildInvitations(): Map<string, TenantInvitations> {
           buildInvitation({
             key: "nimbo:otto",
             ...person("Otto Mendonça", tenants.nimbo.domain),
-            sentDaysAgo: 1,
+            sentDaysAgo: 0,
             sentBy: bruno,
-            status: "pending",
+            status: "awaiting_confirmation",
           }),
           buildInvitation({
             key: "nimbo:clara",
@@ -99,6 +103,57 @@ export function buildInvitations(): Map<string, TenantInvitations> {
             status: "cancelled",
           }),
         ],
+      },
+    ],
+  ]);
+}
+
+export interface OperatorAccess {
+  confirmedBy: string;
+  confirmedDaysAgo?: number;
+  request?: Schemas["OperatorRequestBody"];
+}
+
+export const OPERATOR_PROFILES = new Set(["platform-admin", "platform-operations", "platform-support"]);
+
+export function buildOperatorAccess(): Map<string, OperatorAccess> {
+  const {helena, bruno, iara} = operators;
+  return new Map<string, OperatorAccess>([
+    [helena.id, {confirmedBy: "configuration", confirmedDaysAgo: 402}],
+    [bruno.id, {confirmedBy: "configuration", confirmedDaysAgo: 388}],
+    [iara.id, {confirmedBy: helena.id, confirmedDaysAgo: 300}],
+    [
+      makeId("user:kumi:rafaela"),
+      {
+        confirmedBy: "",
+        request: {
+          request_id: makeId("operator-request:rafaela"),
+          profiles: ["platform-operations"],
+          scopes: [],
+          requested_by: [bruno.id],
+          requested_at: minutesAgo(180),
+          expires_at: minutesAgo(180 - 24 * 60),
+        },
+      },
+    ],
+  ]);
+}
+
+export interface TenantRecovery {
+  contact?: Schemas["RecoveryContactBody"];
+  recovery?: Schemas["RecoveryBody"];
+}
+
+export function buildRecoveries(): Map<string, TenantRecovery> {
+  return new Map<string, TenantRecovery>([
+    [
+      tenants.orla.id,
+      {
+        contact: {
+          email: `diretoria@${tenants.orla.domain}`,
+          set_by: orlaPeople.marina.id,
+          set_at: daysAgo(120, 14, 5),
+        },
       },
     ],
   ]);

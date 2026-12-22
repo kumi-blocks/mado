@@ -299,6 +299,7 @@ function buildInviter() {
       "kagi.inviteFirstAdmin",
       "kagi.resendInvitation",
       "kagi.cancelInvitation",
+      "kagi.confirmInvitation",
     ],
   });
 }
@@ -310,7 +311,9 @@ describe("the invitation of a customer's first administrator", () => {
     username: "ana",
     email: "ana@acme.test",
     status: "pending",
-    sent_by: "op-1",
+    requested_by: "op-1",
+    requested_at: "2026-12-01T09:00:00Z",
+    sent_by: "op-2",
     sent_at: "2026-12-01T10:00:00Z",
     expires_at: "2026-12-04T10:00:00Z",
   };
@@ -338,14 +341,30 @@ describe("the invitation of a customer's first administrator", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/This cancels the invitation of ana/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Username"), "caio");
-    await user.click(within(dialog).getByRole("button", {name: "Send invitation"}));
+    await user.click(within(dialog).getByRole("button", {name: "Ask for the invitation"}));
     expect(await within(dialog).findByText("Not an email address")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Email"), "caio@acme.test");
-    await user.click(within(dialog).getByRole("button", {name: "Send invitation"}));
+    await user.click(within(dialog).getByRole("button", {name: "Ask for the invitation"}));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({username: "caio", email: "caio@acme.test"});
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
+  });
+
+  it("lets only another operator confirm the email of an invitation", async () => {
+    const waiting = {...pending, status: "awaiting_confirmation", sent_at: undefined, sent_by: undefined};
+    const own = {...waiting, id: "u-3", username: "caio", requested_by: "user-1"};
+    const calls = stubInvitations({data: [waiting, own]}, (path) =>
+      path === `${invitations}/u-1/confirm` ? {body: pending} : undefined,
+    );
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
+    expect(await screen.findByText("Another operator confirms it")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Confirm and send"}));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Send the invitation to ana@acme.test?")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", {name: "Confirm and send"}));
+    await waitFor(() => expect(calls.some((c) => c.path === `${invitations}/u-1/confirm`)).toBe(true));
   });
 
   it("says why the invitation was not sent when the installation has no email", async () => {
@@ -359,7 +378,7 @@ describe("the invitation of a customer's first administrator", () => {
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText("Email"), "caio@acme.test");
     await user.type(within(dialog).getByLabelText("Username"), "caio");
-    await user.click(within(dialog).getByRole("button", {name: "Send invitation"}));
+    await user.click(within(dialog).getByRole("button", {name: "Ask for the invitation"}));
     expect(await within(dialog).findByText(/^This installation has no email set up/)).toBeInTheDocument();
   });
 

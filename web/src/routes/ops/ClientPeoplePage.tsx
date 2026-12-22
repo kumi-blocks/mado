@@ -9,6 +9,7 @@ import {useTranslation} from "react-i18next";
 import {
   RiArrowGoBackLine,
   RiBuilding2Line,
+  RiCheckLine,
   RiCloseLine,
   RiGroupLine,
   RiInformationLine,
@@ -31,6 +32,7 @@ import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Input} from "@/components/ui/input";
 import {
   cancelInvitation,
+  confirmInvitation,
   type Invitation,
   type InvitationStatus,
   inviteFirstAdmin,
@@ -38,10 +40,19 @@ import {
   resendInvitation,
   tenantsQuery,
 } from "./queries";
+import {RecoveryPanel} from "./RecoveryPanel";
 
-const invitationStatuses: InvitationStatus[] = ["pending", "expired", "accepted", "cancelled", "closed"];
+const invitationStatuses: InvitationStatus[] = [
+  "awaiting_confirmation",
+  "pending",
+  "expired",
+  "accepted",
+  "cancelled",
+  "closed",
+];
 
 const statusTones: Record<InvitationStatus, Tone> = {
+  awaiting_confirmation: "warning",
   pending: "info",
   expired: "warning",
   accepted: "success",
@@ -68,12 +79,15 @@ function isResendable(status: InvitationStatus) {
 }
 
 function isOpen(status: InvitationStatus) {
-  return isResendable(status) || status === "accepted";
+  return isResendable(status) || status === "accepted" || status === "awaiting_confirmation";
 }
 
 interface InvitationActions {
+  me: string;
+  canConfirm: boolean;
   canResend: boolean;
   canCancel: boolean;
+  confirm: (invitation: Invitation) => Promise<void>;
   resend: (invitation: Invitation) => Promise<void>;
   cancel: (invitation: Invitation) => Promise<void>;
 }
@@ -113,7 +127,7 @@ function buildInvitationColumns(
       header: t("people.sentAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) => formatDate(row.original.sent_at),
+      cell: ({row}) => (row.original.sent_at ? formatDate(row.original.sent_at) : "—"),
     },
     {
       accessorKey: "expires_at",
@@ -129,7 +143,24 @@ function buildInvitationColumns(
       cell: ({row}) => {
         const invitation = row.original;
         return (
-          <div className="flex justify-end gap-1">
+          <div className="flex items-center justify-end gap-1">
+            {invitation.status === "awaiting_confirmation" && invitation.requested_by === actions.me && (
+              <span className="text-xs text-muted-foreground">{t("people.youAsked")}</span>
+            )}
+            {actions.canConfirm &&
+              invitation.status === "awaiting_confirmation" &&
+              invitation.requested_by !== actions.me && (
+                <ConfirmAction
+                  size="sm"
+                  variant="ghost"
+                  icon={<RiCheckLine />}
+                  label={t("people.confirm")}
+                  title={t("people.confirmTitle", {email: invitation.email})}
+                  description={t("people.confirmHint")}
+                  stepUpOperation="kagi.confirmInvitation"
+                  onConfirm={() => actions.confirm(invitation)}
+                />
+              )}
             {actions.canResend && isResendable(invitation.status) && (
               <ConfirmAction
                 size="sm"
@@ -181,8 +212,15 @@ export function ClientPeoplePage() {
   const enteredAt = data?.pages[0]?.entered_at;
   const refresh = () => queryClient.invalidateQueries({queryKey: invitationsQuery(tenantId).queryKey});
   const columns = buildInvitationColumns(t, tc, {
+    me: me.user.subject,
+    canConfirm: !enteredAt && canCall(me, "kagi.confirmInvitation"),
     canResend: !enteredAt && canCall(me, "kagi.resendInvitation"),
     canCancel: !enteredAt && canCall(me, "kagi.cancelInvitation"),
+    confirm: async (invitation) => {
+      await confirmInvitation(tenantId, invitation.id);
+      await refresh();
+      toast.success(t("people.sent"));
+    },
     resend: async (invitation) => {
       await resendInvitation(tenantId, invitation.id);
       await refresh();
@@ -264,6 +302,7 @@ export function ClientPeoplePage() {
             />
           </div>
         )}
+        {tenantId && enteredAt && canCall(me, "kagi.getTenantRecovery") && <RecoveryPanel tenantId={tenantId} />}
       </div>
     </>
   );
@@ -280,10 +319,10 @@ function InviteDialog({tenantId, current}: {tenantId: string; current?: Invitati
   const invite = useMutation({
     mutationFn: ({display_name, ...body}: PersonForm) =>
       inviteFirstAdmin(tenantId, {...body, display_name: display_name || undefined}),
-    onSuccess: async () => {
+    onSuccess: async (invitation) => {
       setOpen(false);
       form.reset();
-      toast.success(t("people.sent"));
+      toast.success(invitation.status === "awaiting_confirmation" ? t("people.asked") : t("people.sent"));
       await queryClient.invalidateQueries({queryKey: invitationsQuery(tenantId).queryKey});
     },
   });

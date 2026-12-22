@@ -158,6 +158,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"KAGI_PASSWORD_RESET_SMTP_PORT="+smtpAddr.Port(),
 		"KAGI_PASSWORD_RESET_FROM_ADDRESS=no-reply@kumi.test",
 		"trustedProxies=127.0.0.1,::1",
+		"KAGI_SECOND_OPERATOR=off",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
 		"KAGI_BOOTSTRAP_ADMIN_EMAIL="+kagiRootEmail,
 		"KAGI_BOOTSTRAP_ADMIN_PASSWORD="+kagiRootPassword,

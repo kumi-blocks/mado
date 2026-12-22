@@ -7,7 +7,7 @@ import {isApiError, SESSION_REQUIRED} from "@/api/problem";
 import {meQuery} from "@/api/session";
 import {OverviewPage} from "@/routes/OverviewPage";
 import {ConsoleLayout} from "@/routes/ConsoleLayout";
-import {AcceptInvitationPage, ResetPasswordPage} from "@/routes/sign-in/PasswordLinkPage";
+import {AcceptInvitationPage, AcceptRecoveryPage, ResetPasswordPage} from "@/routes/sign-in/PasswordLinkPage";
 import {SignInPage, type SignInSearch} from "@/routes/sign-in/SignInPage";
 import {AppPage} from "@/routes/org/AppPage";
 import {AppsPage} from "@/routes/org/AppsPage";
@@ -31,6 +31,7 @@ import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {PlansPage} from "@/routes/ops/PlansPage";
 import {PlanPage} from "@/routes/ops/PlanPage";
 import {PlanVersionPage} from "@/routes/ops/PlanVersionPage";
+import {OperatorsPage} from "@/routes/ops/OperatorsPage";
 import {SigningKeysPage} from "@/routes/ops/SigningKeysPage";
 import {RegistryPage} from "@/routes/ops/RegistryPage";
 import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
@@ -106,6 +107,13 @@ const acceptInvitationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/accept-invitation",
   component: AcceptInvitationPage,
+});
+
+// So does the recovery of an organization that lost its administrators (ADR 42).
+const acceptRecoveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/accept-recovery",
+  component: AcceptRecoveryPage,
 });
 
 // Links of the time the tenant was in the URL go to the same page without it (ADR 30, point 5).
@@ -249,6 +257,11 @@ const clientPeopleRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
     typeof search.tenant === "string" ? {tenant: search.tenant} : {},
 });
+const operatorsRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/operators",
+  component: OperatorsPage,
+});
 const licensesRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/licenses", component: LicensesPage});
 const registryRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/registry", component: RegistryPage});
 const signingKeysRoute = createRoute({
@@ -286,6 +299,7 @@ export const routeTree = rootRoute.addChildren([
   signInRoute,
   resetPasswordRoute,
   acceptInvitationRoute,
+  acceptRecoveryRoute,
   legacyTenantRoute,
   consoleRoute.addChildren([
     overviewRoute,
@@ -315,6 +329,7 @@ export const routeTree = rootRoute.addChildren([
     plansRoute,
     planRoute,
     planVersionRoute,
+    operatorsRoute,
     licensesRoute,
     registryRoute,
     signingKeysRoute,
