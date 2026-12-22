@@ -75,16 +75,16 @@ export function createPlanVersion(planId: string, body: NewPlanVersion, idempote
   );
 }
 
-export type Onboarding = KagiSchemas["OnboardingBody"];
-export type OnboardingStatus = Onboarding["status"];
-export type NewOnboarding = KagiSchemas["CreateOnboardingPersonInputBody"];
+export type Invitation = KagiSchemas["InvitationBody"];
+export type InvitationStatus = Invitation["status"];
+export type NewInvitation = KagiSchemas["InviteFirstAdminInputBody"];
 
-export function onboardingsQuery(tenantId: string) {
+export function invitationsQuery(tenantId: string) {
   return infiniteQueryOptions({
-    queryKey: ["kagi", "onboardings", tenantId],
+    queryKey: ["kagi", "invitations", tenantId],
     queryFn: ({pageParam}) =>
       readData(
-        kagi.GET("/v1/tenants/{tenant_id}/onboarding/people", {
+        kagi.GET("/v1/tenants/{tenant_id}/invitations", {
           params: {path: {tenant_id: tenantId}, query: {limit: "50", cursor: pageParam || undefined}},
         }),
       ),
@@ -94,24 +94,22 @@ export function onboardingsQuery(tenantId: string) {
   });
 }
 
-export function createOnboarding(tenantId: string, body: NewOnboarding) {
-  return readData(
-    kagi.POST("/v1/tenants/{tenant_id}/onboarding/people", {params: {path: {tenant_id: tenantId}}, body}),
-  );
+export function inviteFirstAdmin(tenantId: string, body: NewInvitation) {
+  return readData(kagi.POST("/v1/tenants/{tenant_id}/invitations", {params: {path: {tenant_id: tenantId}}, body}));
 }
 
-export function reissueTemporaryPassword(tenantId: string, userId: string) {
+export function resendInvitation(tenantId: string, invitationId: string) {
   return readData(
-    kagi.POST("/v1/tenants/{tenant_id}/onboarding/people/{user_id}/reissue", {
-      params: {path: {tenant_id: tenantId, user_id: userId}},
+    kagi.POST("/v1/tenants/{tenant_id}/invitations/{invitation_id}/resend", {
+      params: {path: {tenant_id: tenantId, invitation_id: invitationId}},
     }),
   );
 }
 
-export function cancelOnboarding(tenantId: string, userId: string) {
+export function cancelInvitation(tenantId: string, invitationId: string) {
   return readData(
-    kagi.POST("/v1/tenants/{tenant_id}/onboarding/people/{user_id}/cancel", {
-      params: {path: {tenant_id: tenantId, user_id: userId}},
+    kagi.POST("/v1/tenants/{tenant_id}/invitations/{invitation_id}/cancel", {
+      params: {path: {tenant_id: tenantId, invitation_id: invitationId}},
     }),
   );
 }

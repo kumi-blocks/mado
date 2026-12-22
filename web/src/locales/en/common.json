@@ -18,7 +18,7 @@
     "operations": "Operations",
     "tenants": "Tenants",
     "plans": "Plans",
-    "clientPeople": "Customer people",
+    "clientPeople": "First administrators",
     "signingKeys": "Signing keys",
     "platformTrail": "Access changes",
     "registry": "Registry",
@@ -73,7 +73,7 @@
     "shortcuts": {
       "tenants": "Create tenants, change contracts and suspend or close them.",
       "plans": "Create plans and publish the versions tenants point to.",
-      "people": "Onboard the first people of a customer organization.",
+      "people": "Invite the first administrator of a customer organization.",
       "team": "People who sign in to the console and the apps."
     },
     "stats": {

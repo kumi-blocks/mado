@@ -8,13 +8,14 @@ import {ProblemAlert} from "@/components/ProblemAlert";
 import {isApiError} from "@/api/problem";
 import {goTo} from "@/api/navigation";
 import {NewPasswordForm, SIGN_IN_EXPIRED, SignInCard} from "./SignInPage";
-import {confirmPasswordReset, startSignInQuery} from "./steps";
+import {acceptInvitation, confirmPasswordReset, startSignInQuery} from "./steps";
 
 const RESET_LINK_EXPIRED = "MADO-0018";
+const INVITATION_EXPIRED = "MADO-0020";
 
-// readResetToken takes the token of the link out of the address fragment, which never reaches a server, and drops it
+// readLinkToken takes the token of the link out of the address fragment, which never reaches a server, and drops it
 // from the address so it stays out of the history.
-function readResetToken(): string {
+function readLinkToken(): string {
   const token = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
   if (window.location.hash) {
     window.history.replaceState(null, "", window.location.pathname);
@@ -22,17 +23,23 @@ function readResetToken(): string {
   return token;
 }
 
-// ResetPasswordPage is where the reset link of the email lands (ADR 30 phase B): a new password, then the sign-in.
-// Its call is a step of a sign-in, so it opens one first for the login cookie and the CSRF token.
-export function ResetPasswordPage() {
+interface PasswordLink {
+  texts: "reset" | "invitation";
+  submit: (token: string, password: string) => Promise<void>;
+  expiredCode: string;
+}
+
+// PasswordLinkPage is where a link of an email lands: a new password, then the sign-in. Its call is a step of a
+// sign-in, so it opens one first for the login cookie and the CSRF token.
+function PasswordLinkPage({texts, submit, expiredCode}: PasswordLink) {
   const {t} = useTranslation("signIn");
   const queryClient = useQueryClient();
   const started = useQuery(startSignInQuery("", false));
-  const [token] = useState(readResetToken);
+  const [token] = useState(readLinkToken);
   const [done, setDone] = useState(false);
   const [restarted, setRestarted] = useState(false);
   const confirm = useMutation({
-    mutationFn: (password: string) => confirmPasswordReset(token, password),
+    mutationFn: (password: string) => submit(token, password),
     onSuccess: () => setDone(true),
     onError: (error) => {
       if (!isApiError(error, SIGN_IN_EXPIRED)) return;
@@ -41,7 +48,7 @@ export function ResetPasswordPage() {
     },
   });
 
-  const expired = !token || isApiError(confirm.error, RESET_LINK_EXPIRED);
+  const expired = !token || isApiError(confirm.error, expiredCode);
   let body;
   if (started.error) {
     body = <ProblemAlert error={started.error} />;
@@ -50,10 +57,10 @@ export function ResetPasswordPage() {
       <div className="grid gap-4">
         <Alert>
           <RiCheckboxCircleLine className="text-success" />
-          <AlertDescription className="text-foreground">{t("reset.done")}</AlertDescription>
+          <AlertDescription className="text-foreground">{t(`${texts}.done`)}</AlertDescription>
         </Alert>
         <Button className="w-full" onClick={() => goTo("/sign-in")}>
-          {t("reset.signIn")}
+          {t(`${texts}.signIn`)}
         </Button>
       </div>
     );
@@ -62,10 +69,10 @@ export function ResetPasswordPage() {
       <div className="grid gap-4">
         <Alert variant="destructive">
           <RiArrowGoBackLine />
-          <AlertDescription>{t("reset.expired")}</AlertDescription>
+          <AlertDescription>{t(`${texts}.expired`)}</AlertDescription>
         </Alert>
         <Button className="w-full" onClick={() => goTo("/sign-in")}>
-          {t("reset.again")}
+          {t(`${texts}.again`)}
         </Button>
       </div>
     );
@@ -74,7 +81,7 @@ export function ResetPasswordPage() {
       <NewPasswordForm
         pending={confirm.isPending || !started.isSuccess}
         error={confirm.error}
-        submitLabel={t("reset.submit")}
+        submitLabel={t(`${texts}.submit`)}
         onSubmit={(password) => {
           setRestarted(false);
           confirm.mutate(password);
@@ -84,13 +91,13 @@ export function ResetPasswordPage() {
   }
   return (
     <SignInCard
-      title={t(done ? "reset.doneTitle" : "reset.title")}
-      description={done || expired ? undefined : t("reset.hint")}
+      title={t(done ? `${texts}.doneTitle` : `${texts}.title`)}
+      description={done || expired ? undefined : t(`${texts}.hint`)}
       notice={
         restarted && (
           <Alert>
             <RiArrowGoBackLine />
-            <AlertDescription>{t("reset.restarted")}</AlertDescription>
+            <AlertDescription>{t(`${texts}.restarted`)}</AlertDescription>
           </Alert>
         )
       }
@@ -98,4 +105,14 @@ export function ResetPasswordPage() {
       {body}
     </SignInCard>
   );
+}
+
+// ResetPasswordPage is where the reset link lands (ADR 30 phase B).
+export function ResetPasswordPage() {
+  return <PasswordLinkPage texts="reset" submit={confirmPasswordReset} expiredCode={RESET_LINK_EXPIRED} />;
+}
+
+// AcceptInvitationPage is where the invitation of an organization's first administrator lands (ADR 42).
+export function AcceptInvitationPage() {
+  return <PasswordLinkPage texts="invitation" submit={acceptInvitation} expiredCode={INVITATION_EXPIRED} />;
 }

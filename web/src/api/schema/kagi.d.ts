@@ -577,6 +577,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sign-in/invitation/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the invitation of a tenant's first admin
+         * @description Creates the tenant-admin of the link with the password they chose and uses the link up; a password the policy refuses keeps the link. It signs nobody in: the console sends the person to the sign-in, second factor included. Only the console's BFF calls it, with its client assertion; the browser's IP is the assertion's client_ip, never X-Forwarded-For.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sign-in/mfa/confirm": {
         parameters: {
             query?: never;
@@ -821,7 +841,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/tenants/{tenant_id}/onboarding/people": {
+    "/v1/tenants/{tenant_id}/invitations": {
         parameters: {
             query?: never;
             header?: never;
@@ -829,23 +849,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the people the platform onboarded into a customer tenant
-         * @description Only the people the platform onboarded, newest first; the rest of the tenant's people are the customer's. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * List the invitations of a customer tenant's first admin
+         * @description Newest first, and never the tenant's people. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
-        get: operations["listOnboardings"];
+        get: operations["listInvitations"];
         put?: never;
         /**
-         * Onboard a person into a customer tenant
-         * @description Creates a tenant-admin or an auditor of the customer tenant with a temporary password, answered only once. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * Invite the first admin of a customer tenant
+         * @description Sends a single-use link to the email, where the person chooses a password and becomes a tenant-admin. The link goes only in the email: no answer, audit entry or log has it. A tenant has one invitation: a new one cancels the former and removes the person who accepted it without entering. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
-        post: operations["createOnboardingPerson"];
+        post: operations["inviteFirstAdmin"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/tenants/{tenant_id}/onboarding/people/{user_id}/cancel": {
+    "/v1/tenants/{tenant_id}/invitations/{invitation_id}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -855,17 +875,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Cancel the onboarding of a person
-         * @description Only before the person's first sign-in: disables the person and revokes its tokens. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * Cancel an invitation
+         * @description The link stops working, and the person who accepted it without entering is removed. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
-        post: operations["cancelOnboarding"];
+        post: operations["cancelInvitation"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/tenants/{tenant_id}/onboarding/people/{user_id}/reissue": {
+    "/v1/tenants/{tenant_id}/invitations/{invitation_id}/resend": {
         parameters: {
             query?: never;
             header?: never;
@@ -875,10 +895,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Issue a new temporary password to an onboarded person
-         * @description Only before the person's first sign-in; the previous temporary password stops signing in. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * Send a new link of an invitation
+         * @description Only while nobody accepted it; the previous link stops working and the expiry starts again. The link goes only in the email: no answer, audit entry or log has it. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
-        post: operations["reissueTemporaryPassword"];
+        post: operations["resendInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1072,6 +1092,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInvitationInputBody: {
+            /** @description The token of the invitation's link */
+            invitation_token: string;
+            new_password: string;
+        };
         AllowlistEntryBody: {
             /** @description A network, at least /8 for IPv4 and /32 for IPv6 */
             cidr: string;
@@ -1187,17 +1212,6 @@ export interface components {
             name: string;
             scopes: string[] | null;
         };
-        CreateOnboardingPersonInputBody: {
-            display_name?: string;
-            /**
-             * Format: email
-             * @description Required and unique among the people of every tenant: the console signs in by it
-             */
-            email: string;
-            /** @enum {string} */
-            profile: "tenant-admin" | "auditor";
-            username: string;
-        };
         CreateProfileInputBody: {
             description?: string;
             /** @description Not the name of a system profile */
@@ -1312,6 +1326,54 @@ export interface components {
             has_more: boolean;
             next_cursor?: string;
         };
+        InvitationBody: {
+            /** Format: date-time */
+            accepted_at?: string;
+            /** Format: date-time */
+            cancelled_at?: string;
+            /** @description Left out once a person entered the tenant */
+            display_name?: string;
+            /** @description Left out once a person entered the tenant */
+            email?: string;
+            /**
+             * Format: date-time
+             * @description When the current link stops working
+             */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description Also the user id the person gets when they accept
+             */
+            id: string;
+            /** Format: date-time */
+            sent_at: string;
+            /** @description Subject of the operator who sent the current link */
+            sent_by: string;
+            /**
+             * @description accepted: the person chose a password and may not have entered yet. closed: a person entered the tenant before the link was used
+             * @enum {string}
+             */
+            status: "pending" | "expired" | "accepted" | "cancelled" | "closed";
+            username: string;
+        };
+        InvitationListOutputBody: {
+            data: components["schemas"]["InvitationBody"][] | null;
+            /**
+             * Format: date-time
+             * @description When a person first entered the tenant; from then on nobody is invited
+             */
+            entered_at?: string;
+            page: components["schemas"]["Info"];
+        };
+        InviteFirstAdminInputBody: {
+            display_name?: string;
+            /**
+             * Format: email
+             * @description Where the link goes. Unique among the people of every tenant: the console signs in by it
+             */
+            email: string;
+            username: string;
+        };
         IpAllowlistBody: {
             /** @description A key without entries lets every IP in */
             entries: components["schemas"]["AllowlistEntryBody"][] | null;
@@ -1338,47 +1400,6 @@ export interface components {
             block: string;
             module: string;
             scopes: components["schemas"]["ScopeBody"][] | null;
-        };
-        OnboardingBody: {
-            /**
-             * Format: date-time
-             * @description When the person changed the temporary password at the first sign-in or, without that, first entered by SSO
-             */
-            activated_at?: string;
-            /** Format: date-time */
-            cancelled_at?: string;
-            /** @description Left out once activated */
-            display_name?: string;
-            /** @description Left out once activated */
-            email?: string;
-            /**
-             * Format: date-time
-             * @description When the current temporary password stops signing in
-             */
-            expires_at: string;
-            /** Format: date-time */
-            issued_at: string;
-            /** @description Subject of the operator who issued the current temporary password */
-            issued_by: string;
-            /**
-             * @description Left out once activated
-             * @enum {string}
-             */
-            profile?: "tenant-admin" | "auditor";
-            /**
-             * @description Reissue and cancel only while pending or expired, and until a person enters the tenant
-             * @enum {string}
-             */
-            status: "pending" | "expired" | "activated" | "cancelled";
-            /** @description Only in the answer of the create and of the reissue, once; the first sign-in must change it */
-            temporary_password?: string;
-            /** Format: uuid */
-            user_id: string;
-            username: string;
-        };
-        OnboardingListOutputBody: {
-            data: components["schemas"]["OnboardingBody"][] | null;
-            page: components["schemas"]["Info"];
         };
         PasswordPolicyBody: {
             forbid_repeated_characters: boolean;
@@ -6786,6 +6807,124 @@ export interface operations {
             };
         };
     };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInvitationInputBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0004" | "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0049" | "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0019" | "KUMI-0003" | "KUMI-0004";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0020" | "KUMI-0006";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0016" | "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
     confirmMfaSetup: {
         parameters: {
             query?: never;
@@ -8184,7 +8323,7 @@ export interface operations {
             };
         };
     };
-    listOnboardings: {
+    listInvitations: {
         parameters: {
             query?: {
                 /** @description Page size, 1 to 200 */
@@ -8207,7 +8346,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OnboardingListOutputBody"];
+                    "application/json": components["schemas"]["InvitationListOutputBody"];
                 };
             };
             /** @description Bad Request */
@@ -8296,7 +8435,7 @@ export interface operations {
             };
         };
     };
-    createOnboardingPerson: {
+    inviteFirstAdmin: {
         parameters: {
             query?: never;
             header?: never;
@@ -8308,18 +8447,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateOnboardingPersonInputBody"];
+                "application/json": components["schemas"]["InviteFirstAdminInputBody"];
             };
         };
         responses: {
             /** @description Created */
             201: {
                 headers: {
-                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OnboardingBody"];
+                    "application/json": components["schemas"]["InvitationBody"];
                 };
             };
             /** @description Bad Request */
@@ -8330,7 +8468,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0004" | "KUMI-0001";
+                        code?: "KUMI-0001";
                     };
                 };
             };
@@ -8378,7 +8516,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0020" | "KAGI-0047" | "KUMI-0006";
+                        code?: "KAGI-0020" | "KAGI-0047" | "KAGI-0048" | "KUMI-0006";
                     };
                 };
             };
@@ -8406,6 +8544,18 @@ export interface operations {
                     };
                 };
             };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0008";
+                    };
+                };
+            };
             /** @description Service Unavailable */
             503: {
                 headers: {
@@ -8420,15 +8570,14 @@ export interface operations {
             };
         };
     };
-    cancelOnboarding: {
+    cancelInvitation: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Customer tenant */
                 tenant_id: string;
-                /** @description User id of the onboarded person */
-                user_id: string;
+                invitation_id: string;
             };
             cookie?: never;
         };
@@ -8440,7 +8589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OnboardingBody"];
+                    "application/json": components["schemas"]["InvitationBody"];
                 };
             };
             /** @description Bad Request */
@@ -8541,15 +8690,14 @@ export interface operations {
             };
         };
     };
-    reissueTemporaryPassword: {
+    resendInvitation: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Customer tenant */
                 tenant_id: string;
-                /** @description User id of the onboarded person */
-                user_id: string;
+                invitation_id: string;
             };
             cookie?: never;
         };
@@ -8558,11 +8706,10 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
-                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OnboardingBody"];
+                    "application/json": components["schemas"]["InvitationBody"];
                 };
             };
             /** @description Bad Request */
@@ -8573,7 +8720,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0004" | "KUMI-0001";
+                        code?: "KUMI-0001";
                     };
                 };
             };
@@ -8621,7 +8768,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0013" | "KAGI-0047";
+                        code?: "KAGI-0013" | "KAGI-0047" | "KAGI-0048";
                     };
                 };
             };
@@ -8646,6 +8793,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
                         code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KAGI-0008";
                     };
                 };
             };

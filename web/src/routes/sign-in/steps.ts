@@ -76,6 +76,12 @@ export function requestPasswordReset(email: string) {
   return sendCommand(bff.POST("/bff/sign-in/password-reset", {body: {email}}));
 }
 
+export function acceptInvitation(invitationToken: string, newPassword: string) {
+  return sendCommand(
+    bff.POST("/bff/sign-in/invitation/accept", {body: {invitation_token: invitationToken, new_password: newPassword}}),
+  );
+}
+
 export function confirmPasswordReset(resetToken: string, newPassword: string) {
   return sendCommand(
     bff.POST("/bff/sign-in/password-reset/confirm", {body: {reset_token: resetToken, new_password: newPassword}}),

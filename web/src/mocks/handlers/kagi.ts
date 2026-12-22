@@ -25,10 +25,10 @@ import {
   type AuditEntry,
   buildAudit,
   buildKid,
-  buildOnboardings,
+  buildInvitations,
   buildSigningKeys,
-  buildTemporaryPassword,
-  type Onboarding,
+  type Invitation,
+  type TenantInvitations,
 } from "../data/kagiPlatform";
 import {baselineScopes, scopeModules} from "../data/kagiScopes";
 import {
@@ -79,7 +79,7 @@ function readStore(): TenantStore {
 
 const signingKeys = buildSigningKeys();
 const audit: AuditEntry[] = buildAudit(signingKeys);
-const onboardings = buildOnboardings();
+const invitations = buildInvitations();
 
 function isPlatformSession(): boolean {
   return readPersona().area === "platform";
@@ -233,24 +233,25 @@ function recordAudit(action: string, target: Schemas["AuditEntryBodyTargetStruct
   });
 }
 
-function readOnboardings(tenantId: string): Onboarding[] {
-  const found = onboardings.get(tenantId);
+function readInvitations(tenantId: string): TenantInvitations {
+  const found = invitations.get(tenantId);
   if (found) return found;
-  const list: Onboarding[] = [];
-  onboardings.set(tenantId, list);
-  return list;
+  const none: TenantInvitations = {list: []};
+  invitations.set(tenantId, none);
+  return none;
 }
 
-function isClosed(person: Onboarding): boolean {
-  return person.status === "activated" || person.status === "cancelled";
-}
-
-function isEntered(list: Onboarding[]): boolean {
-  return list.some((person) => person.status === "activated");
+function closeInvitation(invitation: Invitation) {
+  invitation.status = "cancelled";
+  invitation.cancelled_at = new Date().toISOString();
 }
 
 function refuseEntered() {
   return buildProblem(409, "KAGI-0047", "Someone already entered the tenant");
+}
+
+function refuseClosedInvitation() {
+  return buildProblem(409, "KAGI-0013", "The invitation was already accepted or cancelled");
 }
 
 const userHandlers = [
@@ -707,72 +708,61 @@ const platformHandlers = [
     recordAudit("kagi.signing_key.rotation_requested", {type: "signing_key", id: kid});
     return response(202).json({kid});
   }),
-  kagiHttp.get("/v1/tenants/{tenant_id}/onboarding/people", ({params, request, response}) => {
+  kagiHttp.get("/v1/tenants/{tenant_id}/invitations", ({params, request, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
-    const list = readOnboardings(params.tenant_id).toSorted((a, b) => b.issued_at.localeCompare(a.issued_at));
-    return response(200).json(readPage(list, request.url));
+    const {enteredAt, list} = readInvitations(params.tenant_id);
+    const newest = list.toSorted((a, b) => b.sent_at.localeCompare(a.sent_at));
+    return response(200).json({...readPage(newest, request.url), entered_at: enteredAt});
   }),
-  kagiHttp.post("/v1/tenants/{tenant_id}/onboarding/people", async ({params, request, response}) => {
+  kagiHttp.post("/v1/tenants/{tenant_id}/invitations", async ({params, request, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
-    const list = readOnboardings(params.tenant_id);
-    if (isEntered(list)) return response(409).json(refuseEntered());
+    const {enteredAt, list} = readInvitations(params.tenant_id);
+    if (enteredAt) return response(409).json(refuseEntered());
     const body = await request.json();
     const username = body.username.trim().toLowerCase();
-    const email = body.email.trim().toLowerCase();
-    if (list.some((p) => p.username === username)) {
-      return response(409).json(buildProblem(409, "KUMI-0006", "Conflict", "The username is taken."));
+    for (const former of list) {
+      if (former.status !== "cancelled") closeInvitation(former);
     }
-    if (list.some((p) => p.email === email)) {
-      return response(409).json(buildProblem(409, "KAGI-0020", "The email is not available"));
-    }
-    const userId = makeId(`user:onboarding:${params.tenant_id}:${username}`);
-    const person: Onboarding = {
-      user_id: userId,
+    const invitation: Invitation = {
+      id: makeId(`user:invitation:${params.tenant_id}:${username}:${Date.now()}`),
       username,
-      email,
+      email: body.email.trim().toLowerCase(),
       display_name: body.display_name?.trim() || username,
-      profile: body.profile,
       status: "pending",
-      issued_at: new Date().toISOString(),
-      issued_by: readPersona().person.id,
-      expires_at: daysAhead(7),
+      sent_at: new Date().toISOString(),
+      sent_by: readPersona().person.id,
+      expires_at: daysAhead(3),
     };
-    list.push(person);
-    recordAudit("kagi.onboarding.person_created", {type: "tenant", id: params.tenant_id});
-    return response(201).json({...person, temporary_password: buildTemporaryPassword(`${userId}:${Date.now()}`)});
+    list.push(invitation);
+    recordAudit("kagi.invitation.sent", {type: "user", id: invitation.id});
+    return response(201).json(invitation);
   }),
-  kagiHttp.post("/v1/tenants/{tenant_id}/onboarding/people/{user_id}/cancel", ({params, response}) => {
+  kagiHttp.post("/v1/tenants/{tenant_id}/invitations/{invitation_id}/resend", ({params, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
-    const list = readOnboardings(params.tenant_id);
-    const person = list.find((p) => p.user_id === params.user_id);
-    if (isEntered(list)) return response(409).json(refuseEntered());
-    if (!person) return response(404).json(notFound("onboarding"));
-    if (isClosed(person)) {
-      return response(409).json(buildProblem(409, "KAGI-0013", "The onboarding is closed"));
+    const {enteredAt, list} = readInvitations(params.tenant_id);
+    const invitation = list.find((i) => i.id === params.invitation_id);
+    if (enteredAt) return response(409).json(refuseEntered());
+    if (!invitation) return response(404).json(notFound("invitation"));
+    if (invitation.status !== "pending" && invitation.status !== "expired") {
+      return response(409).json(refuseClosedInvitation());
     }
-    person.status = "cancelled";
-    person.cancelled_at = new Date().toISOString();
-    recordAudit("kagi.onboarding.cancelled", {type: "tenant", id: params.tenant_id});
-    return response(200).json(person);
+    invitation.status = "pending";
+    invitation.sent_at = new Date().toISOString();
+    invitation.sent_by = readPersona().person.id;
+    invitation.expires_at = daysAhead(3);
+    recordAudit("kagi.invitation.resent", {type: "user", id: invitation.id});
+    return response(200).json(invitation);
   }),
-  kagiHttp.post("/v1/tenants/{tenant_id}/onboarding/people/{user_id}/reissue", ({params, response}) => {
+  kagiHttp.post("/v1/tenants/{tenant_id}/invitations/{invitation_id}/cancel", ({params, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
-    const list = readOnboardings(params.tenant_id);
-    const person = list.find((p) => p.user_id === params.user_id);
-    if (isEntered(list)) return response(409).json(refuseEntered());
-    if (!person) return response(404).json(notFound("onboarding"));
-    if (isClosed(person)) {
-      return response(409).json(buildProblem(409, "KAGI-0013", "The onboarding is closed"));
-    }
-    person.status = "pending";
-    person.issued_at = new Date().toISOString();
-    person.issued_by = readPersona().person.id;
-    person.expires_at = daysAhead(7);
-    recordAudit("kagi.onboarding.password_reissued", {type: "tenant", id: params.tenant_id});
-    return response(200).json({
-      ...person,
-      temporary_password: buildTemporaryPassword(`${person.user_id}:${Date.now()}`),
-    });
+    const {enteredAt, list} = readInvitations(params.tenant_id);
+    const invitation = list.find((i) => i.id === params.invitation_id);
+    if (enteredAt) return response(409).json(refuseEntered());
+    if (!invitation) return response(404).json(notFound("invitation"));
+    if (invitation.status === "cancelled") return response(409).json(refuseClosedInvitation());
+    closeInvitation(invitation);
+    recordAudit("kagi.invitation.cancelled", {type: "user", id: invitation.id});
+    return response(200).json(invitation);
   }),
 ];
 

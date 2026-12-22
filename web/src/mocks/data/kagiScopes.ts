@@ -175,7 +175,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ],
     [
       "kagi:tenants:onboard",
-      "Onboard the first people of a customer tenant and follow their first sign-in (platform operators only)",
+      "Invite the first admin of a customer tenant and follow the invitation (platform operators only)",
       "Tenants",
       "Tenants",
       ["platform_only", "step_up"],

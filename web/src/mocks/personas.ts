@@ -21,10 +21,10 @@ const platformOnlyKagi = new Set<string>([
   "rotateSigningKey",
   "applyTenantState",
   "releaseTenantDomain",
-  "listOnboardings",
-  "createOnboardingPerson",
-  "cancelOnboarding",
-  "reissueTemporaryPassword",
+  "listInvitations",
+  "inviteFirstAdmin",
+  "resendInvitation",
+  "cancelInvitation",
 ]);
 
 const customerKanri = new Set<string>(["getOwnTenant", "switchExtension", "listOwnLicenses", "getOwnLicensePackage"]);

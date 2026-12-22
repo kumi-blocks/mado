@@ -7,7 +7,7 @@ import {isApiError, SESSION_REQUIRED} from "@/api/problem";
 import {meQuery} from "@/api/session";
 import {OverviewPage} from "@/routes/OverviewPage";
 import {ConsoleLayout} from "@/routes/ConsoleLayout";
-import {ResetPasswordPage} from "@/routes/sign-in/ResetPasswordPage";
+import {AcceptInvitationPage, ResetPasswordPage} from "@/routes/sign-in/PasswordLinkPage";
 import {SignInPage, type SignInSearch} from "@/routes/sign-in/SignInPage";
 import {AppPage} from "@/routes/org/AppPage";
 import {AppsPage} from "@/routes/org/AppsPage";
@@ -99,6 +99,13 @@ const resetPasswordRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reset-password",
   component: ResetPasswordPage,
+});
+
+// The invitation of a customer's first administrator carries its token the same way (ADR 42).
+const acceptInvitationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/accept-invitation",
+  component: AcceptInvitationPage,
 });
 
 // Links of the time the tenant was in the URL go to the same page without it (ADR 30, point 5).
@@ -278,6 +285,7 @@ const entryRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   signInRoute,
   resetPasswordRoute,
+  acceptInvitationRoute,
   legacyTenantRoute,
   consoleRoute.addChildren([
     overviewRoute,

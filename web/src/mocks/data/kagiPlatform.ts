@@ -5,7 +5,7 @@ import {controlPlaneApp} from "./kagiAccess";
 type Schemas = components["schemas"];
 export type SigningKey = Schemas["SigningKeyBody"];
 export type AuditEntry = Schemas["AuditEntryBody"];
-export type Onboarding = Schemas["OnboardingBody"];
+export type Invitation = Schemas["InvitationBody"];
 type TargetType = Schemas["AuditEntryBodyTargetStruct"]["type"];
 
 export function buildKid(iso: string): string {
@@ -23,39 +23,36 @@ export function buildSigningKeys(): SigningKey[] {
   ];
 }
 
-export function buildTemporaryPassword(seed: string): string {
-  const raw = makeId(`temporary:${seed}`).replaceAll("-", "");
-  return `Kumi-${raw.slice(0, 4).toUpperCase()}-${raw.slice(4, 8)}-${raw.slice(8, 12).toUpperCase()}!`;
-}
-
-interface OnboardingSeed {
+interface InvitationSeed {
   key: string;
-  name: string;
   username: string;
-  email: string;
-  profile: "tenant-admin" | "auditor";
-  issuedDaysAgo: number;
-  issuedBy: string;
-  status: Onboarding["status"];
-  userId?: string;
+  name?: string;
+  email?: string;
+  sentDaysAgo: number;
+  sentBy: string;
+  status: Invitation["status"];
 }
 
-function buildOnboarding(seed: OnboardingSeed): Onboarding {
-  const issued = daysAgo(seed.issuedDaysAgo, 13, 20);
-  const body: Onboarding = {
-    user_id: seed.userId ?? makeId(`user:${seed.key}`),
+function buildInvitation(seed: InvitationSeed): Invitation {
+  const body: Invitation = {
+    id: makeId(`user:${seed.key}`),
     username: seed.username,
-    display_name: seed.name,
-    email: seed.email,
-    profile: seed.profile,
     status: seed.status,
-    issued_at: issued,
-    issued_by: seed.issuedBy,
-    expires_at: daysAgo(seed.issuedDaysAgo - 7, 13, 20),
+    sent_at: daysAgo(seed.sentDaysAgo, 13, 20),
+    sent_by: seed.sentBy,
+    expires_at: daysAgo(seed.sentDaysAgo - 3, 13, 20),
   };
-  if (seed.status === "activated") body.activated_at = daysAgo(seed.issuedDaysAgo - 1, 9, 12);
-  if (seed.status === "cancelled") body.cancelled_at = daysAgo(seed.issuedDaysAgo - 2, 17, 45);
+  if (seed.name) body.display_name = seed.name;
+  if (seed.email) body.email = seed.email;
+  if (seed.status === "accepted") body.accepted_at = daysAgo(seed.sentDaysAgo - 1, 9, 12);
+  if (seed.status === "cancelled") body.cancelled_at = daysAgo(seed.sentDaysAgo - 2, 17, 45);
   return body;
+}
+
+// TenantInvitations are the invitations of a tenant; the emails and names leave them once someone enters.
+export interface TenantInvitations {
+  enteredAt?: string;
+  list: Invitation[];
 }
 
 function person(name: string, domain: string) {
@@ -67,109 +64,42 @@ function person(name: string, domain: string) {
   return {name, username, email: `${username}@${domain}`};
 }
 
-export function buildOnboardings(): Map<string, Onboarding[]> {
+function enteredInvitation(key: string, username: string, sentDaysAgo: number, sentBy: string): TenantInvitations {
+  return {
+    enteredAt: daysAgo(sentDaysAgo - 1, 9, 20),
+    list: [buildInvitation({key, username, sentDaysAgo, sentBy, status: "accepted"})],
+  };
+}
+
+export function buildInvitations(): Map<string, TenantInvitations> {
   const helena = operators.helena.id;
   const bruno = operators.bruno.id;
   const iara = operators.iara.id;
-  return new Map([
-    [
-      tenants.orla.id,
-      [
-        buildOnboarding({
-          key: "marina",
-          ...person(orlaPeople.marina.name, tenants.orla.domain),
-          userId: orlaPeople.marina.id,
-          profile: "tenant-admin",
-          issuedDaysAgo: 215,
-          issuedBy: helena,
-          status: "activated",
-        }),
-        buildOnboarding({
-          key: "otavio",
-          ...person(orlaPeople.otavio.name, tenants.orla.domain),
-          userId: orlaPeople.otavio.id,
-          profile: "auditor",
-          issuedDaysAgo: 176,
-          issuedBy: bruno,
-          status: "activated",
-        }),
-      ],
-    ],
-    [
-      tenants.vereda.id,
-      [
-        buildOnboarding({
-          key: "vereda:silvia",
-          ...person("Sílvia Carvalhal", tenants.vereda.domain),
-          profile: "tenant-admin",
-          issuedDaysAgo: 92,
-          issuedBy: helena,
-          status: "activated",
-        }),
-        buildOnboarding({
-          key: "vereda:marcos",
-          ...person("Marcos Ventura", tenants.vereda.domain),
-          profile: "auditor",
-          issuedDaysAgo: 2,
-          issuedBy: iara,
-          status: "pending",
-        }),
-      ],
-    ],
-    [
-      tenants.pacato.id,
-      [
-        buildOnboarding({
-          key: "pacato:heloisa",
-          ...person("Heloísa Rangel", tenants.pacato.domain),
-          profile: "tenant-admin",
-          issuedDaysAgo: 160,
-          issuedBy: bruno,
-          status: "activated",
-        }),
-      ],
-    ],
+  return new Map<string, TenantInvitations>([
+    [tenants.orla.id, enteredInvitation("marina", person(orlaPeople.marina.name, "").username, 215, helena)],
+    [tenants.vereda.id, enteredInvitation("vereda:silvia", "silvia.carvalhal", 92, helena)],
+    [tenants.pacato.id, enteredInvitation("pacato:heloisa", "heloisa.rangel", 160, bruno)],
+    [tenants.ferro.id, enteredInvitation("ferro:augusto", "augusto.prado", 300, helena)],
     [
       tenants.nimbo.id,
-      [
-        buildOnboarding({
-          key: "nimbo:otto",
-          ...person("Otto Mendonça", tenants.nimbo.domain),
-          profile: "tenant-admin",
-          issuedDaysAgo: 1,
-          issuedBy: bruno,
-          status: "pending",
-        }),
-        buildOnboarding({
-          key: "nimbo:clara",
-          ...person("Clara Esteves", tenants.nimbo.domain),
-          profile: "tenant-admin",
-          issuedDaysAgo: 12,
-          issuedBy: iara,
-          status: "expired",
-        }),
-      ],
-    ],
-    [
-      tenants.ferro.id,
-      [
-        buildOnboarding({
-          key: "ferro:augusto",
-          ...person("Augusto Prado", tenants.ferro.domain),
-          profile: "tenant-admin",
-          issuedDaysAgo: 300,
-          issuedBy: helena,
-          status: "activated",
-        }),
-        buildOnboarding({
-          key: "ferro:telma",
-          ...person("Telma Rocha", tenants.ferro.domain),
-          profile: "auditor",
-          issuedDaysAgo: 41,
-          issuedBy: iara,
-          status: "cancelled",
-        }),
-      ],
+      {
+        list: [
+          buildInvitation({
+            key: "nimbo:otto",
+            ...person("Otto Mendonça", tenants.nimbo.domain),
+            sentDaysAgo: 1,
+            sentBy: bruno,
+            status: "pending",
+          }),
+          buildInvitation({
+            key: "nimbo:clara",
+            ...person("Clara Esteves", tenants.nimbo.domain),
+            sentDaysAgo: 12,
+            sentBy: iara,
+            status: "cancelled",
+          }),
+        ],
+      },
     ],
   ]);
 }
@@ -188,9 +118,9 @@ const ips = ["198.51.100.24", "198.51.100.37", "203.0.113.18", "198.51.100.61"];
 
 const auditSeeds: AuditSeed[] = [
   {action: "kagi.signin.succeeded", target: "user", targetId: operators.helena.id, actor: operators.helena.id},
-  {action: "kagi.onboarding.person_created", target: "tenant", targetId: tenants.nimbo.id},
+  {action: "kagi.invitation.sent", target: "tenant", targetId: tenants.nimbo.id},
   {action: "kagi.tenant.products_updated", target: "tenant", targetId: tenants.nimbo.id, client: controlPlaneApp.id},
-  {action: "kagi.onboarding.person_created", target: "tenant", targetId: tenants.vereda.id},
+  {action: "kagi.invitation.sent", target: "tenant", targetId: tenants.vereda.id},
   {action: "kagi.signin.failed", target: "user", targetId: operators.bruno.id, failed: "KAGI-0014"},
   {action: "kagi.signin.succeeded", target: "user", targetId: operators.bruno.id, actor: operators.bruno.id},
   {action: "kagi.user.created", target: "user", targetId: makeId("user:kumi:caio")},
@@ -199,10 +129,10 @@ const auditSeeds: AuditSeed[] = [
   {action: "kagi.signing_key.prepublished", target: "signing_key", targetId: ""},
   {action: "kagi.password_policy.updated", target: "login_settings", targetId: "password"},
   {action: "kagi.allowlist.updated", target: "login_settings", targetId: "allowlist"},
-  {action: "kagi.onboarding.password_reissued", target: "tenant", targetId: tenants.nimbo.id},
+  {action: "kagi.invitation.resent", target: "tenant", targetId: tenants.nimbo.id},
   {action: "kagi.user.access_updated", target: "user", targetId: makeId("user:kumi:rafaela")},
   {action: "kagi.tenant.suspended", target: "tenant", targetId: tenants.pacato.id, client: controlPlaneApp.id},
-  {action: "kagi.onboarding.cancelled", target: "tenant", targetId: tenants.ferro.id},
+  {action: "kagi.invitation.cancelled", target: "tenant", targetId: tenants.ferro.id},
   {action: "kagi.messaging_provider.tested", target: "messaging_provider", targetId: "email"},
   {action: "kagi.user.mfa_reset", target: "user", targetId: makeId("user:kumi:murilo")},
   {action: "kagi.signin.succeeded", target: "user", targetId: operators.iara.id, actor: operators.iara.id},
@@ -213,7 +143,7 @@ const auditSeeds: AuditSeed[] = [
   {action: "kagi.signin.succeeded", target: "user", targetId: operators.davi.id, actor: operators.davi.id},
   {action: "kagi.messaging_provider.saved", target: "messaging_provider", targetId: "email"},
   {action: "kagi.tenant.activated", target: "tenant", targetId: tenants.vereda.id, client: controlPlaneApp.id},
-  {action: "kagi.onboarding.person_created", target: "tenant", targetId: tenants.vereda.id},
+  {action: "kagi.invitation.sent", target: "tenant", targetId: tenants.vereda.id},
   {action: "kagi.signing_key.rotation_requested", target: "signing_key", targetId: ""},
   {action: "kagi.app.secret_rotated", target: "app", targetId: controlPlaneApp.id},
   {action: "kagi.signin.failed", target: "user", targetId: operators.davi.id, failed: "KAGI-0017"},
@@ -225,7 +155,7 @@ const auditSeeds: AuditSeed[] = [
   {action: "kagi.user.created", target: "user", targetId: makeId("user:kumi:murilo")},
   {action: "kagi.signing_key.activated", target: "signing_key", targetId: ""},
   {action: "kagi.app.created", target: "app", targetId: makeId("app:kumi-billing")},
-  {action: "kagi.onboarding.person_created", target: "tenant", targetId: tenants.ferro.id},
+  {action: "kagi.invitation.sent", target: "tenant", targetId: tenants.ferro.id},
   {action: "kagi.system_settings.updated", target: "login_settings", targetId: "system"},
   {action: "kagi.signin.succeeded", target: "user", targetId: operators.bruno.id, actor: operators.bruno.id},
   {action: "kagi.tenant.reactivated", target: "tenant", targetId: tenants.pacato.id, client: controlPlaneApp.id},

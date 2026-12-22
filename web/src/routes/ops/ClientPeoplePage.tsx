@@ -1,17 +1,17 @@
-import {useId, useState} from "react";
+import {useState} from "react";
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
 import {useNavigate, useSearch} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import {zodResolver} from "@hookform/resolvers/zod";
 import type {TFunction} from "i18next";
-import {Controller, useForm} from "react-hook-form";
+import {useForm} from "react-hook-form";
 import {useTranslation} from "react-i18next";
 import {
   RiArrowGoBackLine,
   RiBuilding2Line,
   RiCloseLine,
   RiGroupLine,
-  RiKey2Line,
+  RiInformationLine,
   RiUserAddLine,
 } from "@remixicon/react";
 import {toast} from "sonner";
@@ -21,36 +21,32 @@ import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
 import {ConfirmAction} from "@/components/ConfirmAction";
-import {CopyField} from "@/components/CopyField";
 import {Field, formatDate} from "@/components/Field";
 import {FormDialog} from "@/components/FormDialog";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {SearchSelect} from "@/components/Picker";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
-import {Button} from "@/components/ui/button";
+import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Input} from "@/components/ui/input";
-import {Label} from "@/components/ui/label";
-import {RadioGroup, RadioGroupItem} from "@/components/ui/radio-group";
 import {
-  cancelOnboarding,
-  createOnboarding,
-  type Onboarding,
-  type OnboardingStatus,
-  onboardingsQuery,
-  reissueTemporaryPassword,
+  cancelInvitation,
+  type Invitation,
+  type InvitationStatus,
+  inviteFirstAdmin,
+  invitationsQuery,
+  resendInvitation,
   tenantsQuery,
 } from "./queries";
 
-const clientProfiles = ["tenant-admin", "auditor"] as const;
+const invitationStatuses: InvitationStatus[] = ["pending", "expired", "accepted", "cancelled", "closed"];
 
-const onboardingStatuses: OnboardingStatus[] = ["pending", "expired", "activated", "cancelled"];
-
-const statusTones: Record<OnboardingStatus, Tone> = {
+const statusTones: Record<InvitationStatus, Tone> = {
   pending: "info",
   expired: "warning",
-  activated: "success",
+  accepted: "success",
   cancelled: "neutral",
+  closed: "neutral",
 };
 
 function buildPersonSchema(t: TFunction<"ops">) {
@@ -61,53 +57,48 @@ function buildPersonSchema(t: TFunction<"ops">) {
       .regex(/^[A-Za-z0-9][A-Za-z0-9._@-]*$/, t("people.usernameFormat")),
     display_name: z.string().trim().max(100),
     email: z.email(t("people.email")),
-    profile: z.enum(clientProfiles),
   });
 }
 
 type PersonForm = z.infer<ReturnType<typeof buildPersonSchema>>;
 
-function isOpen(status: OnboardingStatus) {
+// isResendable says the person has not chosen a password yet; isOpen, that the invitation still counts for the tenant.
+function isResendable(status: InvitationStatus) {
   return status === "pending" || status === "expired";
 }
 
-interface OnboardingActions {
-  canReissue: boolean;
-  canCancel: boolean;
-  reissue: (person: Onboarding) => Promise<void>;
-  cancel: (person: Onboarding) => Promise<void>;
+function isOpen(status: InvitationStatus) {
+  return isResendable(status) || status === "accepted";
 }
 
-// buildOnboardingColumns are the columns of a tenant's onboardings; the actions apply while the first sign-in is
-// still to come.
-function buildOnboardingColumns(
+interface InvitationActions {
+  canResend: boolean;
+  canCancel: boolean;
+  resend: (invitation: Invitation) => Promise<void>;
+  cancel: (invitation: Invitation) => Promise<void>;
+}
+
+// buildInvitationColumns are the columns of a tenant's invitations; the actions apply until someone enters it.
+function buildInvitationColumns(
   t: TFunction<"ops">,
   tc: TFunction,
-  actions: OnboardingActions,
-): ColumnDef<Onboarding>[] {
+  actions: InvitationActions,
+): ColumnDef<Invitation>[] {
   return [
     {
       accessorKey: "username",
       header: t("people.person"),
       enableSorting: true,
       cell: ({row}) => {
-        const person = row.original;
-        const details = [person.display_name, person.email].filter(Boolean).join(" · ");
+        const invitation = row.original;
+        const details = [invitation.display_name, invitation.email].filter(Boolean).join(" · ");
         return (
           <span className="grid">
-            <span className="font-medium">{person.username}</span>
+            <span className="font-medium">{invitation.username}</span>
             {details && <span className="text-xs text-muted-foreground">{details}</span>}
           </span>
         );
       },
-    },
-    {
-      id: "profile",
-      accessorFn: (person) => person.profile ?? "",
-      header: t("people.profile"),
-      enableSorting: true,
-      meta: {mono: true},
-      cell: ({row}) => row.original.profile ?? "—",
     },
     {
       accessorKey: "status",
@@ -118,46 +109,48 @@ function buildOnboardingColumns(
       ),
     },
     {
-      id: "expires_at",
-      accessorFn: (person) => person.activated_at ?? person.expires_at,
+      accessorKey: "sent_at",
+      header: t("people.sentAt"),
+      enableSorting: true,
+      meta: {align: "right", className: "text-muted-foreground"},
+      cell: ({row}) => formatDate(row.original.sent_at),
+    },
+    {
+      accessorKey: "expires_at",
       header: t("people.expiresAt"),
       enableSorting: true,
       meta: {align: "right", className: "text-muted-foreground"},
-      cell: ({row}) =>
-        row.original.status === "activated" && row.original.activated_at
-          ? t("people.activatedAt", {date: formatDate(row.original.activated_at)})
-          : formatDate(row.original.expires_at),
+      cell: ({row}) => (isResendable(row.original.status) ? formatDate(row.original.expires_at) : "—"),
     },
     {
       id: "actions",
       header: tc("table.actions"),
       meta: {align: "right"},
       cell: ({row}) => {
-        const person = row.original;
-        if (!isOpen(person.status)) return null;
+        const invitation = row.original;
         return (
           <div className="flex justify-end gap-1">
-            {actions.canReissue && (
+            {actions.canResend && isResendable(invitation.status) && (
               <ConfirmAction
                 size="sm"
                 variant="ghost"
                 icon={<RiArrowGoBackLine />}
-                label={t("people.reissue")}
-                title={t("people.reissueTitle", {username: person.username})}
-                description={t("people.reissueHint")}
-                onConfirm={() => actions.reissue(person)}
+                label={t("people.resend")}
+                title={t("people.resendTitle", {username: invitation.username})}
+                description={t("people.resendHint")}
+                onConfirm={() => actions.resend(invitation)}
               />
             )}
-            {actions.canCancel && (
+            {actions.canCancel && isOpen(invitation.status) && (
               <ConfirmAction
                 destructive
                 size="sm"
                 variant="ghost"
                 icon={<RiCloseLine />}
                 label={t("people.cancel")}
-                title={t("people.cancelTitle", {username: person.username})}
+                title={t("people.cancelTitle", {username: invitation.username})}
                 description={t("people.cancelHint")}
-                onConfirm={() => actions.cancel(person)}
+                onConfirm={() => actions.cancel(invitation)}
               />
             )}
           </div>
@@ -167,8 +160,8 @@ function buildOnboardingColumns(
   ];
 }
 
-// ClientPeoplePage lets a platform operator onboard the first people of a customer tenant through Kagi's onboarding
-// API: a tenant-admin or an auditor with a temporary password shown once, which the first sign-in changes (ADR 29).
+// ClientPeoplePage lets a platform operator invite the first administrator of a customer tenant (ADR 42). Kagi emails
+// the link, and no answer has it: the console shows only how the invitation goes.
 export function ClientPeoplePage() {
   const {t} = useTranslation("ops");
   const {t: tc} = useTranslation();
@@ -177,29 +170,27 @@ export function ClientPeoplePage() {
   const queryClient = useQueryClient();
   const search: {tenant?: string} = useSearch({strict: false});
   const tenantId = search.tenant ?? "";
-  const [issued, setIssued] = useState<Onboarding | null>(null);
   const tenantsList = useInfiniteQuery(tenantsQuery);
   const tenants = (tenantsList.data?.pages.flatMap((page) => page.tenants ?? []) ?? [])
     .filter((tenant) => tenant.status !== "closed")
     .map((tenant) => ({value: tenant.id, label: tenant.name, description: tenant.id}));
   const {data, error, isPending, refetch, fetchNextPage, hasNextPage, isFetchingNextPage} = useInfiniteQuery(
-    onboardingsQuery(tenantId),
+    invitationsQuery(tenantId),
   );
-  const people = data?.pages.flatMap((page) => page.data ?? []) ?? [];
-  const refresh = () => queryClient.invalidateQueries({queryKey: onboardingsQuery(tenantId).queryKey});
-  const columns = buildOnboardingColumns(t, tc, {
-    canReissue: canCall(me, "kagi.reissueTemporaryPassword"),
-    canCancel: canCall(me, "kagi.cancelOnboarding"),
-    reissue: async (person) => {
-      const answer = await reissueTemporaryPassword(tenantId, person.user_id);
+  const invitations = data?.pages.flatMap((page) => page.data ?? []) ?? [];
+  const enteredAt = data?.pages[0]?.entered_at;
+  const refresh = () => queryClient.invalidateQueries({queryKey: invitationsQuery(tenantId).queryKey});
+  const columns = buildInvitationColumns(t, tc, {
+    canResend: !enteredAt && canCall(me, "kagi.resendInvitation"),
+    canCancel: !enteredAt && canCall(me, "kagi.cancelInvitation"),
+    resend: async (invitation) => {
+      await resendInvitation(tenantId, invitation.id);
       await refresh();
-      setIssued(answer);
-      toast.success(t("people.reissued"));
+      toast.success(t("people.resent"));
     },
-    cancel: async (person) => {
-      await cancelOnboarding(tenantId, person.user_id);
+    cancel: async (invitation) => {
+      await cancelInvitation(tenantId, invitation.id);
       await refresh();
-      if (issued?.user_id === person.user_id) setIssued(null);
       toast.success(t("people.cancelled"));
     },
   });
@@ -210,8 +201,8 @@ export function ClientPeoplePage() {
         title={t("people.title")}
         subtitle={t("people.subtitle")}
         actions={
-          tenantId && canCall(me, "kagi.createOnboardingPerson") ? (
-            <CreatePersonDialog tenantId={tenantId} onIssued={setIssued} />
+          data && !enteredAt && canCall(me, "kagi.inviteFirstAdmin") ? (
+            <InviteDialog tenantId={tenantId} current={invitations.find((i) => isOpen(i.status))} />
           ) : undefined
         }
       />
@@ -222,10 +213,7 @@ export function ClientPeoplePage() {
               id="people-tenant"
               options={tenants}
               value={tenantId}
-              onChange={(value) => {
-                setIssued(null);
-                void navigate({to: "/ops/people", search: value ? {tenant: value} : {}});
-              }}
+              onChange={(value) => void navigate({to: "/ops/people", search: value ? {tenant: value} : {}})}
               placeholder={t("people.tenantPlaceholder")}
               searchPlaceholder={t("people.tenantSearch")}
               emptyText={t("people.tenantEmpty")}
@@ -233,25 +221,33 @@ export function ClientPeoplePage() {
           </Field>
           <ProblemAlert error={tenantsList.error} onRetry={() => void tenantsList.refetch()} />
         </div>
-        {issued?.temporary_password && <IssuedPassword person={issued} onClose={() => setIssued(null)} />}
+        {enteredAt && (
+          <Alert className="max-w-2xl">
+            <RiInformationLine />
+            <AlertDescription className="text-foreground">
+              {t("people.entered", {date: formatDate(enteredAt)})}
+            </AlertDescription>
+          </Alert>
+        )}
         {tenantId ? (
           <DataTable
             label={t("people.title")}
             columns={columns}
-            data={people}
+            data={invitations}
             isPending={isPending}
             error={error}
             onRetry={() => void refetch()}
-            getRowId={(person) => person.user_id}
+            getRowId={(invitation) => invitation.id}
             search={{
               placeholder: t("people.search"),
-              searchText: (person) => [person.username, person.display_name, person.email].filter(Boolean).join(" "),
+              searchText: (invitation) =>
+                [invitation.username, invitation.display_name, invitation.email].filter(Boolean).join(" "),
             }}
             filters={[
               {
                 columnId: "status",
                 label: t("people.status"),
-                options: onboardingStatuses.map((status) => ({value: status, label: t(`people.statuses.${status}`)})),
+                options: invitationStatuses.map((status) => ({value: status, label: t(`people.statuses.${status}`)})),
               },
             ]}
             hasNextPage={hasNextPage}
@@ -273,82 +269,47 @@ export function ClientPeoplePage() {
   );
 }
 
-// IssuedPassword shows a temporary password the one time Kagi answers it, with the address to send along.
-function IssuedPassword({person, onClose}: {person: Onboarding; onClose: () => void}) {
-  const {t} = useTranslation("ops");
-  const titleId = useId();
-  return (
-    <section
-      aria-labelledby={titleId}
-      aria-live="polite"
-      className="grid max-w-2xl gap-4 rounded-lg border border-primary/30 bg-card p-4"
-    >
-      <div className="flex items-start gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-          <RiKey2Line className="size-4" aria-hidden />
-        </span>
-        <div className="grid gap-1">
-          <h2 id={titleId} className="text-[15px] leading-6 font-semibold">
-            {t("people.issued", {username: person.username})}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {t("people.passwordOnce", {date: formatDate(person.expires_at)})}
-          </p>
-        </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="issued-password" label={t("people.password")}>
-          <CopyField id="issued-password" value={person.temporary_password ?? ""} label={t("people.password")} />
-        </Field>
-        <Field id="issued-link" label={t("people.link")}>
-          <CopyField id="issued-link" value={window.location.origin} label={t("people.link")} />
-        </Field>
-      </div>
-      <div>
-        <Button variant="outline" size="sm" onClick={onClose}>
-          {t("people.done")}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-function CreatePersonDialog({tenantId, onIssued}: {tenantId: string; onIssued: (person: Onboarding) => void}) {
+function InviteDialog({tenantId, current}: {tenantId: string; current?: Invitation}) {
   const {t} = useTranslation("ops");
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const form = useForm<PersonForm>({
     resolver: zodResolver(buildPersonSchema(t)),
-    defaultValues: {username: "", display_name: "", email: "", profile: "tenant-admin"},
+    defaultValues: {username: "", display_name: "", email: ""},
   });
-  const create = useMutation({
+  const invite = useMutation({
     mutationFn: ({display_name, ...body}: PersonForm) =>
-      createOnboarding(tenantId, {...body, display_name: display_name || undefined}),
-    onSuccess: async (person) => {
-      onIssued(person);
+      inviteFirstAdmin(tenantId, {...body, display_name: display_name || undefined}),
+    onSuccess: async () => {
       setOpen(false);
       form.reset();
-      toast.success(t("people.created"));
-      await queryClient.invalidateQueries({queryKey: onboardingsQuery(tenantId).queryKey});
+      toast.success(t("people.sent"));
+      await queryClient.invalidateQueries({queryKey: invitationsQuery(tenantId).queryKey});
     },
   });
   const errors = form.formState.errors;
 
   return (
     <FormDialog
-      label={t("people.add")}
-      description={t("people.addHint")}
+      label={t("people.invite")}
+      description={t("people.inviteHint")}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        if (!next) create.reset();
+        if (!next) invite.reset();
       }}
-      pending={create.isPending}
-      error={create.error}
-      submitLabel={t("people.create")}
+      pending={invite.isPending}
+      error={invite.error}
+      submitLabel={t("people.send")}
       icon={<RiUserAddLine />}
-      onSubmit={(event) => void form.handleSubmit((body) => create.mutate(body))(event)}
+      onSubmit={(event) => void form.handleSubmit((body) => invite.mutate(body))(event)}
     >
+      {current && (
+        <Alert>
+          <RiInformationLine />
+          <AlertDescription>{t("people.replaces", {username: current.username})}</AlertDescription>
+        </Alert>
+      )}
       <Field
         id="person-email"
         label={t("people.emailLabel")}
@@ -373,31 +334,7 @@ function CreatePersonDialog({tenantId, onIssued}: {tenantId: string; onIssued: (
       >
         <Input id="person-username" autoComplete="off" {...form.register("username")} />
       </Field>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1.5 text-[13px] font-medium">{t("people.profile")}</legend>
-        <Controller
-          control={form.control}
-          name="profile"
-          render={({field}) => (
-            <RadioGroup value={field.value} onValueChange={field.onChange} className="gap-2">
-              {clientProfiles.map((profile) => (
-                <Label
-                  key={profile}
-                  htmlFor={`person-profile-${profile}`}
-                  className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-data-checked:border-primary/50 has-data-checked:bg-accent/40"
-                >
-                  <RadioGroupItem id={`person-profile-${profile}`} value={profile} className="mt-0.5" />
-                  <span className="grid gap-0.5">
-                    <span className="font-mono text-[13px] font-medium">{profile}</span>
-                    <span className="text-xs text-muted-foreground">{t(`people.profiles.${profile}`)}</span>
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
-          )}
-        />
-      </fieldset>
-      <StepUpNotice operation="kagi.createOnboardingPerson" />
+      <StepUpNotice operation="kagi.inviteFirstAdmin" />
     </FormDialog>
   );
 }

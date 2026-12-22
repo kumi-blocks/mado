@@ -109,7 +109,7 @@ export function TenantPage() {
                 render={<Link to="/ops/people" search={{tenant: data.id}} />}
               >
                 <RiUserAddLine data-icon="inline-start" />
-                {t("people.add")}
+                {t("people.invite")}
               </Button>
             )}
             {canChangeContract && <ChangeContractDialog tenant={data} />}

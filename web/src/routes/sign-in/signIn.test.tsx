@@ -407,3 +407,60 @@ describe("the password reset of the console", () => {
     expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
   });
 });
+
+describe("the invitation of the first administrator", () => {
+  function stubLink(token: string) {
+    const assign = vi.fn<(url: string) => void>();
+    vi.stubGlobal("location", {
+      origin: window.location.origin,
+      pathname: "/accept-invitation",
+      search: "",
+      hash: `#token=${token}`,
+      assign,
+    });
+    const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+    return {assign, replace};
+  }
+
+  async function choosePassword() {
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("New password"), "a-long-new-password");
+    await user.type(screen.getByLabelText("Repeat the new password"), "a-long-new-password");
+    await waitFor(() => expect(screen.getByRole("button", {name: "Set my password"})).toBeEnabled());
+    await user.click(screen.getByRole("button", {name: "Set my password"}));
+    return user;
+  }
+
+  it("sets the chosen password with the token of the link and goes to the sign-in", async () => {
+    const {assign, replace} = stubLink("invitation-token-1");
+    const {calls} = answerSignIn({"invitation/accept": {status: 204}});
+    renderAt("/accept-invitation");
+    expect(await screen.findByRole("heading", {level: 1, name: "Welcome to the Kumi console"})).toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith(null, "", "/accept-invitation");
+    const user = await choosePassword();
+    expect(await screen.findByRole("heading", {level: 1, name: "Your account is ready"})).toBeInTheDocument();
+    await user.click(screen.getByRole("button", {name: "Go to the sign-in"}));
+    expect(assign).toHaveBeenCalledWith("/sign-in");
+    expect(readPosts(calls)).toEqual([
+      [
+        "/bff/sign-in/invitation/accept",
+        {invitation_token: "invitation-token-1", new_password: "a-long-new-password"},
+        "login-csrf-1",
+      ],
+    ]);
+  });
+
+  it("says who to ask when the invitation expired or was used", async () => {
+    stubLink("used");
+    answerSignIn({
+      "invitation/accept": {
+        status: 400,
+        body: {code: "MADO-0020", title: "The invitation expired or was already used", status: 400},
+      },
+    });
+    renderAt("/accept-invitation");
+    await choosePassword();
+    expect(await screen.findByText(/This invitation expired or was already used/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+  });
+});

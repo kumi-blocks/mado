@@ -173,7 +173,7 @@ export function buildPlatformProfiles(): TenantProfile[] {
     }),
     buildCustom({
       name: "platform-operations",
-      description: "Runs the tenants' lifecycle, onboards their first people and rotates the signing key",
+      description: "Runs the tenants' lifecycle, invites their first administrators and rotates the signing key",
       scopes: [
         "kagi:audit:read",
         "kagi:tenants:write",

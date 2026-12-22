@@ -193,7 +193,7 @@ const sections: NavSection[] = [
         label: "nav.clientPeople",
         to: "/ops/people",
         icon: RiTeamLine,
-        operation: "kagi.listOnboardings",
+        operation: "kagi.listInvitations",
       },
       {
         key: "licenses",

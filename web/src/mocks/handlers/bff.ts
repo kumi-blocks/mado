@@ -136,6 +136,7 @@ export const bffHandlers = [
   }),
   bffHttp.post("/bff/sign-in/password-reset", ({response}) => response(202).empty()),
   bffHttp.post("/bff/sign-in/password-reset/confirm", ({response}) => response(204).empty()),
+  bffHttp.post("/bff/sign-in/invitation/accept", ({response}) => response(204).empty()),
   bffHttp.post("/bff/sign-in/sso/start", ({response}) => response(200).json({authorize_url: "/"})),
 ];
 

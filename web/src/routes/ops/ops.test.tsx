@@ -291,111 +291,117 @@ describe("the operations area", () => {
   });
 });
 
-function buildOnboarder() {
+function buildInviter() {
   return buildOperator({
     operations: [
       ...operations,
-      "kagi.listOnboardings",
-      "kagi.createOnboardingPerson",
-      "kagi.reissueTemporaryPassword",
-      "kagi.cancelOnboarding",
+      "kagi.listInvitations",
+      "kagi.inviteFirstAdmin",
+      "kagi.resendInvitation",
+      "kagi.cancelInvitation",
     ],
   });
 }
 
-describe("the onboarding of customer people", () => {
-  const onboardings = `/api/kagi/v1/tenants/${customer}/onboarding/people`;
+describe("the invitation of a customer's first administrator", () => {
+  const invitations = `/api/kagi/v1/tenants/${customer}/invitations`;
   const pending = {
-    user_id: "u-1",
+    id: "u-1",
     username: "ana",
     email: "ana@acme.test",
-    profile: "tenant-admin",
     status: "pending",
-    issued_by: "op-1",
-    issued_at: "2026-12-01T10:00:00Z",
+    sent_by: "op-1",
+    sent_at: "2026-12-01T10:00:00Z",
     expires_at: "2026-12-04T10:00:00Z",
   };
-  const activated = {
-    ...pending,
-    user_id: "u-2",
-    username: "bia",
-    email: undefined,
-    profile: undefined,
-    status: "activated",
-    activated_at: "2026-12-02T10:00:00Z",
-  };
-  it("onboards a person and shows the temporary password once", async () => {
-    const calls = stubFetch(({method, path}) => {
+  const cancelled = {...pending, id: "u-2", username: "bia", status: "cancelled", cancelled_at: "2026-12-01T09:00:00Z"};
+
+  function stubInvitations(list: object, answer: (path: string) => {status?: number; body?: unknown} | undefined) {
+    return stubFetch(({method, path}) => {
       if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (method === "GET" && path.startsWith(onboardings)) return {body: {data: [pending], page: {has_more: false}}};
-      if (method === "POST" && path === onboardings) {
-        return {status: 201, body: {...pending, user_id: "u-3", username: "caio", temporary_password: "Temp-Pass-123"}};
-      }
-      return undefined;
+      if (method === "GET" && path.startsWith(invitations)) return {body: {page: {has_more: false}, ...list}};
+      return method === "POST" ? answer(path) : undefined;
     });
-    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+  }
+
+  it("sends the invitation, says it replaces the open one and shows no secret", async () => {
+    const calls = stubInvitations({data: [pending, cancelled]}, (path) =>
+      path === invitations ? {status: 201, body: {...pending, id: "u-3", username: "caio"}} : undefined,
+    );
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
     expect(await screen.findByText("ana")).toBeInTheDocument();
-    expect(screen.getByText("Waiting for the first sign-in")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the answer")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", {name: "Resend"})).toHaveLength(1);
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", {name: "Add person"}));
+    await user.click(screen.getByRole("button", {name: "Invite administrator"}));
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/This cancels the invitation of ana/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Username"), "caio");
-    await user.click(within(dialog).getByRole("button", {name: "Create person"}));
+    await user.click(within(dialog).getByRole("button", {name: "Send invitation"}));
     expect(await within(dialog).findByText("Not an email address")).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Email"), "caio@acme.test");
-    await user.click(within(dialog).getByRole("button", {name: "Create person"}));
+    await user.click(within(dialog).getByRole("button", {name: "Send invitation"}));
 
-    expect(await screen.findByText("Temporary password of caio")).toBeInTheDocument();
-    expect(screen.getByLabelText("Temporary password")).toHaveValue("Temp-Pass-123");
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
-      username: "caio",
-      email: "caio@acme.test",
-      profile: "tenant-admin",
-    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({username: "caio", email: "caio@acme.test"});
+    expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
   });
 
-  it("says why nobody else is onboarded once a person entered the tenant", async () => {
-    stubFetch(({method, path}) => {
-      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (method === "GET" && path.startsWith(onboardings))
-        return {body: {data: [pending, activated], page: {has_more: false}}};
-      if (method === "POST") {
-        return {status: 409, body: {code: "KAGI-0047", title: "Someone already entered the tenant", status: 409}};
-      }
-      return undefined;
-    });
-    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
-    expect(await screen.findByText("Signed in")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", {name: "Issue new password"})).toHaveLength(1);
-
+  it("says why the invitation was not sent when the installation has no email", async () => {
+    stubInvitations({data: []}, () => ({
+      status: 409,
+      body: {code: "KAGI-0048", title: "The installation has no email provider to send the invitation", status: 409},
+    }));
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", {name: "Issue new password"}));
-    const alert = await screen.findByRole("alertdialog");
-    await user.click(within(alert).getByRole("button", {name: "Issue new password"}));
-    expect(await screen.findByText(/^Someone already entered this tenant/)).toBeInTheDocument();
-    expect(screen.queryByText("Temporary password of ana")).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", {name: "Invite administrator"}));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Email"), "caio@acme.test");
+    await user.type(within(dialog).getByLabelText("Username"), "caio");
+    await user.click(within(dialog).getByRole("button", {name: "Send invitation"}));
+    expect(await within(dialog).findByText(/^This installation has no email set up/)).toBeInTheDocument();
   });
 
-  it("reissues the temporary password and cancels an onboarding", async () => {
-    const calls = stubFetch(({method, path}) => {
-      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (method === "GET" && path.startsWith(onboardings)) return {body: {data: [pending], page: {has_more: false}}};
-      if (method === "POST" && path === `${onboardings}/u-1/reissue`) {
-        return {body: {...pending, temporary_password: "Other-Pass-456"}};
-      }
-      if (method === "POST" && path === `${onboardings}/u-1/cancel`) return {body: {...pending, status: "cancelled"}};
+  it("offers nothing more once someone entered the tenant", async () => {
+    stubInvitations(
+      {
+        entered_at: "2026-12-02T10:00:00Z",
+        data: [{...pending, email: undefined, status: "accepted", accepted_at: "2026-12-02T09:00:00Z"}],
+      },
+      () => undefined,
+    );
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
+    expect(await screen.findByText(/^Someone entered this tenant on/)).toBeInTheDocument();
+    expect(screen.getByText("Accepted")).toBeInTheDocument();
+    for (const name of ["Invite administrator", "Resend", "Cancel invitation"]) {
+      expect(screen.queryByRole("button", {name})).not.toBeInTheDocument();
+    }
+  });
+
+  it("lets an accepted invitation be cancelled, not resent, until someone enters", async () => {
+    stubInvitations({data: [{...pending, status: "accepted"}]}, () => undefined);
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
+    expect(await screen.findByRole("button", {name: "Cancel invitation"})).toBeInTheDocument();
+    expect(screen.queryByRole("button", {name: "Resend"})).not.toBeInTheDocument();
+  });
+
+  it("resends and cancels an invitation", async () => {
+    const calls = stubInvitations({data: [pending]}, (path) => {
+      if (path === `${invitations}/u-1/resend`) return {body: pending};
+      if (path === `${invitations}/u-1/cancel`) return {body: {...pending, status: "cancelled"}};
       return undefined;
     });
-    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", {name: "Issue new password"}));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Issue new password"}));
-    expect(await screen.findByLabelText("Temporary password")).toHaveValue("Other-Pass-456");
+    await user.click(await screen.findByRole("button", {name: "Resend"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Resend"}));
+    await waitFor(() => expect(calls.some((c) => c.path === `${invitations}/u-1/resend`)).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", {name: "Cancel onboarding"}));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Cancel onboarding"}));
-    await waitFor(() => expect(calls.some((c) => c.path === `${onboardings}/u-1/cancel`)).toBe(true));
+    await user.click(screen.getByRole("button", {name: "Cancel invitation"}));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", {name: "Cancel invitation"}));
+    await waitFor(() => expect(calls.some((c) => c.path === `${invitations}/u-1/cancel`)).toBe(true));
   });
 
   it("asks for the second factor again when the session has none", async () => {
@@ -408,13 +414,13 @@ describe("the onboarding of customer people", () => {
     });
     stubFetch(({method, path}) => {
       if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (method === "GET" && path.startsWith(onboardings)) {
+      if (method === "GET" && path.startsWith(invitations)) {
         return {status: 401, body: {code: "MADO-0001", title: "Second factor required", status: 401}};
       }
       if (method === "POST" && path === "/bff/logout") return {status: 204};
       return undefined;
     });
-    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+    renderAt(`/ops/people?tenant=${customer}`, buildInviter());
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith(
         `/sign-in?return_to=${encodeURIComponent(`/ops/people?tenant=${customer}`)}&step_up=true`,

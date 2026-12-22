@@ -78,6 +78,17 @@
     "again": "Ask for a new link",
     "restarted": "The page waited too long. Set the password again."
   },
+  "invitation": {
+    "title": "Welcome to the Kumi console",
+    "hint": "You are the first administrator of your organization. Choose your password, then sign in with it and set up your second factor.",
+    "submit": "Set my password",
+    "doneTitle": "Your account is ready",
+    "done": "Your password is set. Sign in with it to set up your second factor.",
+    "signIn": "Go to the sign-in",
+    "expired": "This invitation expired or was already used. If you already chose your password, sign in with it; otherwise ask Kumi for a new invitation.",
+    "again": "Go to the sign-in",
+    "restarted": "The page waited too long. Set the password again."
+  },
   "restarted": "The sign-in expired. Start again with your email.",
   "sso": {
     "title": "Continue to your organization",
