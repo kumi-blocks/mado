@@ -408,29 +408,29 @@ describe("the password reset of the console", () => {
   });
 });
 
+function stubLink(token: string) {
+  const assign = vi.fn<(url: string) => void>();
+  vi.stubGlobal("location", {
+    origin: window.location.origin,
+    pathname: "/accept-invitation",
+    search: "",
+    hash: `#token=${token}`,
+    assign,
+  });
+  const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
+  return {assign, replace};
+}
+
+async function choosePassword() {
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("New password"), "a-long-new-password");
+  await user.type(screen.getByLabelText("Repeat the new password"), "a-long-new-password");
+  await waitFor(() => expect(screen.getByRole("button", {name: "Set my password"})).toBeEnabled());
+  await user.click(screen.getByRole("button", {name: "Set my password"}));
+  return user;
+}
+
 describe("the invitation of the first administrator", () => {
-  function stubLink(token: string) {
-    const assign = vi.fn<(url: string) => void>();
-    vi.stubGlobal("location", {
-      origin: window.location.origin,
-      pathname: "/accept-invitation",
-      search: "",
-      hash: `#token=${token}`,
-      assign,
-    });
-    const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
-    return {assign, replace};
-  }
-
-  async function choosePassword() {
-    const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("New password"), "a-long-new-password");
-    await user.type(screen.getByLabelText("Repeat the new password"), "a-long-new-password");
-    await waitFor(() => expect(screen.getByRole("button", {name: "Set my password"})).toBeEnabled());
-    await user.click(screen.getByRole("button", {name: "Set my password"}));
-    return user;
-  }
-
   it("sets the chosen password with the token of the link and goes to the sign-in", async () => {
     const {assign, replace} = stubLink("invitation-token-1");
     const {calls} = answerSignIn({"invitation/accept": {status: 204}});
