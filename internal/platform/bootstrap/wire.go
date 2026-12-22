@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 	"github.com/kumi-blocks/libs/kumi-keys/go/keys"
@@ -89,7 +90,7 @@ type ConsoleDeps struct {
 	Contract         contract.Config
 	PlatformTenantID ids.UUID
 	PublicOrigin     string
-	TrustedProxies   httpkit.TrustedProxies
+	TrustedProxies   auth.TrustedProxies
 	SignInLimiter    *httpkit.AddressLimiter
 	Clock            clock.Clock
 	Logger           *slog.Logger
@@ -208,7 +209,7 @@ func addAPI(ctx context.Context, a *app.App, cfg Config, store *sessionspg.Store
 	if err != nil {
 		return err
 	}
-	proxies, err := httpkit.ParseTrustedProxies(cfg.TrustedProxies)
+	proxies, err := cfg.readTrustedProxies()
 	if err != nil {
 		return err
 	}

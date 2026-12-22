@@ -6,13 +6,13 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 	"github.com/kumi-blocks/libs/kumi-store/go/postgres"
 
 	"github.com/kumi-blocks/mado/internal/console/adapters/contract"
 	"github.com/kumi-blocks/mado/internal/console/adapters/kagi"
 	"github.com/kumi-blocks/mado/internal/console/domain"
-	"github.com/kumi-blocks/mado/internal/platform/httpkit"
 )
 
 type Config struct {
@@ -60,6 +60,14 @@ func (c Config) readPlatformTenant() (ids.UUID, error) {
 	return id, nil
 }
 
+func (c Config) readTrustedProxies() (auth.TrustedProxies, error) {
+	proxies, err := auth.ParseTrustedProxies(c.TrustedProxies)
+	if err != nil {
+		return auth.TrustedProxies{}, fmt.Errorf("MADO_TRUSTED_PROXIES: %w", err)
+	}
+	return proxies, nil
+}
+
 func (c Config) checkAPI() error {
 	var problems []error
 	u, err := url.Parse(c.PublicOrigin)
@@ -78,7 +86,7 @@ func (c Config) checkAPI() error {
 	if c.SignInRatePerMinute < 0 {
 		problems = append(problems, fmt.Errorf("MADO_SIGN_IN_RATE_PER_MINUTE is %d, want 0 or more", c.SignInRatePerMinute))
 	}
-	if _, err = httpkit.ParseTrustedProxies(c.TrustedProxies); err != nil {
+	if _, err = c.readTrustedProxies(); err != nil {
 		problems = append(problems, err)
 	}
 	problems = append(problems, c.Contract.Validate())

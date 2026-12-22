@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
 
@@ -21,13 +22,13 @@ type sessionKey struct{}
 // the session (ADR 24). It keeps the browser's address for Kagi, which applies the tenant's IP allowlist (ADR 32).
 type Guard struct {
 	sessions domain.SessionStore
-	proxies  httpkit.TrustedProxies
+	proxies  auth.TrustedProxies
 	clock    clock.Clock
 	origin   string
 	logger   *slog.Logger
 }
 
-func NewGuard(sessions domain.SessionStore, proxies httpkit.TrustedProxies, c clock.Clock, origin string,
+func NewGuard(sessions domain.SessionStore, proxies auth.TrustedProxies, c clock.Clock, origin string,
 	logger *slog.Logger) *Guard {
 	return &Guard{sessions: sessions, proxies: proxies, clock: c, origin: origin, logger: logger}
 }
@@ -115,13 +116,13 @@ type SignInGuard struct {
 	flows   domain.SignInFlowStore
 	clock   clock.Clock
 	origin  string
-	proxies httpkit.TrustedProxies
+	proxies auth.TrustedProxies
 	limiter *httpkit.AddressLimiter
 	logger  *slog.Logger
 }
 
 // NewSignInGuard puts a coarse limit per browser address in front of every step, so a burst never reaches Kagi.
-func NewSignInGuard(flows domain.SignInFlowStore, c clock.Clock, origin string, proxies httpkit.TrustedProxies,
+func NewSignInGuard(flows domain.SignInFlowStore, c clock.Clock, origin string, proxies auth.TrustedProxies,
 	limiter *httpkit.AddressLimiter, logger *slog.Logger) *SignInGuard {
 	return &SignInGuard{flows: flows, clock: c, origin: origin, proxies: proxies, limiter: limiter, logger: logger}
 }

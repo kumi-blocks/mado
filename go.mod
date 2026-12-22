@@ -10,14 +10,14 @@ require (
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/kumi-blocks/libs/kumi-auth/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
+	github.com/kumi-blocks/libs/kumi-auth/go v0.1.0-snapshot.1.0.20261222182546-9fc87448639c
 	github.com/kumi-blocks/libs/kumi-core/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
 	github.com/kumi-blocks/libs/kumi-keys/go v0.1.0-snapshot.1
 	github.com/kumi-blocks/libs/kumi-openapi/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
 	github.com/kumi-blocks/libs/kumi-runtime/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
-	github.com/kumi-blocks/libs/kumi-store/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
+	github.com/kumi-blocks/libs/kumi-store/go v0.1.0-snapshot.1.0.20261222180031-e3a47d06cf8f
 	github.com/kumi-blocks/libs/kumi-tenancy/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
-	github.com/kumi-blocks/libs/kumi-testkit/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
+	github.com/kumi-blocks/libs/kumi-testkit/go v0.1.0-snapshot.1.0.20261222180501-82bf93009904
 	github.com/moby/moby/api v1.56.1
 	github.com/pquerna/otp v1.4.0
 	github.com/pressly/goose/v3 v3.30.2

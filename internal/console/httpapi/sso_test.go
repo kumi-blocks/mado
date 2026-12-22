@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
@@ -115,7 +116,7 @@ func newSSOConsole(t *testing.T) ssoConsole {
 	deps := command.LoginDeps{UnitOfWork: flows, Flows: flows, Sessions: flows, Identity: kagi, Clock: clock.System(), Logger: logger}
 	h := Handlers{Logger: logger, SignIn: SignInHandlers{Start: command.NewStartSignIn(deps), Discover: command.NewDiscoverSignIn(deps),
 		SSOStart: command.NewStartSSOSignIn(deps), SSOFinish: command.NewFinishSSOSignIn(deps), Resume: command.NewResumeSignIn(deps)}}
-	guard := NewSignInGuard(flows, clock.System(), testOrigin, httpkit.TrustedProxies{}, nil, logger)
+	guard := NewSignInGuard(flows, clock.System(), testOrigin, auth.TrustedProxies{}, nil, logger)
 	mux := http.NewServeMux()
 	h.MountBrowserRoutes(mux, guard)
 	httpkit.NewAPI(signInMux{ServeMux: mux, guard: guard}, ListCatalog(), h.SignIn.Register)

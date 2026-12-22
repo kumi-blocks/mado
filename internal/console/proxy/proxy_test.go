@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kumi-blocks/libs/kumi-auth/go/auth"
 	"github.com/kumi-blocks/libs/kumi-core/go/clock"
 	"github.com/kumi-blocks/libs/kumi-core/go/errs"
 
@@ -50,7 +51,7 @@ func TestAZipReachesTheBrowserByteForByte(t *testing.T) {
 	content := []byte("PK\x03\x04\x00\r\n\xff\xfe\n\x00")
 	logger, now := slog.New(slog.DiscardHandler), time.Now()
 	sessions := liveSession{session: domain.Session{Area: domain.AreaTenant, LastSeenAt: now, ExpiresAt: now.Add(time.Hour)}}
-	guard := httpapi.NewGuard(sessions, httpkit.TrustedProxies{}, clock.System(), "https://console.kumi.test", logger)
+	guard := httpapi.NewGuard(sessions, auth.TrustedProxies{}, clock.System(), "https://console.kumi.test", logger)
 	answer := &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(content)), Header: http.Header{
 		"Content-Type": {"application/zip"}, "Content-Disposition": {`attachment; filename="license.zip"`}, "Cache-Control": {"no-store"}}}
 	request := httptest.NewRequest(http.MethodGet, "/api/kanri/kanri/v1/tenant/licenses/0199/package", nil)
@@ -75,7 +76,7 @@ func TestAStepUpTellsTheBrowserHowRecentTheSecondFactorMustBe(t *testing.T) {
 	}
 	logger, now := slog.New(slog.DiscardHandler), time.Now()
 	sessions := liveSession{session: domain.Session{Area: domain.AreaPlatform, LastSeenAt: now, ExpiresAt: now.Add(time.Hour)}}
-	guard := httpapi.NewGuard(sessions, httpkit.TrustedProxies{}, clock.System(), "https://console.kumi.test", logger)
+	guard := httpapi.NewGuard(sessions, auth.TrustedProxies{}, clock.System(), "https://console.kumi.test", logger)
 	for name, c := range map[string]struct {
 		err  error
 		want string
