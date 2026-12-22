@@ -66,6 +66,7 @@ func (c *Client) Send(ctx context.Context, r domain.ProductRequest, token domain
 	for name, values := range r.Header {
 		req.Header[name] = values
 	}
+	setClientAddress(req)
 	dpop, err := proof.SignProof(r.Method, target, token.AccessToken)
 	if err != nil {
 		return nil, err
@@ -77,4 +78,13 @@ func (c *Client) Send(ctx context.Context, r domain.ProductRequest, token domain
 		return nil, errors.Join(errs.New(domain.ErrProductUnavailable, r.Service+" did not answer"), err)
 	}
 	return resp, nil
+}
+
+// setClientAddress names the browser as the console resolved it, for the trail of the product; whatever the browser
+// wrote in X-Forwarded-For stays out.
+func setClientAddress(req *http.Request) {
+	req.Header.Del("X-Forwarded-For")
+	if ip := domain.ReadClient(req.Context()).IP; ip != "" {
+		req.Header.Set("X-Forwarded-For", ip)
+	}
 }
