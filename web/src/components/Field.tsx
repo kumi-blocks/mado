@@ -14,7 +14,7 @@ interface FieldProps {
 // Field is a label above its control, the help under it, and the error in place of the help.
 export function Field({id, label, error, hint, optional, children}: FieldProps) {
   return (
-    <div className="grid gap-1.5" data-invalid={error ? true : undefined}>
+    <div className="grid min-w-0 grid-cols-1 gap-1.5" data-invalid={error ? true : undefined}>
       <Label htmlFor={id} className="text-[13px]">
         {label}
         {optional && <span className="font-normal text-muted-foreground">{optional}</span>}

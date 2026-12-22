@@ -336,7 +336,7 @@ function LegRow({index, draft, accounts, assets, errors, canRemove, onChange, on
   return (
     <fieldset
       aria-invalid={invalid}
-      className="grid grid-cols-2 items-start gap-2 rounded-md border bg-muted/30 p-3 aria-invalid:border-destructive sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+      className="grid grid-cols-2 items-start gap-2 rounded-md border bg-muted/30 p-3 aria-invalid:border-destructive sm:grid-cols-[minmax(0,1.75fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
     >
       <legend className="sr-only">{t("transactions.leg", {number: index + 1})}</legend>
       <div className="col-span-2 sm:col-span-1">

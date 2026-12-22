@@ -380,6 +380,20 @@ func (b *e2eBrowser) pick(t *testing.T, triggerID, option string) {
 	b.click(t, fmt.Sprintf(`//*[@role="option" and normalize-space()=%q]`, option))
 }
 
+// checkSideBySide fails when a field runs into the one at its right.
+func (b *e2eBrowser) checkSideBySide(t *testing.T, fieldIDs ...string) {
+	t.Helper()
+	var overlaps []string
+	b.run(t, chromedp.Evaluate(fmt.Sprintf(`((ids) => ids.slice(1).flatMap((id, i) => {
+		const left = document.getElementById(ids[i]).getBoundingClientRect();
+		const right = document.getElementById(id).getBoundingClientRect();
+		return left.right > right.left ? [ids[i] + " over " + id] : [];
+	}))(%s)`, toJSON(t, fieldIDs)), &overlaps))
+	if len(overlaps) > 0 {
+		t.Errorf("fields overlap: %v", overlaps)
+	}
+}
+
 func (b *e2eBrowser) readValue(t *testing.T, selector string) string {
 	t.Helper()
 	var value string

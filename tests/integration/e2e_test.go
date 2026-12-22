@@ -144,6 +144,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)
 		b.clickButton(t, "New transaction")
 		b.fill(t, "#tx-description", "Top up")
+		b.checkSideBySide(t, "leg-0-account", "leg-0-asset", "leg-0-direction", "leg-0-amount")
 		b.pick(t, "leg-0-account", "Cash (@cash)")
 		b.pick(t, "leg-0-asset", "BRL")
 		b.fill(t, "#leg-0-amount", "10.50")
