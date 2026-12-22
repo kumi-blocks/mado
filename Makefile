@@ -24,10 +24,13 @@ test-integration:
 	go test -tags integration -race -count=1 -timeout 10m -skip 'TestTheConsoleInABrowser' ./tests/integration/...
 
 # e2e builds Kagi from KAGI_DIR and signs in to the console in a browser (ADR 24, section 10). Run make web first.
+# E2E_RUN is the -run pattern, to run one test alone.
 KAGI_DIR ?= $(abspath ../kagi)
+E2E_RUN ?= TestTheConsoleInABrowser
+e2e: export E2E_RUN := $(E2E_RUN)
 e2e: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 e2e:
-	MADO_E2E_KAGI_DIR=$(KAGI_DIR) go test -tags integration -count=1 -timeout 20m -run 'TestTheConsoleInABrowser' ./tests/integration/...
+	MADO_E2E_KAGI_DIR=$(KAGI_DIR) go test -tags integration -count=1 -timeout 20m -run "$$E2E_RUN" ./tests/integration/...
 
 lint: migrate-lint api-lint
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
