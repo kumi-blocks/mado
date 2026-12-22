@@ -117,6 +117,9 @@ function buildPackage(license: License): Response {
 const planIdPattern = /^[a-z][a-z0-9-]{1,39}$/;
 
 export const kanriHandlers: HttpHandler[] = [
+  kanriHttp.get("/kanri/v1/catalog", ({response}) =>
+    response(200).json({products: [{name: "kura"}], extensions: [{name: "kiroku"}, {name: "nagare"}]}),
+  ),
   kanriHttp.get("/kanri/v1/plans", ({response}) =>
     response(200).json({plans: [...planStore.values()].map(describePlan)}),
   ),

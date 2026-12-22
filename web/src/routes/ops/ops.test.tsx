@@ -30,6 +30,29 @@ const tenant = {
   updated_at: "2026-12-01T10:00:00Z",
 };
 
+const starterPlan = {
+  id: "starter",
+  name: "Starter",
+  latest_version: 2,
+  created_at: "",
+  versions: [
+    {
+      plan_id: "starter",
+      version: 2,
+      created_at: "",
+      extensions: {},
+      products: {
+        kura: {
+          rate: {rps: 50, burst: 100},
+          resource_limits: {ledgers: 5, accounts: 25_000},
+          meters: [{name: "transactions", included: 10_000, period: "month", quota_policy: "soft"}],
+        },
+        kawase: {rate: null, resource_limits: {}, meters: null},
+      },
+    },
+  ],
+};
+
 const operations = [
   "kanri.listTenants",
   "kanri.getTenant",
@@ -57,6 +80,7 @@ describe("the operations area", () => {
       if (method === "GET" && path === "/api/kanri/kanri/v1/plans") {
         return {body: {plans: [{id: "starter", name: "Starter", latest_version: 2, created_at: ""}]}};
       }
+      if (path === "/api/kanri/kanri/v1/plans/starter") return {body: starterPlan};
       if (method === "POST" && path === "/api/kanri/kanri/v1/tenants") return {status: 201, body: tenant};
       if (method === "GET" && path === `/api/kanri/kanri/v1/tenants/${customer}`) return {body: tenant};
       return undefined;
@@ -69,6 +93,17 @@ describe("the operations area", () => {
     await user.click(within(dialog).getByLabelText("Plan"));
     await user.click(await screen.findByRole("option", {name: "Starter (starter)"}));
     expect(within(dialog).getByLabelText("Version")).toHaveValue(2);
+    const gives = await within(dialog).findByRole("region", {name: "What the tenant gets"});
+    expect(within(gives).getByText("Kura")).toBeInTheDocument();
+    expect(within(gives).getByText("kawase")).toBeInTheDocument();
+    expect(
+      within(gives).getByText("50 requests per second · 25,000 accounts · 5 ledgers · 10,000 transactions a month"),
+    ).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Version"));
+    await user.type(within(dialog).getByLabelText("Version"), "9");
+    expect(within(dialog).getByText("Starter has no version 9")).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Version"));
+    await user.type(within(dialog).getByLabelText("Version"), "2");
     await user.click(within(dialog).getByRole("button", {name: "Create tenant"}));
 
     expect(await screen.findByRole("heading", {name: "Acme"})).toBeInTheDocument();
@@ -208,6 +243,7 @@ describe("the operations area", () => {
       if (method === "GET" && path === "/api/kanri/kanri/v1/plans") {
         return {body: {plans: [{id: "starter", name: "Starter", latest_version: 2, created_at: ""}]}};
       }
+      if (path === "/api/kanri/kanri/v1/plans/starter") return {body: starterPlan};
       if (method === "POST" && path === "/api/kanri/kanri/v1/tenants") {
         return {status: 409, body: {code: "KANRI-9999", title: "A tenant with this name exists", status: 409}};
       }

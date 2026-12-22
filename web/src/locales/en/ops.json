@@ -92,7 +92,7 @@
       "platform": "Kumi"
     },
     "kindHints": {
-      "saas": "Kumi runs the products.",
+      "saas": "Kumi runs the products. Extensions start off, and the customer turns them on.",
       "byoc": "The customer runs them with a license from Kumi."
     },
     "contractEnd": "Contract ends",
@@ -126,6 +126,9 @@
     "versions": "Versions",
     "versionsHint": "Every published version, which never changes. Tenants point to one in their contract.",
     "products": "Products",
+    "productNames": {
+      "kura": "Kura"
+    },
     "terms": "What version {{version}} gives",
     "termsHint": "The rate, resource limits and meters of each product.",
     "pickVersion": "Version shown",
@@ -139,6 +142,10 @@
       "hard": "hard"
     },
     "none": "None",
+    "gives": "What the tenant gets",
+    "rateGiven": "{{rps}} requests per second",
+    "meterGiven": "{{included}} {{name}} a month",
+    "noSuchVersion": "{{name}} has no version {{version}}",
     "noProducts": "This version gives no product",
     "noVersions": "No versions yet",
     "noVersionsHint": "Publish the first version to say what the plan gives. Tenants can point to it from then on.",
@@ -146,11 +153,12 @@
     "newVersionOf": "New version of {{name}}",
     "newVersionHint": "Version {{version}} starts from the latest one. Once published it never changes; tenants move to it only when their contract changes.",
     "productNumber": "Product {{number}}",
-    "productHint": "Lower case, such as kura",
     "burstHint": "Requests allowed at once above the rate",
     "rpsHint": "Sustained rate the tenant may call at",
     "removeProduct": "Remove product",
     "addProduct": "Add product",
+    "pickProduct": "Choose a product",
+    "allProductsAdded": "Every product Kumi sells is already in this version.",
     "limitName": "Resource",
     "limitValue": "Limit",
     "removeLimit": "Remove limit {{name}}",
@@ -163,7 +171,7 @@
     "publish": "Publish version {{version}}",
     "versionPublished": "Version {{version}} published",
     "errors": {
-      "productName": "Use 2 to 31 lower case letters and digits, starting with a letter",
+      "productName": "Choose a product",
       "productTaken": "This product is already in the version",
       "rps": "Type a number above zero",
       "burst": "Type a whole number from 1",
@@ -174,11 +182,11 @@
       "meterTaken": "This meter is already counted",
       "meterIncluded": "Type a whole number from 0",
       "noProduct": "Add at least one product",
-      "isExtension": "Kiroku and Nagare are extensions: set them below"
+      "notSold": "Kumi does not sell this product any more: remove it"
     },
     "extensions": "Extensions",
     "extensionTermsHint": "They come with every product. Without a limit, the extension uses its own defaults.",
-    "extensionsHint": "Kiroku and Nagare come with every product. Set only what this plan limits.",
+    "extensionsHint": "They come with every product. Set only what this plan limits.",
     "extension": "Extension",
     "extensionDefault": "Default",
     "rateOptionalHint": "Empty for the default"

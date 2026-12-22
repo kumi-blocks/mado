@@ -85,6 +85,7 @@ export const kagiCatalog = [
 ] as const satisfies readonly (readonly [keyof KagiOperations, string, boolean])[];
 
 export const kanriCatalog = [
+  ["getCatalog", "kanri:plans:read", false],
   ["listPlans", "kanri:plans:read", false],
   ["createPlan", "kanri:plans:write", false],
   ["getPlan", "kanri:plans:read", false],

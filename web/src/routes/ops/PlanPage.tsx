@@ -17,7 +17,9 @@ import {StatusBadge} from "@/components/data/StatusBadge";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {canCall, useMe} from "@/api/session";
-import {type ExtensionTerms, type PlanVersion, planQuery, type ProductTerms} from "./queries";
+import {translateExtension} from "@/routes/extensions/names";
+import {translateProduct} from "./PlanTerms";
+import {catalogQuery, type ExtensionTerms, type PlanVersion, planQuery, type ProductTerms} from "./queries";
 
 interface ProductRow {
   name: string;
@@ -52,9 +54,9 @@ interface ExtensionRow {
   terms: ExtensionTerms;
 }
 
-function buildExtensionColumns(t: TFunction<"ops">): ColumnDef<ExtensionRow>[] {
+function buildExtensionColumns(t: TFunction<"ops">, te: TFunction<"extensions">): ColumnDef<ExtensionRow>[] {
   return [
-    {accessorKey: "name", header: t("plans.extension"), meta: {mono: true}},
+    {id: "name", accessorFn: (row) => translateExtension(te, row.name), header: t("plans.extension")},
     {
       id: "rps",
       accessorFn: (row) => row.terms.rate?.rps.toLocaleString("en") ?? t("plans.extensionDefault"),
@@ -77,7 +79,12 @@ function buildExtensionColumns(t: TFunction<"ops">): ColumnDef<ExtensionRow>[] {
 
 function buildTermsColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
   return [
-    {accessorKey: "name", header: t("tenants.product"), enableSorting: true, meta: {mono: true}},
+    {
+      id: "name",
+      accessorFn: (row) => translateProduct(t, row.name),
+      header: t("tenants.product"),
+      enableSorting: true,
+    },
     {
       id: "rps",
       accessorFn: (row) => row.terms.rate.rps,
@@ -121,9 +128,12 @@ function buildVersionColumns(t: TFunction<"ops">): ColumnDef<PlanVersion>[] {
     {accessorKey: "version", header: t("plans.version"), enableSorting: true, meta: {align: "right"}},
     {
       id: "products",
-      accessorFn: (version) => Object.keys(version.products).toSorted().join(", "),
+      accessorFn: (version) =>
+        Object.keys(version.products)
+          .map((name) => translateProduct(t, name))
+          .toSorted()
+          .join(", "),
       header: t("plans.products"),
-      meta: {mono: true},
     },
     {
       accessorKey: "created_at",
@@ -139,9 +149,11 @@ function buildVersionColumns(t: TFunction<"ops">): ColumnDef<PlanVersion>[] {
 // product. A new version starts from the latest (ADR 32, point 1; ADR 04).
 export function PlanPage() {
   const {t} = useTranslation("ops");
+  const {t: te} = useTranslation("extensions");
   const me = useMe();
   const {planId} = useParams({from: "/console/ops/plans/$planId"});
   const {data: plan, error, isPending, refetch} = useQuery(planQuery(planId));
+  const catalog = useQuery(catalogQuery);
   const [picked, setPicked] = useState("");
   const back = <BackLink to="/ops/plans" label={t("plans.title")} />;
 
@@ -167,7 +179,7 @@ export function PlanPage() {
   const latest = versions.at(-1);
   const shown = versions.find((version) => String(version.version) === picked) ?? latest;
   const products: ProductRow[] = shown ? Object.entries(shown.products).map(([name, terms]) => ({name, terms})) : [];
-  const extensions: ExtensionRow[] = ["kiroku", "nagare"].map((name) => ({
+  const extensions: ExtensionRow[] = (catalog.data?.extensions ?? []).map((name) => ({
     name,
     terms: shown?.extensions[name] ?? {},
   }));
@@ -247,9 +259,11 @@ export function PlanPage() {
             <Section title={t("plans.extensions")} description={t("plans.extensionTermsHint")}>
               <DataTable
                 label={t("plans.extensions")}
-                columns={buildExtensionColumns(t)}
+                columns={buildExtensionColumns(t, te)}
                 data={extensions}
-                isPending={false}
+                isPending={catalog.isPending}
+                error={catalog.error}
+                onRetry={() => void catalog.refetch()}
                 getRowId={(row) => row.name}
                 empty={null}
               />

@@ -282,6 +282,10 @@ func (p *e2eProducts) reverseTransaction(w http.ResponseWriter, r *http.Request)
 // routePlans keeps the plans an operator creates and the versions published, refusing a write without the plans
 // write scope or an Idempotency-Key.
 func (p *e2eProducts) routePlans(mux *http.ServeMux) {
+	mux.HandleFunc("GET /kanri/v1/catalog", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"products": []map[string]any{{"name": "kura"}},
+			"extensions": []map[string]any{{"name": "kiroku"}, {"name": "nagare"}}})
+	})
 	mux.HandleFunc("GET /kanri/v1/plans", p.listPlans)
 	mux.HandleFunc("POST /kanri/v1/plans", p.createPlan)
 	mux.HandleFunc("GET /kanri/v1/plans/{plan_id}", p.getPlan)

@@ -34,7 +34,7 @@ import {FormDialog} from "@/components/FormDialog";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
-import {canCall, isExtensionOff, useMe} from "@/api/session";
+import {canCall, isExtensionOff, type Me, useMe} from "@/api/session";
 import {translateAction} from "@/lib/actions";
 import {buildExportURL, entriesQuery, type Entry, type EntryFilter, type ExportFormat, exportQuery} from "./queries";
 import {ActionName} from "./ActionName";
@@ -44,7 +44,14 @@ import {type DateRange, DateRangePicker, formatRange, readInstants} from "./Date
 const any = "*";
 const kinds = ["change", "access"] as const;
 const results = ["success", "failure"] as const;
-const sources = ["kura", "kagi", "kanri", "nagare", "kiroku"] as const;
+const platformSources = ["kagi", "kanri", "kiroku"];
+
+// listSources answers the services whose facts can be in the trail: Kumi's own, with the products and extensions of the
+// tenant.
+function listSources(me: Me): string[] {
+  const own = [...(me.products ?? []), ...(me.extensions ?? [])].map(({name}) => name);
+  return [...new Set([...own, ...platformSources])];
+}
 
 interface FilterDraft {
   kind: string;
@@ -63,7 +70,7 @@ export function buildFilter(draft: FilterDraft): EntryFilter {
   return {
     kind: kinds.find((kind) => kind === draft.kind),
     result: results.find((result) => result === draft.result),
-    source: sources.find((source) => source === draft.source),
+    source: draft.source === any ? undefined : draft.source,
     actor: draft.actor.trim() || undefined,
     action: draft.action.trim() || undefined,
     from,
@@ -198,6 +205,7 @@ function FilterSelect({id, label, allLabel, value, options, onChange}: FilterSel
 export function TrailPage() {
   const {t} = useTranslation("audit");
   const me = useMe();
+  const off = isExtensionOff(me, "kiroku");
   const [draft, setDraft] = useState(emptyDraft);
   const [filter, setFilter] = useState<EntryFilter>({});
   const query = useInfiniteQuery(entriesQuery(filter));
@@ -222,7 +230,7 @@ export function TrailPage() {
         subtitle={t("trail.subtitle")}
         actions={canCall(me, "kiroku.createExport") ? <ExportDialog filter={filter} dates={draft.dates} /> : undefined}
       />
-      {isExtensionOff(me, "kiroku") && (
+      {off && (
         <Alert className="mb-4">
           <RiPuzzle2Line />
           <AlertTitle>{t("trail.off")}</AlertTitle>
@@ -255,7 +263,10 @@ export function TrailPage() {
             label={t("trail.source")}
             allLabel={t("trail.all")}
             value={draft.source}
-            options={sources.map((source) => ({value: source, label: t(`sources.${source}`)}))}
+            options={listSources(me).map((source) => ({
+              value: source,
+              label: t(`sources.${source}`, {defaultValue: source}),
+            }))}
             onChange={(source) => change({source})}
           />
           <Label htmlFor="filter-dates" className="sr-only">
@@ -328,7 +339,11 @@ export function TrailPage() {
                 }
               />
             ) : (
-              <EmptyState icon={RiFileHistoryLine} title={t("trail.empty")} description={t("trail.emptyHint")} />
+              <EmptyState
+                icon={RiFileHistoryLine}
+                title={t("trail.empty")}
+                description={off ? undefined : t("trail.emptyHint")}
+              />
             )
           }
         />
@@ -343,7 +358,7 @@ function describeFilter(t: TFunction<"audit">, filter: EntryFilter, dates: DateR
   return [
     filter.kind && t(`trail.${filter.kind}`),
     filter.result && t(`trail.${filter.result}`),
-    filter.source && t(`sources.${filter.source}`),
+    filter.source && t(`sources.${filter.source}`, {defaultValue: filter.source}),
     filter.actor && `${t("trail.actor")}: ${filter.actor}`,
     filter.action,
     filter.from && formatRange(dates),

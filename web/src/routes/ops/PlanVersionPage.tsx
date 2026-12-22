@@ -20,7 +20,11 @@ import {StepUpNotice} from "@/components/StepUpNotice";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
+import {translateExtension} from "@/routes/extensions/names";
+import {translateProduct} from "./PlanTerms";
 import {
+  type Catalog,
+  catalogQuery,
   createPlanVersion,
   type ExtensionTerms,
   type NewPlanVersion,
@@ -45,7 +49,7 @@ const productSchema = z.object({
   meters: z.array(meterSchema),
 });
 const extensionSchema = z.object({
-  name: z.enum(["kiroku", "nagare"]),
+  name: z.string(),
   rps: z.string(),
   burst: z.string(),
   limits: z.array(limitSchema),
@@ -61,12 +65,6 @@ type MeterDraft = z.infer<typeof meterSchema>;
 export type ProductDraft = z.infer<typeof productSchema>;
 export type ExtensionDraft = z.infer<typeof extensionSchema>;
 type VersionDraft = z.infer<typeof versionDraftSchema>;
-
-const extensionNames = extensionSchema.shape.name.options;
-
-function isExtensionName(name: string): boolean {
-  return extensionNames.some((extension) => extension === name);
-}
 
 const isVersionDraft = matchDraft(versionDraftSchema);
 
@@ -85,10 +83,11 @@ function readLimitDrafts(limits: Record<string, number> = {}): LimitDraft[] {
   return Object.entries(limits).map(([name, value]) => ({id: buildId(), name, value: String(value)}));
 }
 
-// readExtensionDrafts starts the extensions from the latest version; what it does not limit starts empty.
-export function readExtensionDrafts(plan: PlanDetail): ExtensionDraft[] {
+// readExtensionDrafts starts every extension of the catalog from the latest version; what it does not limit starts
+// empty.
+function readExtensionDrafts(plan: PlanDetail, names: string[]): ExtensionDraft[] {
   const terms = (plan.versions ?? []).at(-1)?.extensions ?? {};
-  return extensionNames.map((name) => ({
+  return names.map((name) => ({
     name,
     rps: String(terms[name]?.rate?.rps ?? ""),
     burst: String(terms[name]?.rate?.burst ?? ""),
@@ -96,12 +95,16 @@ export function readExtensionDrafts(plan: PlanDetail): ExtensionDraft[] {
   }));
 }
 
-// readProductDrafts starts a new version from the latest one, or from one empty product before the first.
-export function readProductDrafts(plan: PlanDetail): ProductDraft[] {
+// findOnly answers the one name left to pick, so nobody picks from a list of one.
+function findOnly(names: string[]): string | undefined {
+  return names.length === 1 ? names[0] : undefined;
+}
+
+// readProductDrafts starts a new version from the latest one, or from one product before the first.
+function readProductDrafts(plan: PlanDetail, sold: string[]): ProductDraft[] {
   const latest = (plan.versions ?? []).at(-1);
-  if (!latest) return [buildProduct("kura")];
+  if (!latest) return [buildProduct(findOnly(sold))];
   return Object.entries(latest.products)
-    .filter(([name]) => !isExtensionName(name))
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([name, terms]) => ({
       id: buildId(),
@@ -130,7 +133,7 @@ function reserveIds({products, extensions}: VersionDraft) {
 export type DraftError =
   | "productName"
   | "productTaken"
-  | "isExtension"
+  | "notSold"
   | "rps"
   | "burst"
   | "limitName"
@@ -146,7 +149,6 @@ export interface VersionCheck {
   errors: Map<string, DraftError>;
 }
 
-const productPattern = /^[a-z][a-z0-9]{1,30}$/;
 const namePattern = /^[a-z][a-z0-9_]{0,62}$/;
 
 function isWhole(value: string, min: number): boolean {
@@ -188,14 +190,18 @@ function checkExtensions(drafts: ExtensionDraft[], errors: Map<string, DraftErro
 
 // checkPlanVersion turns the drafts into the body Kanri takes and names every field it would refuse, by the id of
 // the product, the limit or the meter, as Kanri checks them (ADR 04, section 1).
-export function checkPlanVersion(drafts: ProductDraft[], extensionDrafts: ExtensionDraft[]): VersionCheck {
+export function checkPlanVersion(
+  drafts: ProductDraft[],
+  extensionDrafts: ExtensionDraft[],
+  sold: string[],
+): VersionCheck {
   const errors = new Map<string, DraftError>();
   const products: NewPlanVersion["products"] = {};
   if (drafts.length === 0) errors.set("products", "noProduct");
   for (const draft of drafts) {
-    const name = draft.name.trim();
-    if (!productPattern.test(name)) errors.set(`${draft.id}.name`, "productName");
-    else if (isExtensionName(name)) errors.set(`${draft.id}.name`, "isExtension");
+    const {name} = draft;
+    if (!name) errors.set(`${draft.id}.name`, "productName");
+    else if (!sold.includes(name)) errors.set(`${draft.id}.name`, "notSold");
     else if (name in products) errors.set(`${draft.id}.name`, "productTaken");
     if (!isRate(draft.rps)) errors.set(`${draft.id}.rps`, "rps");
     if (!isWhole(draft.burst, 1)) errors.set(`${draft.id}.burst`, "burst");
@@ -220,22 +226,30 @@ export function checkPlanVersion(drafts: ProductDraft[], extensionDrafts: Extens
 export function PlanVersionPage() {
   const {t} = useTranslation("ops");
   const {planId} = useParams({from: "/console/ops/plans/$planId/new-version"});
-  const {data: plan, error, isPending, refetch} = useQuery(planQuery(planId));
+  const {data: plan, error: planError, refetch: refetchPlan} = useQuery(planQuery(planId));
+  const {data: catalog, error: catalogError, refetch: refetchCatalog} = useQuery(catalogQuery);
+  const error = planError ?? catalogError;
   const back = <BackLink to="/ops/plans/$planId" params={{planId}} label={plan?.name ?? t("plans.title")} />;
-  if (isPending) {
+  if (error) {
+    return (
+      <>
+        <PageHeader back={back} title={t("plans.newVersion")} />
+        <ProblemAlert
+          error={error}
+          onRetry={() => {
+            void refetchPlan();
+            void refetchCatalog();
+          }}
+        />
+      </>
+    );
+  }
+  if (!plan || !catalog) {
     return (
       <div className="grid gap-6" aria-busy>
         <Skeleton className="h-12 w-72" />
         <Skeleton className="h-80 w-full" />
       </div>
-    );
-  }
-  if (error) {
-    return (
-      <>
-        <PageHeader back={back} title={t("plans.newVersion")} />
-        <ProblemAlert error={error} onRetry={() => void refetch()} />
-      </>
     );
   }
   return (
@@ -245,12 +259,12 @@ export function PlanVersionPage() {
         title={t("plans.newVersionOf", {name: plan.name})}
         subtitle={t("plans.newVersionHint", {version: plan.latest_version + 1})}
       />
-      <VersionEditor plan={plan} />
+      <VersionEditor plan={plan} catalog={catalog} />
     </>
   );
 }
 
-function VersionEditor({plan}: {plan: PlanDetail}) {
+function VersionEditor({plan, catalog}: {plan: PlanDetail; catalog: Catalog}) {
   const {t} = useTranslation("ops");
   const {t: tc} = useTranslation();
   const navigate = useNavigate();
@@ -259,11 +273,15 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   const restored = useRestoredDraft(draftKey, isVersionDraft);
   const [key, renewKey] = useIdempotencyKey(restored?.key);
   const [drafts, setDrafts] = useState(() => {
-    if (!restored) return readProductDrafts(plan);
+    if (!restored) return readProductDrafts(plan, catalog.products);
     reserveIds(restored);
     return restored.products;
   });
-  const [extensions, setExtensions] = useState(() => restored?.extensions ?? readExtensionDrafts(plan));
+  const [extensions, setExtensions] = useState(() =>
+    readExtensionDrafts(plan, catalog.extensions).map(
+      (draft) => restored?.extensions.find((typed) => typed.name === draft.name) ?? draft,
+    ),
+  );
   useKeepDraft(draftKey, {key, products: drafts, extensions} satisfies VersionDraft);
   const [errors, setErrors] = useState<Map<string, DraftError>>(new Map());
   const publish = useMutation({
@@ -277,6 +295,9 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
     },
   });
 
+  const remaining = catalog.products.filter((name) => !drafts.some((draft) => draft.name === name));
+  const canAdd = remaining.length > drafts.filter((draft) => !draft.name).length;
+
   const change = (id: number, part: Partial<ProductDraft>) =>
     setDrafts((current) => current.map((draft) => (draft.id === id ? {...draft, ...part} : draft)));
   const readError = (id: string) => {
@@ -285,7 +306,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const checked = checkPlanVersion(drafts, extensions);
+    const checked = checkPlanVersion(drafts, extensions, catalog.products);
     setErrors(checked.errors);
     if (checked.errors.size === 0) publish.mutate(checked.body);
   };
@@ -296,8 +317,8 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
       {drafts.map((draft, index) => (
         <Card key={draft.id} className="gap-5">
           <CardHeader className="border-b">
-            <CardTitle className="font-mono text-base font-semibold">
-              {draft.name.trim() || t("plans.productNumber", {number: index + 1})}
+            <CardTitle className="text-base font-semibold">
+              {draft.name ? translateProduct(t, draft.name) : t("plans.productNumber", {number: index + 1})}
             </CardTitle>
             <CardAction>
               <Button
@@ -313,19 +334,13 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
             </CardAction>
           </CardHeader>
           <CardContent className="grid gap-6">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field
-                id={`product-${index}-name`}
-                label={t("tenants.product")}
-                hint={t("plans.productHint")}
-                error={readError(`${draft.id}.name`)}
-              >
-                <Input
+            <div className="grid items-start gap-4 sm:grid-cols-3">
+              <Field id={`product-${index}-name`} label={t("tenants.product")} error={readError(`${draft.id}.name`)}>
+                <ProductSelect
                   id={`product-${index}-name`}
-                  autoComplete="off"
-                  className="font-mono"
                   value={draft.name}
-                  onChange={(event) => change(draft.id, {name: event.target.value})}
+                  remaining={remaining}
+                  onChange={(name) => change(draft.id, {name})}
                 />
               </Field>
               <Field
@@ -361,7 +376,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
             <div className="grid gap-6 xl:grid-cols-2">
               <LimitRows
                 prefix={`product-${index}`}
-                placeholder="ledgers"
+                placeholder={limitExamples[draft.name]}
                 hint={t("plans.limitsHint")}
                 limits={draft.limits}
                 readError={readError}
@@ -378,10 +393,16 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
         </Card>
       ))}
       <div>
-        <Button type="button" variant="outline" onClick={() => setDrafts((current) => [...current, buildProduct()])}>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!canAdd}
+          onClick={() => setDrafts((current) => [...current, buildProduct(findOnly(remaining))])}
+        >
           <RiAddLine data-icon="inline-start" />
           {t("plans.addProduct")}
         </Button>
+        {remaining.length === 0 && <p className="mt-2 text-xs text-muted-foreground">{t("plans.allProductsAdded")}</p>}
         {errors.get("products") && (
           <p role="alert" className="mt-2 text-sm text-destructive">
             {t("plans.errors.noProduct")}
@@ -406,15 +427,46 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   );
 }
 
+interface ProductSelectProps {
+  id: string;
+  value: string;
+  remaining: string[];
+  onChange: (name: string) => void;
+}
+
+// ProductSelect offers the products the version does not have yet, with its own.
+function ProductSelect({id, value, remaining, onChange}: ProductSelectProps) {
+  const {t} = useTranslation("ops");
+  const items = (value ? [value, ...remaining] : remaining)
+    .map((name) => ({value: name, label: translateProduct(t, name)}))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
+  return (
+    <Select items={items} value={value || null} onValueChange={(name) => onChange(name ?? "")}>
+      <SelectTrigger id={id} className="w-full">
+        <SelectValue placeholder={t("plans.pickProduct")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  );
+}
+
 interface ExtensionsCardProps {
   extensions: ExtensionDraft[];
   readError: (id: string) => string | undefined;
   onChange: (extensions: ExtensionDraft[]) => void;
 }
 
-const limitExamples: Record<ExtensionDraft["name"], string> = {kiroku: "exports", nagare: "webhooks"};
+const limitExamples: Record<string, string | undefined> = {kura: "ledgers", kiroku: "exports", nagare: "webhooks"};
 
-// ExtensionsCard sets how much of Kiroku and Nagare the version gives. It never contracts them: they come with every
+// ExtensionsCard sets how much of each extension the version gives. It never contracts them: they come with every
 // product, and the customer turns them on (ADR 41).
 function ExtensionsCard({extensions, readError, onChange}: ExtensionsCardProps) {
   const {t} = useTranslation("ops");
@@ -430,7 +482,7 @@ function ExtensionsCard({extensions, readError, onChange}: ExtensionsCardProps) 
       <CardContent className="grid gap-8 xl:grid-cols-2">
         {extensions.map((draft) => (
           <fieldset key={draft.name} className="grid min-w-0 content-start gap-4">
-            <legend className="mb-4 text-sm font-semibold">{te(`names.${draft.name}`)}</legend>
+            <legend className="mb-4 text-sm font-semibold">{translateExtension(te, draft.name)}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
               {(["rps", "burst"] as const).map((field) => (
                 <Field
@@ -477,7 +529,7 @@ function LimitRows({
   limits,
   readError,
   onChange,
-}: RowsProps<LimitDraft> & {limits: LimitDraft[]; placeholder: string; hint?: string}) {
+}: RowsProps<LimitDraft> & {limits: LimitDraft[]; placeholder?: string; hint?: string}) {
   const {t} = useTranslation("ops");
   const update = (id: number, part: Partial<LimitDraft>) =>
     onChange(limits.map((limit) => (limit.id === id ? {...limit, ...part} : limit)));

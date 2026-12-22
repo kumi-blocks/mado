@@ -63,6 +63,35 @@ describe("the audit trail", () => {
     expect(calls.at(-1)?.path).not.toContain("action=");
   });
 
+  it("filters by the sources of the tenant, also one the console has no words for", async () => {
+    const calls = stubFetch(({path}) =>
+      path.startsWith("/api/kiroku/") ? {body: {data: [entry], page: {has_more: false}}} : undefined,
+    );
+    const product = {installed: true, contracted: true, usage_blocked: false};
+    renderAt(
+      `/audit`,
+      buildMe(["kiroku.listEntries"], {
+        products: [
+          {...product, name: "kura"},
+          {...product, name: "kawase"},
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText("Source"));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "All",
+      "Ledger",
+      "kawase",
+      "Identity",
+      "Control plane",
+      "Audit",
+    ]);
+    await user.click(screen.getByRole("option", {name: "kawase"}));
+    await user.click(screen.getByRole("button", {name: "Apply filters"}));
+    await waitFor(() => expect(calls.some((c) => c.path.includes("source=kawase"))).toBe(true));
+  });
+
   it("names an action without words by its code and pages past the loaded entries", async () => {
     const page = Array.from({length: 25}, (_entry, i) => ({...entry, id: `e-${i}`, action: "kagi.user.created"}));
     const unknown = {...entry, id: "e-99", action: "kagi.signin.challenged"};

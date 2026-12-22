@@ -22,6 +22,9 @@ const version = {
 
 const detail = {...starter, versions: [version]};
 
+const catalogPath = "/api/kanri/kanri/v1/catalog";
+const catalog = {products: [{name: "kura"}], extensions: [{name: "kiroku"}, {name: "nagare"}]};
+
 const operations = ["kanri.listPlans", "kanri.getPlan", "kanri.createPlan", "kanri.createPlanVersion"];
 
 function buildOperator(ops = operations) {
@@ -67,6 +70,7 @@ describe("the plans", () => {
   it("publishes the next version from the latest one", async () => {
     const calls = stubFetch(({method, path}) => {
       if (method === "GET" && path === "/api/kanri/kanri/v1/plans/starter") return {body: detail};
+      if (path === catalogPath) return {body: catalog};
       if (method === "POST" && path === "/api/kanri/kanri/v1/plans/starter/versions") {
         return {status: 201, body: {...version, version: 2}};
       }
@@ -101,13 +105,76 @@ describe("the plans", () => {
     expect(await screen.findByText("Version 2 published")).toBeInTheDocument();
   });
 
+  it("offers what Kanri sells and nothing already chosen, also a product and an extension the console does not know", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "GET" && path === "/api/kanri/kanri/v1/plans/starter") return {body: detail};
+      if (path === catalogPath) {
+        return {
+          body: {
+            products: [{name: "kawase"}, {name: "kura"}, {name: "yubin"}],
+            extensions: [...catalog.extensions, {name: "tsuchi"}],
+          },
+        };
+      }
+      if (method === "POST") return {status: 201, body: {...version, version: 2}};
+      return undefined;
+    });
+    renderAt("/ops/plans/starter/new-version", buildOperator());
+    const user = userEvent.setup();
+    const add = await screen.findByRole("button", {name: "Add product"});
+    expect(screen.getByRole("group", {name: "tsuchi"})).toBeInTheDocument();
+    await user.click(add);
+    expect(add).toBeEnabled();
+    await user.click(screen.getByRole("button", {name: "Publish version 2"}));
+    expect(screen.getAllByText("Choose a product").length).toBeGreaterThan(1);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    await user.click(screen.getAllByLabelText("Product")[1]);
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["kawase", "yubin"]);
+    await user.click(screen.getByRole("option", {name: "yubin"}));
+    await user.click(add);
+    expect(screen.getAllByLabelText("Product")[2]).toHaveTextContent("kawase");
+    expect(add).toBeDisabled();
+    expect(screen.getByText("Every product Kumi sells is already in this version.")).toBeInTheDocument();
+  });
+
+  it("starts the first version with the only product there is", async () => {
+    stubFetch(({path}) => {
+      if (path === "/api/kanri/kanri/v1/plans/starter") return {body: {...detail, latest_version: 0, versions: []}};
+      return path === catalogPath ? {body: catalog} : undefined;
+    });
+    renderAt("/ops/plans/starter/new-version", buildOperator());
+    expect(await screen.findByLabelText("Product")).toHaveTextContent("Kura");
+    expect(screen.getByRole("button", {name: "Add product"})).toBeDisabled();
+  });
+
+  it("offers to try again when the catalog cannot be read", async () => {
+    const kanri = {down: true};
+    stubFetch(({path}) => {
+      if (path === "/api/kanri/kanri/v1/plans/starter") return {body: detail};
+      if (path !== catalogPath) return undefined;
+      return kanri.down
+        ? {status: 403, body: {code: "KUMI-0004", title: "Insufficient scope", status: 403}}
+        : {body: catalog};
+    });
+    renderAt("/ops/plans/starter/new-version", buildOperator());
+    const user = userEvent.setup();
+    const retry = await screen.findByRole("button", {name: "Try again"});
+    expect(screen.queryByRole("button", {name: "Publish version 2"})).not.toBeInTheDocument();
+    kanri.down = false;
+    await user.click(retry);
+    expect(await screen.findByRole("button", {name: "Publish version 2"})).toBeInTheDocument();
+  });
+
   it("keeps the create actions from an operator who may only read plans", async () => {
     stubFetch(({path}) =>
       path === "/api/kanri/kanri/v1/plans"
         ? {body: {plans: [starter]}}
         : path === "/api/kanri/kanri/v1/plans/starter"
           ? {body: detail}
-          : undefined,
+          : path === catalogPath
+            ? {body: catalog}
+            : undefined,
     );
     renderAt("/ops/plans", buildOperator(["kanri.listPlans", "kanri.getPlan"]));
     const user = userEvent.setup();
@@ -121,35 +188,39 @@ function buildDraft(part: Partial<ProductDraft> = {}): ProductDraft {
   return {id: 1, name: "kura", rps: "10", burst: "20", limits: [], meters: [], ...part};
 }
 
+const sold = ["kura", "kawase"];
+
 describe("the check of a plan version", () => {
   it("names a product twice, a rate of zero and a negative limit", () => {
     const {errors} = checkPlanVersion(
       [buildDraft({limits: [{id: 3, name: "ledgers", value: "-1"}]}), buildDraft({id: 2, rps: "0"})],
       [],
+      sold,
     );
     expect(errors.get("2.name")).toBe("productTaken");
     expect(errors.get("2.rps")).toBe("rps");
     expect(errors.get("3.value")).toBe("limitValue");
   });
 
-  it("keeps extensions out of the products and leaves out those the version does not limit", () => {
+  it("refuses what Kumi does not sell and leaves out the extensions the version does not limit", () => {
     const {errors, body} = checkPlanVersion(
-      [buildDraft({name: "nagare"}), buildDraft({id: 2})],
+      [buildDraft({name: "retired"}), buildDraft({id: 2})],
       [
         {name: "kiroku", rps: "", burst: "", limits: []},
         {name: "nagare", rps: "", burst: "", limits: [{id: 4, name: "webhooks", value: "25"}]},
       ],
+      sold,
     );
-    expect(errors.get("1.name")).toBe("isExtension");
+    expect(errors.get("1.name")).toBe("notSold");
     expect(body.extensions).toEqual({nagare: {resource_limits: {webhooks: 25}}});
   });
 
   it("asks for the burst of an extension once it has a rate", () => {
-    const {errors} = checkPlanVersion([buildDraft()], [{name: "kiroku", rps: "5", burst: "", limits: []}]);
+    const {errors} = checkPlanVersion([buildDraft()], [{name: "kiroku", rps: "5", burst: "", limits: []}], sold);
     expect(errors.get("kiroku.burst")).toBe("burst");
   });
 
   it("refuses a version with no product", () => {
-    expect(checkPlanVersion([], []).errors.get("products")).toBe("noProduct");
+    expect(checkPlanVersion([], [], sold).errors.get("products")).toBe("noProduct");
   });
 });

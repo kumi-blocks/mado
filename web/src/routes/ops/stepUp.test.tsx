@@ -52,6 +52,9 @@ function answerKanri() {
       };
     }
     if (method === "POST") return {status: 201, body: {...starter, id: "growth", name: "Growth", versions: []}};
+    if (path === "/api/kanri/kanri/v1/catalog") {
+      return {body: {products: [{name: "kura"}], extensions: [{name: "kiroku"}, {name: "nagare"}]}};
+    }
     if (path === plans) return {body: {plans: []}};
     if (path.startsWith(`${plans}/`)) return {body: starter};
     return undefined;

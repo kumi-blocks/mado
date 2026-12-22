@@ -5,6 +5,7 @@ import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {Field} from "@/components/Field";
 import {ProblemAlert} from "@/components/ProblemAlert";
+import {PlanTerms} from "./PlanTerms";
 import {plansQuery} from "./queries";
 
 export const planChoiceSchema = z.object({planId: z.string(), version: z.string()});
@@ -23,6 +24,7 @@ export function PlanVersionFields({
   const {t} = useTranslation("ops");
   const {data, error: failure} = useQuery(plansQuery);
   const plans = (data?.plans ?? []).filter((plan) => plan.latest_version > 0);
+  const version = readPlanVersion(value);
   if (failure) return <ProblemAlert error={failure} />;
   return (
     <div className="grid gap-4 sm:grid-cols-[2fr_1fr] sm:items-start sm:gap-3">
@@ -62,6 +64,11 @@ export function PlanVersionFields({
       </Field>
       {data && plans.length === 0 && (
         <p className="text-sm text-muted-foreground sm:col-span-2">{t("tenants.noPlan")}</p>
+      )}
+      {version > 0 && (
+        <div className="sm:col-span-2">
+          <PlanTerms planId={value.planId} version={version} />
+        </div>
       )}
     </div>
   );

@@ -33,6 +33,20 @@ export const plansQuery = queryOptions({
   queryFn: () => readData(kanri.GET("/kanri/v1/plans")),
 });
 
+// catalogQuery is what Kanri lets a plan list: the products Kumi sells and the extensions.
+export const catalogQuery = queryOptions({
+  queryKey: ["kanri", "catalog"],
+  queryFn: async () => {
+    const catalog = await readData(kanri.GET("/kanri/v1/catalog"));
+    return {
+      products: (catalog.products ?? []).map((product) => product.name),
+      extensions: (catalog.extensions ?? []).map((extension) => extension.name),
+    };
+  },
+});
+
+export type Catalog = Awaited<ReturnType<NonNullable<typeof catalogQuery.queryFn>>>;
+
 export type PlanDetail = components["schemas"]["PlanDetailOutputBody"];
 export type PlanVersion = components["schemas"]["VersionBody"];
 export type ProductTerms = components["schemas"]["ProductTerms"];
