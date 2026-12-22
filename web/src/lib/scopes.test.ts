@@ -62,6 +62,15 @@ describe("the profile editor's grid", () => {
     expect(listOfferedModules({...me, area: "platform"}, modules)).toHaveLength(3);
   });
 
+  it("offers an installed extension, on or off, and not one the installation does not run", () => {
+    const nagare = {name: "nagare", installed: true, enabled: true, always_on: false};
+    const offer = (extension: typeof nagare) =>
+      listOfferedModules({...me, extensions: [extension]}, modules).map((m) => m.module);
+    expect(offer(nagare)).toEqual(["kura", "nagare", "kagi"]);
+    expect(offer({...nagare, enabled: false})).toEqual(["kura", "nagare", "kagi"]);
+    expect(offer({...nagare, installed: false})).toEqual(["kura", "kagi"]);
+  });
+
   it("groups each module by page and resource, read and write first, and blocks what the editor does not hold", () => {
     const [kura] = buildScopeTables(me, modules, "en");
     expect(kura.rows.map((row) => [row.page, row.resource])).toEqual([

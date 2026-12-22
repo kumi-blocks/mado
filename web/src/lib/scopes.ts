@@ -49,12 +49,17 @@ export function splitScope(name: string): {module: string; resource: string; act
   return {module, resource, action: rest.join(":")};
 }
 
-// listOfferedModules keeps Kagi's modules the tenant has: identity and control plane always, a product once contracted.
+// listOfferedModules keeps Kagi's modules the tenant has: identity and control plane always, a product once contracted,
+// and an extension where it is installed, on or off, since turning it off changes no profile (ADR 41).
 // The platform area contracts nothing, so it keeps what Kagi shows it.
 export function listOfferedModules(me: Me, modules: ScopeModule[]): ScopeModule[] {
   if (me.area === "platform") return modules;
-  const contracted = new Set((me.products ?? []).filter((p) => p.contracted).map((p) => p.name));
-  return modules.filter((m) => alwaysThere.has(m.block) || contracted.has(m.block));
+  const offered = new Set([
+    ...alwaysThere,
+    ...(me.products ?? []).filter((p) => p.contracted).map((p) => p.name),
+    ...(me.extensions ?? []).filter((e) => e.installed).map((e) => e.name),
+  ]);
+  return modules.filter((m) => offered.has(m.block));
 }
 
 // readScopeLabel answers the page a scope serves in the UI's language: Portuguese for a pt language, English
