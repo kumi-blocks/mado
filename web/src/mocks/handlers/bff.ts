@@ -38,7 +38,12 @@ const tenantKinds = {operator: "platform", tenant: "saas", byoc: "byoc", install
 // listExtensions gives the installation Kiroku alone, so the console there shows one installed and one not.
 function listExtensions(persona: PersonaKey) {
   if (persona === "operator") return [];
-  if (persona === "installation") return [{name: "kiroku", installed: true, enabled: true, always_on: true}];
+  if (persona === "installation") {
+    return [
+      {name: "kiroku", installed: true, enabled: true, always_on: true},
+      {name: "nagare", installed: false, enabled: true, always_on: true},
+    ];
+  }
   const switches = readSwitches();
   return (["kiroku", "nagare"] as const).map((name) => ({
     name,

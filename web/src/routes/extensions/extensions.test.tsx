@@ -93,6 +93,33 @@ describe("the extensions page", () => {
     await waitFor(() => expect(calls.filter((call) => call.path === tenantPath).length).toBeGreaterThan(1));
   });
 
+  it("says what is missing while every extension of a new customer is off, and offers to turn each one on", async () => {
+    const off = {enabled: false, desired: false};
+    const calls = stubTenant(buildTenant({kiroku: off, nagare: off}));
+    renderAt("/extensions", buildMe(admin));
+    const kiroku = await screen.findByTestId("extension-kiroku");
+    expect(within(kiroku).getByText(/is not recorded while it is off/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("extension-nagare")).getByText(/No webhooks are sent/)).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Turn on Nagare"})).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(within(kiroku).getByRole("button", {name: "Turn on Kiroku"}));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Reason"), "We need the trail");
+    await user.click(within(dialog).getByRole("button", {name: "Turn on Kiroku"}));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === "PUT")?.body).toEqual({enabled: true, reason: "We need the trail"}),
+    );
+  });
+
+  it("shows and turns off an extension the console has no words for", async () => {
+    const tenant = buildTenant();
+    stubTenant({...tenant, extensions: {...tenant.extensions, tsuchi: buildExtension("tsuchi")}});
+    renderAt("/extensions", buildMe(admin));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Turn off tsuchi"}));
+    expect(within(await screen.findByRole("dialog")).getByText(/It stops 2 minutes after you confirm/)).toBeVisible();
+  });
+
   it("asks for a recent second factor and brings the reason back", async () => {
     stubFetch(({method, path}) => {
       if (method === "PUT") {
@@ -142,7 +169,10 @@ describe("the extensions page", () => {
       "/extensions",
       buildMe(["kiroku.listEntries"], {
         own_installation: true,
-        extensions: [{name: "kiroku", installed: true, enabled: true, always_on: true}],
+        extensions: [
+          {name: "nagare", installed: false, enabled: true, always_on: true},
+          {name: "kiroku", installed: true, enabled: true, always_on: true},
+        ],
       }),
     );
     expect(within(await screen.findByTestId("extension-kiroku")).getByText("Installed")).toBeInTheDocument();
@@ -152,6 +182,14 @@ describe("the extensions page", () => {
 });
 
 describe("the pages of an extension that is off", () => {
+  it("tells on the overview that Kiroku is off, with a link to the extensions", async () => {
+    stubFetch(({path}) => (path.startsWith("/api/kiroku/") ? {body: {data: [], page: {has_more: false}}} : undefined));
+    const operations = ["kiroku.listEntries", ...readOnly];
+    renderAt("/", buildMe(operations, {extensions: [buildSwitch("kiroku", false)]}));
+    expect(await screen.findByText(/what your people and apps do is not recorded/)).toBeInTheDocument();
+    expect(screen.getByRole("link", {name: "See extensions"})).toHaveAttribute("href", "/extensions");
+  });
+
   it("says Nagare is off and links to the extensions, without calling it", async () => {
     const calls = stubFetch(() => undefined);
     renderAt(

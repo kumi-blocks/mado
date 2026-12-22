@@ -314,11 +314,24 @@ function RecentTransactions({
 function RecentActivity({className}: {className?: string}) {
   const {t} = useTranslation();
   const {t: ta} = useTranslation("audit");
+  const me = useMe();
   const entries = useQuery(overviewEntriesQuery);
   const list = entries.data?.data ?? [];
   return (
     <Panel
       title={t("overview.recentActivity")}
+      description={
+        isExtensionOff(me, "kiroku") && (
+          <>
+            {t("overview.trailOff")}{" "}
+            {canCall(me, "kanri.getOwnTenant") && (
+              <Link to="/extensions" className="link">
+                {t("overview.openExtensions")}
+              </Link>
+            )}
+          </>
+        )
+      }
       className={className}
       link={{label: t("overview.openTrail"), to: "/audit"}}
     >

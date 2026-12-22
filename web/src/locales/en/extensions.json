@@ -32,14 +32,17 @@
   "required": "Required",
   "onHint": {
     "kiroku": "Recording starts in 2 minutes. What happened while it was off is not recovered.",
-    "nagare": "Webhooks start in 2 minutes. Events from while it was off are not sent."
+    "nagare": "Webhooks start in 2 minutes. Events from while it was off are not sent.",
+    "other": "It turns on in 2 minutes. What happened while it was off is not recovered."
   },
   "isOff": "{{name}} is off",
   "offState": {
+    "kiroku": "What your people and apps do is not recorded while it is off, and cannot be recovered later.",
     "nagare": "No webhooks are sent and no events are kept while it is off."
   },
   "open": "See extensions",
   "stops": {
+    "other": "It stops 2 minutes after you confirm. What happens while it is off is never recovered.",
     "kiroku": {
       "new": "From 2 minutes after you confirm, nothing your people and apps do is recorded.",
       "gap": "That period is never recovered, not even after you turn it on again.",

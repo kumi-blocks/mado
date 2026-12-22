@@ -12,16 +12,18 @@ import {StepUpNotice} from "@/components/StepUpNotice";
 import type {ExtensionName} from "@/api/session";
 import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
+import {translateExtension} from "./names";
 import {ownTenantQuery, switchExtension} from "./queries";
 
 const maxReason = 500;
 
 const isSwitchDraft = matchDraft(z.object({key: z.string(), reason: z.string()}));
 
-const effects = {
+const effects: Record<string, string[] | undefined> = {
   kiroku: ["stops.kiroku.new", "stops.kiroku.gap", "stops.kiroku.kumi", "stops.kiroku.old"],
   nagare: ["stops.nagare.new", "stops.nagare.gap", "stops.nagare.kept"],
-} as const satisfies Record<ExtensionName, string[]>;
+};
+const unknownEffects = ["stops.other"];
 
 // SwitchExtensionDialog turns an extension on or off, with a reason that stays in the audit trail. Turning off says
 // what stops and what is lost for good before anything is sent (ADR 41).
@@ -40,16 +42,16 @@ export function SwitchExtensionDialog({name, enable}: {name: ExtensionName; enab
     onSuccess: async () => {
       renewKey();
       setOpen(false);
-      toast.success(t(enable ? "turningOn" : "turningOff", {name: t(`names.${name}`)}));
+      toast.success(t(enable ? "turningOn" : "turningOff", {name: translateExtension(t, name)}));
       await queryClient.invalidateQueries({queryKey: ownTenantQuery.queryKey});
     },
   });
-  const label = t(enable ? "turnOn" : "turnOff", {name: t(`names.${name}`)});
+  const label = t(enable ? "turnOn" : "turnOff", {name: translateExtension(t, name)});
 
   return (
     <FormDialog
       label={label}
-      description={enable ? t(`onHint.${name}`) : undefined}
+      description={enable ? t(`onHint.${name}`, {defaultValue: t("onHint.other")}) : undefined}
       icon={null}
       triggerVariant="outline"
       destructive={!enable}
@@ -71,7 +73,7 @@ export function SwitchExtensionDialog({name, enable}: {name: ExtensionName; enab
     >
       {!enable && (
         <ul className="grid list-disc gap-1.5 pl-4 text-sm text-muted-foreground marker:text-muted-foreground/60">
-          {effects[name].map((effect) => (
+          {(effects[name] ?? unknownEffects).map((effect) => (
             <li key={effect}>{t(effect)}</li>
           ))}
         </ul>

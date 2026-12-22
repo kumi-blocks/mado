@@ -1,22 +1,31 @@
 import {useEffect} from "react";
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {RiFileHistoryLine, RiTimeLine, RiWebhookLine, type RemixiconComponentType} from "@remixicon/react";
+import {
+  RiFileHistoryLine,
+  RiPuzzle2Line,
+  RiTimeLine,
+  RiWebhookLine,
+  type RemixiconComponentType,
+} from "@remixicon/react";
 import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from "@/components/ui/card";
 import {Skeleton} from "@/components/ui/skeleton";
 import {StatusBadge} from "@/components/data/StatusBadge";
 import {PageHeader} from "@/components/layout/PageHeader";
 import {ProblemAlert} from "@/components/ProblemAlert";
-import {canCall, type ExtensionName, type Me, meQuery, useMe} from "@/api/session";
+import {canCall, type Me, meQuery, useMe} from "@/api/session";
 import {formatTime} from "@/lib/dates";
 import {ExtensionLimits} from "./ExtensionLimits";
+import {translateExtension} from "./names";
 import {type Extension, ownTenantQuery} from "./queries";
 import {SwitchExtensionDialog} from "./SwitchExtensionDialog";
 
-const extensionNames: ExtensionName[] = ["kiroku", "nagare"];
+const icons: Record<string, RemixiconComponentType | undefined> = {kiroku: RiFileHistoryLine, nagare: RiWebhookLine};
 
-const icons: Record<ExtensionName, RemixiconComponentType> = {kiroku: RiFileHistoryLine, nagare: RiWebhookLine};
+function sortByName<T extends {name: string}>(extensions: T[]): T[] {
+  return extensions.toSorted((a, b) => a.name.localeCompare(b.name));
+}
 
 // ExtensionsPage is where the customer turns Kiroku and Nagare on and off (ADR 41). Where the customer runs its own
 // installation there is nothing to turn: installed is on.
@@ -36,20 +45,17 @@ function InstalledExtensions({me}: {me: Me}) {
   const {t} = useTranslation("extensions");
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      {extensionNames.map((name) => {
-        const installed = (me.extensions ?? []).some((extension) => extension.name === name && extension.installed);
-        return (
-          <ExtensionCard
-            key={name}
-            name={name}
-            badge={
-              <StatusBadge tone={installed ? "success" : "neutral"}>
-                {installed ? t("installed") : t("notInstalled")}
-              </StatusBadge>
-            }
-          />
-        );
-      })}
+      {sortByName(me.extensions ?? []).map(({name, installed}) => (
+        <ExtensionCard
+          key={name}
+          name={name}
+          badge={
+            <StatusBadge tone={installed ? "success" : "neutral"}>
+              {installed ? t("installed") : t("notInstalled")}
+            </StatusBadge>
+          }
+        />
+      ))}
     </div>
   );
 }
@@ -74,7 +80,7 @@ function useSettledSwitch(extensions: Extension[], readAt: number) {
 function ContractedExtensions({me}: {me: Me}) {
   const {t} = useTranslation("extensions");
   const {data: tenant, error, isPending, refetch, dataUpdatedAt} = useQuery(ownTenantQuery);
-  const extensions = extensionNames.flatMap((name) => tenant?.extensions[name] ?? []);
+  const extensions = sortByName(Object.values(tenant?.extensions ?? {}));
   useSettledSwitch(extensions, dataUpdatedAt);
   if (isPending) {
     return (
@@ -117,7 +123,7 @@ export function ExtensionState({extension}: {extension: Extension}) {
 }
 
 interface ExtensionCardProps {
-  name: ExtensionName;
+  name: string;
   badge: React.ReactNode;
   extension?: Extension;
   switchable?: boolean;
@@ -125,20 +131,23 @@ interface ExtensionCardProps {
 
 function ExtensionCard({name, badge, extension, switchable}: ExtensionCardProps) {
   const {t} = useTranslation("extensions");
-  const Icon = icons[name];
+  const Icon = icons[name] ?? RiPuzzle2Line;
+  const off = extension && !extension.enabled && !extension.effective_at;
+  const offState = off ? t(`offState.${name}`, {defaultValue: ""}) : "";
   const limits = Object.keys(extension?.resource_limits ?? {}).length > 0;
   return (
     <Card data-testid={`extension-${name}`}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <Icon aria-hidden className="size-4 text-muted-foreground" />
-          {t(`names.${name}`)}
+          {translateExtension(t, name)}
         </CardTitle>
-        <CardDescription>{t(`what.${name}`)}</CardDescription>
+        <CardDescription>{t(`what.${name}`, {defaultValue: ""})}</CardDescription>
         <CardAction>{badge}</CardAction>
       </CardHeader>
-      {extension && (limits || extension.effective_at) && (
+      {extension && (limits || extension.effective_at || offState) && (
         <CardContent className="grid gap-4">
+          {offState && <p className="text-sm">{offState}</p>}
           {limits && <ExtensionLimits limits={extension.resource_limits} />}
           {extension.effective_at && (
             <Alert>
@@ -152,7 +161,7 @@ function ExtensionCard({name, badge, extension, switchable}: ExtensionCardProps)
       )}
       {extension && switchable && (
         <CardFooter>
-          <SwitchExtensionDialog key={String(extension.desired)} name={name} enable={!extension.desired} />
+          <SwitchExtensionDialog key={String(extension.desired)} name={extension.name} enable={!extension.desired} />
         </CardFooter>
       )}
     </Card>

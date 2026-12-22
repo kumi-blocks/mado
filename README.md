@@ -43,7 +43,7 @@ Para mexer na SPA com recarga, deixe o `make run` de pé e rode o Vite em outro 
 cd web && bun run dev
 ```
 
-Sem backend, `make web-mock` sobe a SPA com dados falsos na mesma porta. `?persona=` escolhe quem entrou: `tenant` (admin de um cliente do SaaS), `operator`, `byoc` (cliente com instalação própria, no console da Kumi) ou `installation` (o console dentro da instalação dele). `?extensions=kiroku` deixa ligadas só as extensões listadas.
+Sem backend, `make web-mock` sobe a SPA com dados falsos na mesma porta. `?persona=` escolhe quem entrou: `tenant` (admin de um cliente do SaaS), `operator`, `byoc` (cliente com instalação própria, no console da Kumi) ou `installation` (o console dentro da instalação dele). `?extensions=kiroku` deixa ligadas só as extensões listadas; `?extensions=` desliga todas, como num cliente novo.
 
 Outros alvos: `make migrate`, `make migrate-status`, `make openapi` (regrava `api/openapi/mado.v1.yaml`) e `make contracts` (copia o OpenAPI de cada produto de `PRODUCTS_DIR`, padrão `..`, para `contracts/`).
 

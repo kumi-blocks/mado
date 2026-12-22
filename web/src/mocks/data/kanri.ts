@@ -325,7 +325,7 @@ interface TenantSeed {
 }
 
 export function buildNewExtensions(version: PlanVersion, kind: Tenant["kind"]): Tenant["extensions"] {
-  return buildTenantExtensions(version, kind, ["kiroku"]);
+  return buildTenantExtensions(version, kind, []);
 }
 
 function buildTenant(seed: TenantSeed): Tenant {
@@ -372,6 +372,7 @@ const nimboTenant: Tenant = {
     updatedDays: 0,
     version: 1,
     status: "provisioning",
+    extensions: [],
   }),
   created_at: minutesAgo(95),
   updated_at: minutesAgo(95),

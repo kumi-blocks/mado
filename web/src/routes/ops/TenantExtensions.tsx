@@ -3,6 +3,7 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/c
 import {Section} from "@/components/data/Section";
 import {formatTime} from "@/lib/dates";
 import {ExtensionState} from "@/routes/extensions/ExtensionsPage";
+import {translateExtension} from "@/routes/extensions/names";
 import type {Tenant} from "./queries";
 
 // TenantExtensions shows the operator what the customer turned on. The operator never turns one: Kumi could otherwise
@@ -29,7 +30,7 @@ export function TenantExtensions({tenant}: {tenant: Tenant}) {
           <TableBody>
             {extensions.map((extension) => (
               <TableRow key={extension.name}>
-                <TableCell className="pl-4 font-medium">{te(`names.${extension.name}`)}</TableCell>
+                <TableCell className="pl-4 font-medium">{translateExtension(te, extension.name)}</TableCell>
                 <TableCell className="text-muted-foreground">
                   {Object.entries(extension.resource_limits)
                     .map(([name, value]) => `${value.toLocaleString("en")} ${name.replaceAll("_", " ")}`)

@@ -118,6 +118,8 @@
     },
     "recentActivity": "Latest activity",
     "openTrail": "Audit trail",
+    "trailOff": "Kiroku is off: what your people and apps do is not recorded.",
+    "openExtensions": "See extensions",
     "noActivity": "Nothing recorded yet",
     "webhooks": "Webhooks",
     "webhooksActive": "{{active}} of {{total}} active",

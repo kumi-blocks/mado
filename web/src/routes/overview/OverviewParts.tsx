@@ -49,7 +49,7 @@ export function StatCard({label, icon: Icon, value, hint, pending, error}: StatC
 
 interface PanelProps {
   title: string;
-  description?: string;
+  description?: ReactNode;
   link?: {label: string} & Pick<LinkProps, "to" | "search">;
   className?: string;
   children: ReactNode;
