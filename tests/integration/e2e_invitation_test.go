@@ -62,7 +62,7 @@ func (k *realKagi) grantScopes(t *testing.T, tenantToken string, person kagiPers
 	t.Helper()
 	var users struct {
 		Data []struct {
-			ID       string `json:"id"`
+			ID       string `json:"user_id"`
 			Username string `json:"username"`
 		} `json:"data"`
 	}
