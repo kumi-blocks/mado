@@ -21,6 +21,7 @@ import {
   RiPuzzle2Line,
   RiSettings4Line,
   RiShieldCheckLine,
+  RiShieldKeyholeLine,
   RiShieldUserLine,
   RiTeamLine,
   RiUserLine,
@@ -167,6 +168,14 @@ const sections: NavSection[] = [
         when: (me) => me.own_installation || canCall(me, "kanri.getOwnTenant"),
       },
       {
+        key: "kumiAccess",
+        label: "nav.kumiAccess",
+        to: "/org/kumi-access",
+        icon: RiShieldKeyholeLine,
+        area: "tenant",
+        when: (me) => !me.own_installation && canCall(me, "kanri.getOwnTenant"),
+      },
+      {
         key: "ownLicenses",
         label: "nav.ownLicenses",
         to: "/licenses",
@@ -203,6 +212,14 @@ const sections: NavSection[] = [
         to: "/ops/operators",
         icon: RiShieldUserLine,
         operation: "kagi.listOperators",
+      },
+      {
+        key: "accessMatrix",
+        label: "nav.accessMatrix",
+        to: "/ops/access",
+        icon: RiShieldKeyholeLine,
+        operation: "kagi.listOperators",
+        area: "platform",
       },
       {
         key: "licenses",

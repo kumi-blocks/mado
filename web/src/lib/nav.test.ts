@@ -59,8 +59,8 @@ describe("the menu", () => {
     const operations = ["kanri.getOwnTenant", "kanri.listOwnLicenses", "kura.getLicense"];
     const listFor = (overrides: Partial<Me>) =>
       buildMenu(buildMe(operations, overrides)).flatMap((section) => section.items.map((item) => item.key));
-    expect(listFor({})).toEqual(["overview", "extensions"]);
-    expect(listFor({tenant_kind: "byoc"})).toEqual(["overview", "extensions", "ownLicenses"]);
+    expect(listFor({})).toEqual(["overview", "extensions", "kumiAccess"]);
+    expect(listFor({tenant_kind: "byoc"})).toEqual(["overview", "extensions", "kumiAccess", "ownLicenses"]);
     expect(listFor({own_installation: true})).toEqual(["overview", "extensions", "installedLicense"]);
   });
 });

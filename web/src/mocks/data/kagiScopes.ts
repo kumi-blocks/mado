@@ -1,4 +1,5 @@
 import type {components} from "@/api/schema/kagi";
+import type {CatalogScope} from "@/lib/scopes";
 
 type Module = components["schemas"]["ModuleBody"];
 type Scope = components["schemas"]["ScopeBody"];
@@ -60,34 +61,34 @@ const rows: Record<string, readonly ScopeRow[]> = {
       "Início",
       ["baseline"],
     ],
-    ["kanri:tenants:read", "Read tenants (platform operators only)", "Tenants", "Tenants", ["platform_only"]],
+    [
+      "kanri:tenants:read",
+      "Read every tenant, its contract and its state in Kagi",
+      "Tenants",
+      "Tenants",
+      ["platform_only"],
+    ],
     [
       "kanri:tenants:write",
-      "Create tenants and change their contract (platform operators only)",
+      "Create tenants and change their contract",
       "Tenants",
       "Tenants",
       ["platform_only", "fresh_mfa"],
     ],
     [
       "kanri:tenants:lifecycle",
-      "Suspend, reactivate and close tenants (platform operators only)",
+      "Suspend and reactivate tenants and request or approve their closing",
       "Tenants",
       "Tenants",
       ["platform_only", "fresh_mfa"],
     ],
-    [
-      "kanri:registry:write",
-      "Publish the tenant registry again (platform operators only)",
-      "Registry",
-      "Registro",
-      ["platform_only"],
-    ],
+    ["kanri:registry:write", "Publish the tenant registry again", "Registry", "Registro", ["platform_only"]],
     [
       "kanri:extensions:write",
       "Turn the extensions of your own tenant on and off",
       "Extensions",
       "Extensões",
-      ["fresh_mfa"],
+      ["people_only", "fresh_mfa"],
     ],
     [
       "kanri:licenses:read",
@@ -98,14 +99,8 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ],
     ["kanri:licenses:issue", "Register and cancel licenses", "Licenses", "Licenças", ["platform_only", "fresh_mfa"]],
     ["kanri:tenant_licenses:read", "Read and download the licenses of your own tenant", "Licenses", "Licenças"],
-    ["kanri:plans:read", "Read plans (platform operators only)", "Plans", "Planos", ["platform_only"]],
-    [
-      "kanri:plans:write",
-      "Create plans and plan versions (platform operators only)",
-      "Plans",
-      "Planos",
-      ["platform_only", "fresh_mfa"],
-    ],
+    ["kanri:plans:read", "Read plans and their versions", "Plans", "Planos", ["platform_only"]],
+    ["kanri:plans:write", "Create plans and their versions", "Plans", "Planos", ["platform_only", "fresh_mfa"]],
   ],
   kiroku: [
     ["kiroku:audit:read", "Read the audit trail of the tenant, its exports and its settings", "Trail", "Trilha"],
@@ -226,9 +221,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
   ],
 };
 
-// listCallers follows Kagi, the only product whose contract says who takes each scope so far (ADR 42).
-function listCallers(name: string, marks: readonly Mark[]): string[] {
-  if (!name.startsWith("kagi:")) return [];
+function listCallers(marks: readonly Mark[]): string[] {
   if (marks.includes("platform_only")) return ["operator"];
   return marks.includes("people_only") ? ["person"] : ["person", "app"];
 }
@@ -239,7 +232,7 @@ function buildScope([name, description, en, pt, marks = []]: ScopeRow): Scope {
     description,
     label: {en, pt},
     baseline: marks.includes("baseline"),
-    callers: listCallers(name, marks),
+    callers: listCallers(marks),
     fresh_mfa: marks.includes("fresh_mfa"),
     money: marks.includes("money"),
     platform_only: marks.includes("platform_only"),
@@ -261,3 +254,60 @@ export const baselineScopes: string[] = allScopes.filter((scope) => scope.baseli
 export function listScopes(test: (scope: Scope) => boolean): string[] {
   return allScopes.filter(test).map((scope) => scope.name);
 }
+
+const customerScopes = new Set([
+  "kagi:tenants:invite",
+  "kagi:tenants:recover",
+  "kagi:domains:release",
+  "kanri:tenants:read",
+  "kanri:tenants:write",
+  "kanri:tenants:lifecycle",
+  "kanri:licenses:read",
+  "kanri:licenses:issue",
+]);
+
+const grants: Record<string, CatalogScope["grants"]> = {
+  "kagi:users:write": "credential",
+  "kagi:users:mfa": "credential",
+  "kagi:profiles:write": "credential",
+  "kagi:apps:write": "credential",
+  "kagi:idps:write": "credential",
+  "kagi:messaging:write": "credential",
+  "kagi:recovery:write": "credential",
+  "kagi:operators:confirm": "credential",
+  "kagi:tenants:invite": "invitation",
+  "kagi:tenants:recover": "invitation",
+};
+
+function readReach(scope: Scope): CatalogScope["tenant"] {
+  if (customerScopes.has(scope.name)) return "customers";
+  return scope.platform_only ? "installation" : "own";
+}
+
+// contractScopes are the scopes as the contracts declare them, with the one only Kanri holds, which Kagi's catalog
+// never offers to a person.
+export const contractScopes: CatalogScope[] = [
+  ...allScopes.map((scope) => ({
+    name: scope.name,
+    service: scope.name.split(":")[0],
+    description: scope.description,
+    label: scope.label,
+    callers: scope.callers,
+    tenant: readReach(scope),
+    grants: grants[scope.name],
+    money: scope.money,
+    step_up: scope.step_up,
+    fresh_mfa: scope.fresh_mfa,
+  })),
+  {
+    name: "kagi:tenants:apply",
+    service: "kagi",
+    description: "Apply the state of a tenant from the Kanri",
+    label: {en: "Tenants", pt: "Tenants"},
+    callers: ["service:kanri"],
+    tenant: "customers",
+    money: false,
+    step_up: false,
+    fresh_mfa: false,
+  },
+];

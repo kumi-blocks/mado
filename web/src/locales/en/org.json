@@ -229,5 +229,40 @@
     "copyId": "Copy ID",
     "copyClientId": "Copy client ID",
     "copied": "Copied"
+  },
+  "kumiAccess": {
+    "title": "What Kumi can do in your organization",
+    "subtitle": "Everything Kumi's people and systems can do to your organization through the platform's APIs. None of it opens your ledger, your webhooks or your people's passwords.",
+    "what": "What",
+    "who": "Who",
+    "check": "Before it happens",
+    "empty": "Kumi can do nothing here",
+    "callers": {
+      "operator": "A Kumi operator",
+      "service": "Kumi's {{service}} service"
+    },
+    "scopes": {
+      "kagi_tenants_apply": "Keep sign-in to your organization in step with your contract: open it, suspend it or close it",
+      "kagi_tenants_invite": "Invite your first administrator by email and follow the invitation. Only the invited person receives the link",
+      "kagi_tenants_recover": "Start a recovery when you lose every administrator. The link goes only to the contact you registered, and you can cancel it",
+      "kagi_domains_release": "Release an email domain you verified, when its ownership is in dispute",
+      "kanri_tenants_read": "See your organization's record: name, contract, plan, products and status",
+      "kanri_tenants_write": "Create your organization and change its contract",
+      "kanri_tenants_lifecycle": "Suspend, reactivate or close your organization. Closing needs two operators",
+      "kanri_licenses_read": "See and download your licenses",
+      "kanri_licenses_issue": "Register and cancel your licenses"
+    },
+    "acts": "What Kumi has done",
+    "actsHint": "The latest actions of Kumi's operators here. They are recorded even while Kiroku is off.",
+    "act": "Action",
+    "by": "By",
+    "when": "When",
+    "noActs": "Kumi's operators have done nothing here yet",
+    "noTrail": "You need access to the audit trail to see them. Ask an administrator.",
+    "checks": {
+      "freshMfa": "The operator confirms the second factor again",
+      "signedIn": "The operator signs in",
+      "automatic": "Automatic, from your contract"
+    }
   }
 }

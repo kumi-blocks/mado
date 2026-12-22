@@ -31,6 +31,7 @@ import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
 import {PlansPage} from "@/routes/ops/PlansPage";
 import {PlanPage} from "@/routes/ops/PlanPage";
 import {PlanVersionPage} from "@/routes/ops/PlanVersionPage";
+import {AccessMatrixPage} from "@/routes/ops/AccessMatrixPage";
 import {OperatorsPage} from "@/routes/ops/OperatorsPage";
 import {SigningKeysPage} from "@/routes/ops/SigningKeysPage";
 import {RegistryPage} from "@/routes/ops/RegistryPage";
@@ -38,6 +39,7 @@ import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
 import {TenantPage} from "@/routes/ops/TenantPage";
 import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
+import {KumiAccessPage} from "@/routes/org/KumiAccessPage";
 import {ExtensionGate} from "@/routes/extensions/ExtensionGate";
 import {ExtensionsPage} from "@/routes/extensions/ExtensionsPage";
 import {InstalledLicensePage} from "@/routes/licenses/InstalledLicensePage";
@@ -262,6 +264,16 @@ const operatorsRoute = createRoute({
   path: "/ops/operators",
   component: OperatorsPage,
 });
+const accessMatrixRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/ops/access",
+  component: AccessMatrixPage,
+});
+const kumiAccessRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/org/kumi-access",
+  component: KumiAccessPage,
+});
 const licensesRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/licenses", component: LicensesPage});
 const registryRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/registry", component: RegistryPage});
 const signingKeysRoute = createRoute({
@@ -330,6 +342,8 @@ export const routeTree = rootRoute.addChildren([
     planRoute,
     planVersionRoute,
     operatorsRoute,
+    accessMatrixRoute,
+    kumiAccessRoute,
     licensesRoute,
     registryRoute,
     signingKeysRoute,

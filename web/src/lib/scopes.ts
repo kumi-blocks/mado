@@ -6,6 +6,7 @@ import {listPages, type PageEntry} from "./nav";
 export type ScopeModule = KagiSchemas["schemas"]["ModuleBody"];
 export type ScopeEntry = KagiSchemas["schemas"]["ScopeBody"];
 export type ConsoleCatalog = MadoSchemas["schemas"]["CatalogOutputBody"];
+export type CatalogScope = MadoSchemas["schemas"]["CatalogScopeBody"];
 
 // The profile editor's grid (ADR 32, point 4): one table per module, one row per resource grouped by the page it
 // serves, one column per action. Kagi's catalog says what may be given and names the page of each scope.
@@ -18,11 +19,9 @@ export function listBaseline(modules: ScopeModule[]): string[] {
   return modules.flatMap((m) => (m.scopes ?? []).filter((s) => s.baseline).map((s) => s.name));
 }
 
-// takesApps says whether an app of the tenant may hold the scope (ADR 42): it names app among its callers, or its
-// product does not declare them yet.
+// takesApps says whether an app of the tenant may hold the scope: it names app among its callers (ADR 42).
 export function takesApps(scope: ScopeEntry): boolean {
-  const callers = scope.callers ?? [];
-  return callers.length === 0 || callers.includes("app");
+  return scope.callers?.includes("app") ?? false;
 }
 
 export function dropBaseline(modules: ScopeModule[], scopes: string[]): string[] {
@@ -105,7 +104,11 @@ function rankAction(action: string): number {
 
 // previewPages answers the pages of the console a person with these scopes would see: a page shows when its
 // operation asks for a scope they have, or for none (ADR 24, section 8).
-export function previewPages(me: Me, scopes: string[], catalog: ConsoleCatalog | undefined): PageEntry[] {
+export function previewPages(
+  me: Me,
+  scopes: string[],
+  catalog: Pick<ConsoleCatalog, "operations"> | undefined,
+): PageEntry[] {
   const scopeOf = new Map((catalog?.operations ?? []).map((op) => [op.name, op.scope]));
   const granted = new Set(scopes);
   const reaches = (operation: string) => {

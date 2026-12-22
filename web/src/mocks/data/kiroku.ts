@@ -490,17 +490,18 @@ function buildAct(
   action: string,
   target: Draft["target"],
   details = {},
+  source = "kanri",
 ): TimedDraft {
   return {
     time: new Date(daysAgo(days, 14, days % 60)).getTime(),
     draft: {
       kind: "change",
-      source: "kanri",
+      source,
       action,
       actor: {id: operators[operator].id, type: "user", label: operators[operator].name},
       target,
       result: "success",
-      details,
+      details: {...details, operator: {id: operators[operator].id, role: "kumi_operator", mfa: true}},
       ip: "203.0.113.24",
       businessHours: true,
     },
@@ -518,6 +519,7 @@ function listOperatorDrafts(tenantId?: string): TimedDraft[] {
       {plan: "enterprise v2"},
     ),
     buildAct(45, "helena", "tenant.contract_changed", {type: "tenant", id: tenants.orla.id}, {plan: "growth v3"}),
+    buildAct(200, "bruno", "invitation.sent", {type: "tenant", id: tenants.orla.id}, {}, "kagi"),
     buildAct(30, "bruno", "tenant.contract_changed", {type: "tenant", id: makeId("tenant:ancora")}),
     buildAct(12, "bruno", "tenant.suspended", {type: "tenant", id: makeId("tenant:vento-sul")}, {reason: "request"}),
     buildAct(6, "bruno", "tenant.suspended", {type: "tenant", id: tenants.pacato.id}, {reason: "payment"}),

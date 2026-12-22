@@ -30,7 +30,9 @@
     "ownLicenses": "Licenses",
     "installedLicense": "License",
     "licenses": "Licenses",
-    "off": "Off"
+    "off": "Off",
+    "accessMatrix": "Who may call",
+    "kumiAccess": "Kumi's access"
   },
   "area": {
     "tenant": "Organization",

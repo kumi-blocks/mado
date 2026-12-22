@@ -33,6 +33,36 @@ export function entriesQuery(filter: EntryFilter) {
   });
 }
 
+// kagiOperatorActions are what an operator does to a customer in Kagi. What one does in Kanri comes by its source.
+const kagiOperatorActions = [
+  "invitation.requested",
+  "invitation.sent",
+  "invitation.resent",
+  "invitation.cancelled",
+  "recovery.started",
+  "recovery.cancelled",
+  "domain.released",
+];
+
+// kumiActsQuery is what Kumi's operators did to the tenant, the latest first: the entries of its trail that say an
+// operator acted, which are there with Kiroku off too (ADR 41, section 6).
+export const kumiActsQuery = queryOptions({
+  queryKey: ["kiroku", "entries", "kumi"],
+  queryFn: async () => {
+    const filters: EntryFilter[] = [
+      {source: "kanri"},
+      ...kagiOperatorActions.map((action) => ({source: "kagi", action})),
+    ];
+    const pages = await Promise.all(
+      filters.map((query) => readData(kiroku.GET("/kiroku/v1/entries", {params: {query: {...query, limit: 50}}}))),
+    );
+    return pages
+      .flatMap((page) => page.data ?? [])
+      .filter((entry) => "operator" in entry.details)
+      .toSorted((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+  },
+});
+
 export function entryQuery(entryId: string) {
   return queryOptions({
     queryKey: ["kiroku", "entries", entryId],

@@ -360,5 +360,37 @@
     "cancel": "Cancel license",
     "cancelHint": "The package can no longer be downloaded. An installation that already has the file keeps working until {{date}}: a license cannot be revoked.",
     "cancelled": "License cancelled"
+  },
+  "access": {
+    "title": "Who may call",
+    "subtitle": "Every scope of the installed services, from the contracts they check each call with.",
+    "service": "Service",
+    "scope": "Scope",
+    "caller": "Who may call",
+    "tenant": "Whose data",
+    "asksFor": "Asks for",
+    "gives": "Gives to others",
+    "search": "Search scopes and callers",
+    "empty": "No scopes",
+    "callers": {
+      "person": "Person",
+      "app": "App",
+      "operator": "Kumi operator",
+      "service": "Service {{service}}"
+    },
+    "tenants": {
+      "own": "The caller's own tenant",
+      "customers": "Customer tenants",
+      "installation": "The installation"
+    },
+    "needs": {
+      "money": "Second factor and a token bound to the caller's key",
+      "stepUp": "Second factor",
+      "freshMfa": "Recent second factor"
+    },
+    "grants": {
+      "credential": "A way to sign in, or access",
+      "invitation": "An invitation, only to the invited person"
+    }
   }
 }

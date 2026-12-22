@@ -1,4 +1,4 @@
-import {listScopes} from "../data/kagiScopes";
+import {contractScopes, listScopes} from "../data/kagiScopes";
 import {readSwitches} from "../data/kanri";
 import {bffHttp} from "../http";
 import {readSessionBrand} from "./kagi";
@@ -92,7 +92,11 @@ export const bffHandlers = [
       user: {email: persona.person.email, name: persona.person.name, subject: persona.person.id},
     });
   }),
-  bffHttp.get("/bff/catalog", ({response}) => response(200).json({operations: catalog})),
+  bffHttp.get("/bff/catalog", ({response}) => {
+    const platform = readPersona().area === "platform";
+    const scopes = contractScopes.filter((scope) => platform || scope.tenant !== "installation");
+    return response(200).json({operations: catalog, scopes});
+  }),
   bffHttp.post("/bff/logout", ({response}) => {
     setSignedOut(true);
     return response(204).empty();

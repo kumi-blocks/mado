@@ -22,8 +22,8 @@ O Mado não guarda dado de negócio, não personifica ninguém e não muda nenhu
 
 ## Rotas
 
-- `/bff/*` é a API própria do console: login (`/bff/sign-in/*` e o retorno do SSO em `/bff/sso/callback`), sessão (`/bff/me`, `/bff/logout`), catálogo de escopos (`/bff/catalog`) e a JWKS do cliente (`GET /bff/jwks`). O contrato é code-first com huma: `api/openapi/mado.v1.yaml` é gerado do código.
-- `/api/<serviço>/*` é o proxy para `kagi`, `kanri`, `kura`, `nagare` e `kiroku`. Ele só aceita as operações das cópias em `contracts/`.
+- `/bff/*` é a API própria do console: login (`/bff/sign-in/*` e o retorno do SSO em `/bff/sso/callback`), sessão (`/bff/me`, `/bff/logout`), quem pode chamar o quê, lido dos contratos (`/bff/catalog`) e a JWKS do cliente (`GET /bff/jwks`). O contrato é code-first com huma: `api/openapi/mado.v1.yaml` é gerado do código.
+- `/api/<serviço>/*` é o proxy para `kagi`, `kanri`, `kura`, `nagare` e `kiroku`. Ele só encaminha as operações das cópias em `contracts/` que aceitam o tipo de chamador da sessão (ADR 42): `person` na área do cliente, `person` e `operator` na área da plataforma. As outras respondem `404` `MADO-0004`, como uma operação que não existe.
 - Toda chamada que não é `GET` leva o header `X-Mado-CSRF`, lido de `/bff/me`. Os erros próprios são `MADO-*` (`internal/console/domain/errors.go`).
 
 O BFF se autentica no app de console de cada tenant (`<tid>.console`) por `private_key_jwt`. O app do tenant precisa confiar em `<MADO_PUBLIC_ORIGIN>/bff/jwks`.

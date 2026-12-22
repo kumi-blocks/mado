@@ -9,7 +9,13 @@ const catalog = {
       module: "kagi",
       block: "kagi",
       scopes: [
-        {name: "kagi:users:read", description: "Read people", baseline: false, label: {en: "Team", pt: "Equipe"}},
+        {
+          name: "kagi:users:read",
+          description: "Read people",
+          baseline: false,
+          callers: ["person", "app"],
+          label: {en: "Team", pt: "Equipe"},
+        },
         {name: "kagi:apps:read", description: "Read apps", baseline: false, label: {en: "", pt: ""}},
         {
           name: "kanri:tenant:read",
@@ -369,7 +375,7 @@ describe("the apps", () => {
     const scopes = [
       {...scope, name: "kagi:users:read", callers: ["person", "app"]},
       {...scope, name: "kagi:idps:write", callers: ["person"]},
-      {...scope, name: "kura:ledgers:read", callers: null},
+      {...scope, name: "kura:ledgers:read", callers: ["person", "app"]},
     ];
     stubFetch(({path}) => {
       if (path.startsWith("/api/kagi/v1/apps")) return {body: {data: [], page: {has_more: false}}};
