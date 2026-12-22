@@ -270,14 +270,17 @@ func readMailpit(t *testing.T, target string, out any) {
 	}
 }
 
-// issueToken answers a token with every scope the app holds. It waits for Kagi, since the first token is also the sign
-// that it started.
-func (k *realKagi) issueToken(t *testing.T, clientID, secret string) string {
+// issueToken answers a token with the scopes, or with every one the app holds when it names none. It waits for Kagi,
+// since the first token is also the sign that it started.
+func (k *realKagi) issueToken(t *testing.T, clientID, secret string, scopes ...string) string {
 	t.Helper()
+	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {clientID}, "client_secret": {secret}}
+	if len(scopes) > 0 {
+		form.Set("scope", strings.Join(scopes, " "))
+	}
 	deadline := time.Now().Add(2 * time.Minute)
 	for {
-		resp, err := http.PostForm(k.url+"/api/login/oauth/access_token", url.Values{"grant_type": {"client_credentials"},
-			"client_id": {clientID}, "client_secret": {secret}})
+		resp, err := http.PostForm(k.url+"/api/login/oauth/access_token", form)
 		if err == nil {
 			var body struct {
 				AccessToken string `json:"access_token"`
@@ -339,7 +342,8 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
 		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
 	}
-	token := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant))
+	token := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant),
+		"kagi:users:read", "kagi:users:write", "kagi:policies:write")
 	k.callAPI(t, token, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
 	return token
 }
