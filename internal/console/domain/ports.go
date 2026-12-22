@@ -81,6 +81,7 @@ type IdentityProvider interface {
 	// RequestPasswordReset asks Kagi to send a reset link; it answers the same for every email.
 	RequestPasswordReset(ctx context.Context, client SignInClient, email string) error
 	ConfirmPasswordReset(ctx context.Context, r PasswordReset) error
+	AcceptInvitation(ctx context.Context, r InvitationAccept) error
 	ExchangeCode(ctx context.Context, c CodeExchange) (TokenSet, error)
 	RefreshToken(ctx context.Context, r RefreshRequest) (TokenSet, error)
 	RevokeToken(ctx context.Context, tenantID ids.UUID, refreshToken string) error

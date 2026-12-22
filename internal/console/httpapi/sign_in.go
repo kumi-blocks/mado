@@ -28,6 +28,7 @@ type SignInHandlers struct {
 	MFAVerify      *command.VerifyMFA
 	PasswordReset  *command.RequestPasswordReset
 	ResetConfirm   *command.ConfirmPasswordReset
+	Invitation     *command.AcceptInvitation
 	SSOStart       *command.StartSSOSignIn
 	SSOFinish      *command.FinishSSOSignIn
 	Resume         *command.ResumeSignIn
@@ -99,6 +100,13 @@ type PasswordResetConfirmInput struct {
 	Body struct {
 		ResetToken  string `json:"reset_token" minLength:"1" maxLength:"100" doc:"Token of the reset link, from the fragment of its address"`
 		NewPassword string `json:"new_password" minLength:"1" maxLength:"1024" doc:"New password, checked against the organization's policy"`
+	}
+}
+
+type InvitationAcceptInput struct {
+	Body struct {
+		InvitationToken string `json:"invitation_token" minLength:"1" maxLength:"100" doc:"Token of the invitation's link, from the fragment of its address"`
+		NewPassword     string `json:"new_password" minLength:"1" maxLength:"1024" doc:"Password of the new person, checked against the organization's policy"`
 	}
 }
 
@@ -206,6 +214,11 @@ func (h SignInHandlers) Register(api huma.API) {
 		Summary: "Set a new password with a reset link", DefaultStatus: http.StatusNoContent,
 		Description: "The link works once; the person's sessions end and the sign-in starts again with the new password.",
 	}, declareStep(domain.ErrResetLinkExpired, domain.ErrPasswordRejected)...), h.confirmReset)
+	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
+		OperationID: "acceptInvitation", Method: http.MethodPost, Path: SignInPrefix + "/invitation/accept", Tags: tags,
+		Summary: "Accept the invitation of an organization's first administrator", DefaultStatus: http.StatusNoContent,
+		Description: "Kagi creates the person with the password they chose and uses the link up; then they sign in with it.",
+	}, declareStep(domain.ErrInvitationExpired, domain.ErrInvitationTaken, domain.ErrPasswordRejected)...), h.acceptInvitation)
 }
 
 func (h SignInHandlers) start(ctx context.Context, in *StartSignInInput) (*StartSignInOutput, error) {
@@ -328,6 +341,11 @@ func (h SignInHandlers) requestReset(ctx context.Context, in *PasswordResetInput
 func (h SignInHandlers) confirmReset(ctx context.Context, in *PasswordResetConfirmInput) (*struct{}, error) {
 	return nil, h.ResetConfirm.Execute(ctx, command.ConfirmPasswordResetInput{Client: ReadSignInClient(ctx),
 		Token: in.Body.ResetToken, NewPassword: in.Body.NewPassword})
+}
+
+func (h SignInHandlers) acceptInvitation(ctx context.Context, in *InvitationAcceptInput) (*struct{}, error) {
+	return nil, h.Invitation.Execute(ctx, command.AcceptInvitationInput{Client: ReadSignInClient(ctx),
+		Token: in.Body.InvitationToken, NewPassword: in.Body.NewPassword})
 }
 
 // answerStep opens the session in the browser once the sign-in is done, and drops the login cookie with it.

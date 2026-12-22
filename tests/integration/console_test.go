@@ -351,6 +351,37 @@ func checkResetLink(t *testing.T, link *browser, token string) {
 	}
 }
 
+func TestAnInvitedAdminChoosesAPasswordWithTheLinkThenSignsIn(t *testing.T) {
+	h := newHarness(t)
+	const email, token = "invited@acme.test", "invitation-token-1"
+	h.kagi.invite(token, email, &fakePerson{tenantID: ids.NewV7(), subject: "invited"})
+	link := h.newBrowser()
+	link.startSignIn("")
+	accept := func(password string) (int, map[string]any) {
+		return link.step("invitation/accept", `{"invitation_token":"`+token+`","new_password":"`+password+`"}`)
+	}
+	if status, body := accept("short"); status != http.StatusBadRequest || body["code"] != "MADO-0016" {
+		t.Fatalf("a short password = %d %v", status, body)
+	}
+	if status, body := accept("invited-password-1"); status != http.StatusNoContent {
+		t.Fatalf("accept = %d %v", status, body)
+	}
+	if status, body := accept("invited-password-2"); status != http.StatusBadRequest || body["code"] != "MADO-0020" {
+		t.Fatalf("the link again = %d %v", status, body)
+	}
+	status, body, _ := link.call(call{method: http.MethodPost, path: "/bff/sign-in/invitation/accept",
+		body: `{"invitation_token":"x","new_password":"invited-password-1"}`, header: map[string]string{"Origin": "https://evil.test", httpapi.CSRFHeader: link.loginCSRF}})
+	if status != http.StatusForbidden || body["code"] != "MADO-0003" {
+		t.Errorf("from another origin = %d %v", status, body)
+	}
+
+	link.step("discover", `{"email":"`+email+`"}`)
+	if status, body := link.step("password", `{"password":"invited-password-1"}`); status != http.StatusOK || body["next"] != "mfa_setup" {
+		t.Fatalf("sign-in with the chosen password = %d %v", status, body)
+	}
+	checkNothingLeaked(t, h, "invited-password-1", token)
+}
+
 func TestTheOperatorAreaReachesOnlyKagiKanriAndItsOwnTrail(t *testing.T) {
 	h := newHarness(t)
 	b := h.newBrowser()

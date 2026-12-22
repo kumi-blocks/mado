@@ -72,6 +72,8 @@ type fakeKagi struct {
 	tokenIPs   []string
 	// resets are the reset links Kagi sent, by token, to the email they reset.
 	resets map[string]string
+	// invitations are the open invitations, by the token of their link, to the email they invited.
+	invitations map[string]string
 }
 
 func startFakeKagi(t *testing.T) *fakeKagi {
@@ -81,7 +83,8 @@ func startFakeKagi(t *testing.T) *fakeKagi {
 		t.Fatal(err)
 	}
 	k := &fakeKagi{t: t, idKey: key, people: map[string]*fakePerson{}, flows: map[string]*fakeFlow{}, codes: map[string]grant{}, resets: map[string]string{},
-		refreshes: map[string]grant{}, refreshes200: map[string]int{}, mfaOff: map[ids.UUID]bool{},
+		invitations: map[string]string{},
+		refreshes:   map[string]grant{}, refreshes200: map[string]int{}, mfaOff: map[ids.UUID]bool{},
 		allowlists: map[ids.UUID][]netip.Prefix{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", k.serveDiscovery)

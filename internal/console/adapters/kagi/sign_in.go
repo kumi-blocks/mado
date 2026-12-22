@@ -34,6 +34,7 @@ const (
 	pathMFAVerify      = "/v1/sign-in/mfa/verify"
 	pathPasswordReset  = "/v1/sign-in/password-reset"
 	pathResetConfirm   = "/v1/sign-in/password-reset/confirm"
+	pathInvitation     = "/v1/sign-in/invitation/accept"
 	pathSSOStart       = "/v1/sign-in/sso/start"
 	pathSSOFinish      = "/v1/sign-in/sso/finish"
 )
@@ -43,6 +44,7 @@ const (
 // sign-in.
 var signInErrors = map[string]errs.Definition{
 	"KUMI-0002": domain.ErrProductUnavailable,
+	"KUMI-0006": domain.ErrInvitationTaken,
 	"KUMI-0012": domain.ErrProductUnavailable,
 	"KAGI-0004": domain.ErrPasswordRejected,
 	"KAGI-0014": domain.ErrLoginFailed,
@@ -51,10 +53,12 @@ var signInErrors = map[string]errs.Definition{
 	"KAGI-0017": domain.ErrMFAFailed,
 	"KAGI-0018": domain.ErrSignInExpired,
 	"KAGI-0019": domain.ErrTenantUnavailable,
+	"KAGI-0020": domain.ErrInvitationTaken,
 	"KAGI-0024": domain.ErrAddressNotAllowed,
 	"KAGI-0031": domain.ErrResetLinkExpired,
 	"KAGI-0043": domain.ErrSSOUnavailable,
 	"KAGI-0044": domain.ErrLoginFailed,
+	"KAGI-0049": domain.ErrInvitationExpired,
 }
 
 type discoverRequest struct {
@@ -78,6 +82,11 @@ type passwordResetRequest struct {
 type resetConfirmRequest struct {
 	ResetToken  string `json:"reset_token"`
 	NewPassword string `json:"new_password"`
+}
+
+type invitationAcceptRequest struct {
+	InvitationToken string `json:"invitation_token"`
+	NewPassword     string `json:"new_password"`
 }
 
 // passwordRequest carries an S256 challenge, Kagi's sign-in takes no other method, and the thumbprint of the console's
@@ -212,6 +221,10 @@ func (c *Client) RequestPasswordReset(ctx context.Context, client domain.SignInC
 
 func (c *Client) ConfirmPasswordReset(ctx context.Context, r domain.PasswordReset) error {
 	return c.sendSignIn(ctx, r.Client, pathResetConfirm, resetConfirmRequest{ResetToken: r.Token, NewPassword: r.NewPassword}, nil)
+}
+
+func (c *Client) AcceptInvitation(ctx context.Context, r domain.InvitationAccept) error {
+	return c.sendSignIn(ctx, r.Client, pathInvitation, invitationAcceptRequest{InvitationToken: r.Token, NewPassword: r.NewPassword}, nil)
 }
 
 func (c *Client) sendStep(ctx context.Context, client domain.SignInClient, path string, body any) (domain.SignInStep, error) {

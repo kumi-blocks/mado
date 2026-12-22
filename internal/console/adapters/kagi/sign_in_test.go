@@ -211,6 +211,31 @@ func TestAUsedResetLinkReadsAsExpired(t *testing.T) {
 	}
 }
 
+func TestTheInvitationCallsKagiWithTheBrowserInTheAssertion(t *testing.T) {
+	client, calls := startSignInAPI(t, func(string) (int, any) { return http.StatusNoContent, nil })
+	browser := domain.SignInClient{IP: "203.0.113.9", UserAgent: "Firefox"}
+	if err := client.AcceptInvitation(context.Background(), domain.InvitationAccept{Client: browser, Token: "tok", NewPassword: "new pw"}); err != nil {
+		t.Fatal(err)
+	}
+	if (*calls)[0].path != pathInvitation {
+		t.Fatalf("calls = %+v", *calls)
+	}
+	checkSignInCalls(t, *calls, []map[string]any{{"invitation_token": "tok", "new_password": "new pw"}})
+}
+
+func TestAnInvitationKagiRefusesSaysWhy(t *testing.T) {
+	for code, want := range map[string]errs.Definition{
+		"KAGI-0049": domain.ErrInvitationExpired, "KAGI-0020": domain.ErrInvitationTaken, "KUMI-0006": domain.ErrInvitationTaken,
+		"KAGI-0004": domain.ErrPasswordRejected,
+	} {
+		client, _ := startSignInAPI(t, func(string) (int, any) { return http.StatusConflict, map[string]any{"code": code} })
+		err := client.AcceptInvitation(context.Background(), domain.InvitationAccept{Token: "tok", NewPassword: "pw"})
+		if !errs.HasCode(err, want) {
+			t.Errorf("%s reads as %v", code, err)
+		}
+	}
+}
+
 func TestTheSSOSignInCallsKagiWithTheConsolesKeysAndTheProvidersAnswer(t *testing.T) {
 	tenant := ids.NewV7()
 	authorizeURL := "https://idp.acme.test/authorize?state=s"

@@ -93,6 +93,29 @@ func (k *fakeKagi) mountPasswordReset(mux *http.ServeMux) {
 	}))
 }
 
+func (k *fakeKagi) invite(token, email string, p *fakePerson) {
+	k.addPerson(email, p)
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.invitations[token] = email
+}
+
+func (k *fakeKagi) mountInvitation(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/sign-in/invitation/accept", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
+		email, ok := k.invitations[body["invitation_token"]]
+		switch {
+		case !ok:
+			writeProblem(w, http.StatusUnauthorized, "KAGI-0049")
+		case len(body["new_password"]) < 8:
+			writeProblem(w, http.StatusBadRequest, "KAGI-0004")
+		default:
+			delete(k.invitations, body["invitation_token"])
+			k.people[email].password = body["new_password"]
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+}
+
 // mountSignIn is Kagi's sign-in API for the console client: the order is the temporary password, then the TOTP
 // enrollment, then the code (ADR 30, point 1).
 func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
@@ -100,6 +123,7 @@ func (k *fakeKagi) mountSignIn(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, map[string]any{"password": true, "sso": nil, "passkey": false, "password_reset": true})
 	}))
 	k.mountPasswordReset(mux)
+	k.mountInvitation(mux)
 	mux.HandleFunc("POST /v1/sign-in/password", k.withConsoleClient(func(w http.ResponseWriter, body map[string]string) {
 		p, ok := k.people[body["email"]]
 		if !ok || p.password != body["password"] || len(body["code_challenge"]) != 43 || len(body["dpop_jkt"]) != 43 {

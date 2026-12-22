@@ -29,6 +29,8 @@ var (
 	ErrAddressNotAllowed = errs.Define("MADO-0017", "address_not_allowed", 403, 7, "The organization does not allow the console from this address")
 	ErrResetLinkExpired  = errs.Define("MADO-0018", "reset_link_expired", 400, 9, "The reset link expired or was already used")
 	ErrSSOUnavailable    = errs.Define("MADO-0019", "sso_unavailable", 409, 9, "The email's domain has no single sign-on")
+	ErrInvitationExpired = errs.Define("MADO-0020", "invitation_expired", 400, 9, "The invitation expired or was already used")
+	ErrInvitationTaken   = errs.Define("MADO-0021", "invitation_taken", 409, 6, "Someone else has the email or the username of the invitation")
 )
 
 // RecentMFA is the cause of an ErrStepUpRequired a product asked for with max_age (RFC 9470): how recent the second

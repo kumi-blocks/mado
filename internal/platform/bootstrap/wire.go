@@ -131,6 +131,7 @@ func NewConsole(d ConsoleDeps) (*Console, error) {
 				MFAVerify:      command.NewVerifyMFA(login),
 				PasswordReset:  command.NewRequestPasswordReset(login),
 				ResetConfirm:   command.NewConfirmPasswordReset(login),
+				Invitation:     command.NewAcceptInvitation(login),
 				SSOStart:       command.NewStartSSOSignIn(login),
 				SSOFinish:      command.NewFinishSSOSignIn(login),
 				Resume:         command.NewResumeSignIn(login),

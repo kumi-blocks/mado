@@ -138,6 +138,14 @@ type PasswordReset struct {
 	NewPassword string
 }
 
+// InvitationAccept creates the first admin of a tenant with the token of an invitation's link, which the browser read
+// from the link (ADR 42).
+type InvitationAccept struct {
+	Client      SignInClient
+	Token       string
+	NewPassword string
+}
+
 // MFASetup is the TOTP being enrolled: the browser draws the QR code from the otpauth URL.
 type MFASetup struct {
 	Secret     string
