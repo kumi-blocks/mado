@@ -58,8 +58,8 @@ func TestUpstreamTransportLeavesOtherOriginsAlone(t *testing.T) {
 
 func TestUpstreamTransportIsPlainWithoutAnotherOrigin(t *testing.T) {
 	for _, upstream := range []string{"", publicIssuer, publicIssuer + "/", "::bad"} {
-		if newUpstreamTransport(publicIssuer, upstream) != http.DefaultTransport {
-			t.Errorf("upstream %q: want the default transport", upstream)
+		if _, routed := newUpstreamTransport(publicIssuer, upstream).(*upstreamTransport); routed {
+			t.Errorf("upstream %q: the requests are sent to another origin", upstream)
 		}
 	}
 }

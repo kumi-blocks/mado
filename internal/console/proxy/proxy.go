@@ -23,8 +23,8 @@ const (
 	maxBodyBytes = 1 << 20
 )
 
-// forwardedRequestHeaders are all the browser may send to a product; the console sets Authorization and DPoP.
-var forwardedRequestHeaders = []string{"Content-Type", "Accept", "Accept-Language", "Idempotency-Key", "If-Match", "Traceparent"}
+// forwardedRequestHeaders are all the browser may send to a product; the console sets Authorization, DPoP and the trace.
+var forwardedRequestHeaders = []string{"Content-Type", "Accept", "Accept-Language", "Idempotency-Key", "If-Match"}
 
 // droppedResponseHeaders never reach the browser: auth challenges are the console's business, cookies are not the
 // product's to set on the console origin, and hop-by-hop headers belong to one connection.

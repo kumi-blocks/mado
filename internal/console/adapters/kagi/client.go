@@ -28,6 +28,7 @@ import (
 	"github.com/kumi-blocks/libs/kumi-keys/go/keys"
 
 	"github.com/kumi-blocks/mado/internal/console/domain"
+	"github.com/kumi-blocks/mado/internal/platform/httpkit"
 )
 
 const (
@@ -97,9 +98,9 @@ func newUpstreamTransport(issuer, upstreamURL string) http.RoundTripper {
 	from, errFrom := url.Parse(issuer)
 	to, errTo := url.Parse(upstreamURL)
 	if upstreamURL == "" || errFrom != nil || errTo != nil || to.Host == "" || (from.Scheme == to.Scheme && from.Host == to.Host) {
-		return http.DefaultTransport
+		return httpkit.NewTracedTransport()
 	}
-	return &upstreamTransport{issuer: from, upstream: to, base: http.DefaultTransport}
+	return &upstreamTransport{issuer: from, upstream: to, base: httpkit.NewTracedTransport()}
 }
 
 func (t *upstreamTransport) RoundTrip(req *http.Request) (*http.Response, error) {
