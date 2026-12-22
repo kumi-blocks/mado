@@ -36,6 +36,7 @@ import (
 const (
 	kagiSourceEnv     = "MADO_E2E_KAGI_DIR"
 	kagiPlatformToken = "platform-admin-secret-for-the-e2e"
+	kagiKanriToken    = "kanri-secret-for-the-e2e"
 	kagiRootUser      = "root"
 	kagiRootPassword  = "correct horse battery staple"
 	mailpitImage      = "axllent/mailpit:v1.27"
@@ -137,6 +138,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"DATABASE_SCHEMA=kumi",
 		"KAFKA_BROKERS="+strings.Join(broker.Seeds, ","),
 		"KAGI_PLATFORM_ADMIN_SECRET="+kagiPlatformToken,
+		"KAGI_KANRI_SECRET="+kagiKanriToken,
 		"KAGI_CONSOLE_REDIRECT_URIS="+consoleRedirect,
 		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
 		"KAGI_MESSAGING_PRIVATE_HOSTS=true",
@@ -317,21 +319,23 @@ type kagiPerson struct {
 
 func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 
-// provisionTenant does what the Kanri does for a new tenant, then gives it a first admin who may use every product
+// provisionTenant does what the Kanri does for a new tenant, with the Kanri's own app, the only one that may apply the
+// state of a tenant. Then it gives it a first admin who may use every product
 // the console shows, without a password: Kagi answers a temporary one, which the first sign-in changes. The tenant
 // lets its people reset a forgotten password. It also answers the token of the tenant's admin app.
 func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) (string, string) {
 	t.Helper()
-	platformToken := k.issueToken(t, k.platform.String()+".admin", kagiPlatformToken, "kagi:tenants:write")
+	kanriToken := k.issueToken(t, k.platform.String()+".kanri", kagiKanriToken, "kagi:tenants:write")
 	productsJSON := toJSON(t, products)
 	for version, status := range []string{"provisioning", "active"} {
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
-		k.callAPI(t, platformToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
+		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
 	}
 	var app struct {
 		ClientID     string `json:"client_id"`
 		ClientSecret string `json:"client_secret"`
 	}
+	platformToken := k.issueToken(t, k.platform.String()+".admin", kagiPlatformToken, "kagi:tenants:write")
 	k.callAPI(t, platformToken, http.MethodPost, "/v1/tenants/"+tenant.String()+"/admin-apps", `{"name":"first admin"}`,
 		http.StatusCreated, &app)
 	tenantToken := k.issueToken(t, app.ClientID, app.ClientSecret,
