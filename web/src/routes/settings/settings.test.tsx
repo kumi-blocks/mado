@@ -19,20 +19,20 @@ function answerSecurity(method: string, path: string) {
   return undefined;
 }
 
+function stubRecovery(body: object) {
+  return stubFetch(({method, path}) => {
+    if (path === "/api/kagi/v1/recovery" && method === "GET") return {body};
+    if (path === "/api/kagi/v1/recovery/cancel") return {status: 204};
+    return answerSecurity(method, path);
+  });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("the recovery of the organization", () => {
   const operations = ["kagi.getRecovery", "kagi.saveRecoveryContact", "kagi.cancelRecovery"];
-
-  function stubRecovery(body: object) {
-    return stubFetch(({method, path}) => {
-      if (path === "/api/kagi/v1/recovery" && method === "GET") return {body};
-      if (path === "/api/kagi/v1/recovery/cancel") return {status: 204};
-      return answerSecurity(method, path);
-    });
-  }
 
   it("asks the only administrator for a contact on every page", async () => {
     stubRecovery({available: true, admins: 1, needs_setup: true});
