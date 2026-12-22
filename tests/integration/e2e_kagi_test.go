@@ -38,6 +38,7 @@ const (
 	kagiPlatformToken = "platform-admin-secret-for-the-e2e"
 	kagiKanriToken    = "kanri-secret-for-the-e2e"
 	kagiRootUser      = "root"
+	kagiRootEmail     = "root@example.com"
 	kagiRootPassword  = "correct horse battery staple"
 	mailpitImage      = "axllent/mailpit:v1.27"
 )
@@ -151,7 +152,7 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"KAGI_PASSWORD_RESET_FROM_ADDRESS=no-reply@kumi.test",
 		"trustedProxies=127.0.0.1,::1",
 		"KAGI_BOOTSTRAP_ADMIN_USERNAME="+kagiRootUser,
-		"KAGI_BOOTSTRAP_ADMIN_EMAIL=root@example.com",
+		"KAGI_BOOTSTRAP_ADMIN_EMAIL="+kagiRootEmail,
 		"KAGI_BOOTSTRAP_ADMIN_PASSWORD="+kagiRootPassword,
 		"AUTH_ISSUER="+k.url,
 		"TENANCY_TENANT_ID="+k.platform.String(),
@@ -218,10 +219,16 @@ func startMailpit(ctx context.Context, t *testing.T) (*url.URL, string) {
 	return &url.URL{Host: net.JoinHostPort(host, smtpPort.Port())}, "http://" + net.JoinHostPort(host, apiPort.Port())
 }
 
-// readResetLink waits for the reset email to the address and answers the console link of its text part.
+// readResetLink waits for the reset email to the address and answers its console link.
 func (k *realKagi) readResetLink(t *testing.T, to, consoleOrigin string) string {
 	t.Helper()
-	prefix := consoleOrigin + "/reset-password#token="
+	return k.readEmailLink(t, to, consoleOrigin+"/reset-password#token=")
+}
+
+// readEmailLink waits for an email to the address with a link of the prefix, in its text and in its HTML, and answers
+// the link of the newest one.
+func (k *realKagi) readEmailLink(t *testing.T, to, prefix string) string {
+	t.Helper()
 	deadline := time.Now().Add(time.Minute)
 	for {
 		var found struct {
@@ -230,20 +237,18 @@ func (k *realKagi) readResetLink(t *testing.T, to, consoleOrigin string) string 
 			} `json:"messages"`
 		}
 		readMailpit(t, k.mailAPI+"/api/v1/search?query="+url.QueryEscape("to:"+to), &found)
-		if len(found.Messages) > 0 {
-			var msg struct {
+		for _, message := range found.Messages {
+			var content struct {
 				Text string `json:"Text"`
 				HTML string `json:"HTML"`
 			}
-			readMailpit(t, k.mailAPI+"/api/v1/message/"+found.Messages[0].ID, &msg)
-			_, token, ok := strings.Cut(msg.Text, prefix)
-			if !ok || !strings.Contains(msg.HTML, prefix) {
-				t.Fatalf("the reset email has no console link: %+v", msg)
+			readMailpit(t, k.mailAPI+"/api/v1/message/"+message.ID, &content)
+			if _, token, ok := strings.Cut(content.Text, prefix); ok && strings.Contains(content.HTML, prefix) {
+				return prefix + strings.Fields(token)[0]
 			}
-			return prefix + strings.Fields(token)[0]
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("no reset email to %s", to)
+			t.Fatalf("no email to %s with a link to %s", to, prefix)
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
@@ -322,10 +327,9 @@ type kagiPerson struct {
 func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 
 // provisionTenant does what the Kanri does for a new tenant, with the Kanri's own app, the only one that may apply the
-// state of a tenant. Then it gives it a first admin who may use every product
-// the console shows, without a password: Kagi answers a temporary one, which the first sign-in changes. The tenant
-// lets its people reset a forgotten password. It also answers the token of the tenant's admin app.
-func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string, admin kagiPerson, scopes []string) (string, string) {
+// state of a tenant. The tenant lets its people reset a forgotten password. It answers the token of the tenant's admin
+// app.
+func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string) string {
 	t.Helper()
 	kanriToken := k.issueToken(t, k.platform.String()+".kanri", kagiKanriToken, "kagi:tenants:write")
 	productsJSON := toJSON(t, products)
@@ -333,9 +337,16 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
 		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
 	}
-	tenantToken := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant),
+	token := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant),
 		"kagi:users:read kagi:users:write kagi:policies:read kagi:policies:write kagi:idps:read kagi:idps:write")
-	k.callAPI(t, tenantToken, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
+	k.callAPI(t, token, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
+	return token
+}
+
+// createAdmin adds an admin who may use every product the console shows with the tenant's own app, without a password:
+// Kagi answers a temporary one, which the first sign-in changes.
+func (k *realKagi) createAdmin(t *testing.T, tenantToken string, admin kagiPerson, scopes []string) string {
+	t.Helper()
 	person := toJSON(t, map[string]any{"username": admin.username, "display_name": admin.name,
 		"email": admin.readEmail(), "profiles": []string{"tenant-admin"}, "scopes": scopes})
 	var created struct {
@@ -345,7 +356,7 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 	if created.TemporaryPassword == "" {
 		t.Fatal("Kagi created the admin without a temporary password")
 	}
-	return created.TemporaryPassword, tenantToken
+	return created.TemporaryPassword
 }
 
 // seedAdminSecret writes a secret of the test in the app Kagi provisions each tenant with, straight in the engine's
@@ -464,7 +475,7 @@ func checkReversal(t *testing.T, b *e2eBrowser, madoURL string, products *e2ePro
 func signInOperator(t *testing.T, b *e2eBrowser) (string, *totpCodes) {
 	t.Helper()
 	password := kagiRootPassword
-	b.fill(t, "#email", "root@example.com")
+	b.fill(t, "#email", kagiRootEmail)
 	b.clickButton(t, "Continue")
 	b.fill(t, "#password", password)
 	b.clickButton(t, "Sign in")
@@ -498,7 +509,7 @@ func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2e
 	b.clickDialogButton(t, "Create plan")
 	b.waitPathPrefix(t, madoURL+"/sign-in?return_to=%2Fops%2Fplans&step_up=true")
 	b.shot(t, "16-step-up")
-	b.signIn(t, "root@example.com", password, codes)
+	b.signIn(t, kagiRootEmail, password, codes)
 	b.waitPathPrefix(t, madoURL+"/ops/plans")
 	if name := b.readValue(t, "#plan-name"); name != "E2E plan" || len(products.readPlans()) != 0 {
 		t.Fatalf("after the step-up the form has %q and Kanri has %v", name, products.readPlans())

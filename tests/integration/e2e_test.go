@@ -42,8 +42,8 @@ var e2eAdminScopes = []string{"kura:ledgers:read", "kura:accounts:read", "kura:a
 
 // TestTheConsoleInABrowserAgainstKagi is the e2e of the console (ADR 24, section 10, and ADR 30): the real Kagi,
 // built from its repository, signs the customer admin in on the console's own screen through its sign-in API, with
-// the temporary password changed at the first sign-in and a TOTP enrolled on the spot; the admin manages the team and
-// the apps in the real Kagi through the console, posts a Kura transaction, creates a Nagare subscription and turns
+// the invitation a platform operator sent from the console and Kagi emailed (ADR 42), a password chosen by the link and
+// a TOTP enrolled on the spot; the admin manages the team and the apps in the real Kagi through the console, posts a Kura transaction, creates a Nagare subscription and turns
 // Nagare off (ADR 41), and signs out, which revokes the session. The admin then builds a tenant profile in the console's editor and gives it to a
 // person, who sees only its pages (ADR 26, part A). Signed out, the admin resets the password with the link Kagi emails
 // to an SMTP test server (ADR 30 phase B), then turns the organization's second factor off, after which the sign-in
@@ -66,7 +66,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 
 	tenant := ids.NewV7()
 	admin := kagiPerson{username: "ana", name: "Ana Admin"}
-	temporary, _ := k.provisionTenant(t, tenant, []string{"kura", "nagare"}, admin, e2eAdminScopes)
+	tenantToken := k.provisionTenant(t, tenant, []string{"kura", "nagare"})
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 
 	b := startBrowser(ctx, t)
@@ -75,18 +75,26 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	bruno := kagiPerson{username: "bruno", name: "Bruno"}
 	brunoPassword := "Bruno-" + ids.NewV7().String()[:18]
 
-	t.Run("the admin changes the temporary password and enrolls the second factor on the console's screen", func(t *testing.T) {
+	var operatorPassword string
+	var operatorCodes *totpCodes
+
+	t.Run("the platform operator invites the first admin of the customer and sees no link", func(t *testing.T) {
 		b.open(t, madoURL+"/")
 		b.waitPathPrefix(t, madoURL+"/sign-in")
 		b.shot(t, "01-console-sign-in")
+		operatorPassword, operatorCodes = signInOperator(t, b)
+		inviteFirstAdmin(t, b, madoURL, tenant, admin)
+		b.signOut(t)
+		b.waitText(t, "Sign in to the Kumi console")
+	})
+
+	t.Run("the invited admin chooses a password with the emailed link and enrolls the second factor", func(t *testing.T) {
+		acceptInvitation(t, b, k, madoURL, admin, password)
+		k.grantScopes(t, tenantToken, admin, e2eAdminScopes)
 		b.fill(t, "#email", admin.readEmail())
 		b.clickButton(t, "Continue")
-		b.fill(t, "#password", temporary)
+		b.fill(t, "#password", password)
 		b.clickButton(t, "Sign in")
-		b.fill(t, "#new-password", password)
-		b.fill(t, "#confirm-password", password)
-		b.shot(t, "02-password-change")
-		b.clickButton(t, "Change password")
 		b.clickButton(t, "Show the QR code")
 		codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
 		b.shot(t, "03-mfa-setup")
@@ -245,7 +253,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	t.Run("the platform operator creates a plan and publishes its first version", func(t *testing.T) {
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
-		operatorPassword, operatorCodes := signInOperator(t, b)
+		b.signIn(t, kagiRootEmail, operatorPassword, operatorCodes)
 		checkPlanVersion(t, b, madoURL, products, operatorPassword, operatorCodes)
 	})
 }

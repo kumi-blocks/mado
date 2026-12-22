@@ -54,7 +54,8 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 	k := startKagi(ctx, t, source, madoURL+"/bff/callback", madoURL+"/bff/jwks")
 	products := startE2EProducts(t, k.url, []string{"kura"})
 	admin := kagiPerson{username: "root", name: "Root Admin"}
-	temporary, token := k.provisionTenant(t, ids.NewV7(), []string{"kura"}, admin, e2eAdminScopes)
+	token := k.provisionTenant(t, ids.NewV7(), []string{"kura"})
+	temporary := k.createAdmin(t, token, admin, e2eAdminScopes)
 	provider := startTestIDP(t)
 	federate(t, k, token, provider)
 	ana := kagiPerson{username: "ana", name: "Ana"}

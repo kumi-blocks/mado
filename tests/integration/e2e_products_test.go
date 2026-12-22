@@ -286,6 +286,9 @@ func (p *e2eProducts) routePlans(mux *http.ServeMux) {
 		writeJSON(w, http.StatusOK, map[string]any{"products": []map[string]any{{"name": "kura"}},
 			"extensions": []map[string]any{{"name": "kiroku"}, {"name": "nagare"}}})
 	})
+	mux.HandleFunc("GET /kanri/v1/tenants", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"tenants": []any{}})
+	})
 	mux.HandleFunc("GET /kanri/v1/plans", p.listPlans)
 	mux.HandleFunc("POST /kanri/v1/plans", p.createPlan)
 	mux.HandleFunc("GET /kanri/v1/plans/{plan_id}", p.getPlan)
