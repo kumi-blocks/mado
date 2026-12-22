@@ -70,7 +70,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 	password := "Acme-" + ids.NewV7().String()[:18]
 	codes := &totpCodes{}
 
-	t.Run("the admin signs in by password under the provider and cannot require SSO without an emergency access", func(t *testing.T) {
+	b.step(t, "the admin signs in by password under the provider and cannot require SSO without an emergency access", func(t *testing.T) {
 		b.open(t, madoURL+"/")
 		b.waitPathPrefix(t, madoURL+"/sign-in")
 		b.fill(t, "#email", admin.readEmail())
@@ -93,7 +93,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.waitText(t, "Sign in to the Kumi console")
 	})
 
-	t.Run("an invited person signs in through the provider and enrolls the second factor", func(t *testing.T) {
+	b.step(t, "an invited person signs in through the provider and enrolls the second factor", func(t *testing.T) {
 		provider.signInAs("sub-ana", ana.readEmail())
 		b.fill(t, "#email", ana.readEmail())
 		b.clickButton(t, "Continue")
@@ -117,7 +117,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.waitText(t, "Sign in to the Kumi console")
 	})
 
-	t.Run("a person nobody invited sees the refusal", func(t *testing.T) {
+	b.step(t, "a person nobody invited sees the refusal", func(t *testing.T) {
 		provider.signInAs("sub-bia", "bia@acme.test")
 		b.fill(t, "#email", "bia@acme.test")
 		b.clickButton(t, "Continue")
@@ -127,7 +127,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.shot(t, "33-sso-refused")
 	})
 
-	t.Run("the admin sees the link of the person to the provider", func(t *testing.T) {
+	b.step(t, "the admin sees the link of the person to the provider", func(t *testing.T) {
 		b.signIn(t, admin.readEmail(), password, codes)
 		b.waitText(t, "Contracted")
 		b.clickLink(t, "Team")
@@ -136,7 +136,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.shot(t, "34-sso-person-links")
 	})
 
-	t.Run("the emergency access signs in by password with the second factor while SSO is required", func(t *testing.T) {
+	b.step(t, "the emergency access signs in by password with the second factor while SSO is required", func(t *testing.T) {
 		requireSSO(t, b, admin)
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")

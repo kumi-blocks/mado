@@ -78,7 +78,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 	var operatorPassword string
 	var operatorCodes *totpCodes
 
-	t.Run("the platform operator invites the first admin of the customer and sees no link", func(t *testing.T) {
+	b.step(t, "the platform operator invites the first admin of the customer and sees no link", func(t *testing.T) {
 		b.open(t, madoURL+"/")
 		b.waitPathPrefix(t, madoURL+"/sign-in")
 		b.shot(t, "01-console-sign-in")
@@ -88,7 +88,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.waitText(t, "Sign in to the Kumi console")
 	})
 
-	t.Run("the invited admin chooses a password with the emailed link and enrolls the second factor", func(t *testing.T) {
+	b.step(t, "the invited admin chooses a password with the emailed link and enrolls the second factor", func(t *testing.T) {
 		acceptInvitation(t, b, k, madoURL, admin, password)
 		k.grantScopes(t, tenantToken, admin, e2eAdminScopes)
 		b.fill(t, "#email", admin.readEmail())
@@ -113,7 +113,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		}
 	})
 
-	t.Run("the admin manages the team and the apps in Kagi", func(t *testing.T) {
+	b.step(t, "the admin manages the team and the apps in Kagi", func(t *testing.T) {
 		b.clickLink(t, "Team")
 		b.waitText(t, admin.username)
 		b.clickButton(t, "Add person")
@@ -122,7 +122,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.fill(t, "#email", bruno.readEmail())
 		b.fill(t, "#password", brunoPassword)
 		b.clickDialogButton(t, "Add person")
-		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="bruno"]`, chromedp.BySearch))
+		b.waitRow(t, bruno.username)
 		b.shot(t, "06-team")
 
 		b.clickLink(t, "Apps")
@@ -135,19 +135,13 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		}
 		b.shot(t, "07-app-secret")
 		b.clickDialogButton(t, "Close")
-		b.run(t, chromedp.WaitVisible(`//td[normalize-space()="billing"]`, chromedp.BySearch))
+		b.waitRow(t, "billing")
 	})
 
-	t.Run("the admin posts a Kura transaction", func(t *testing.T) {
+	b.step(t, "the admin posts a Kura transaction", func(t *testing.T) {
 		b.clickLink(t, "Ledgers")
 		b.clickLink(t, "Main")
 		b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)
-		if !strings.Contains(b.readText(t), "Signed in with a second factor") {
-			b.clickButton(t, "Sign in with a second factor to post")
-			b.signIn(t, admin.readEmail(), password, codes)
-			b.waitPathPrefix(t, madoURL+"/ledger/")
-			b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)
-		}
 		b.clickButton(t, "New transaction")
 		b.fill(t, "#tx-description", "Top up")
 		b.pick(t, "leg-0-account", "Cash (@cash)")
@@ -164,15 +158,15 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		checkPostedTransaction(t, products)
 	})
 
-	t.Run("the admin reverses the transaction", func(t *testing.T) {
+	b.step(t, "the admin reverses the transaction", func(t *testing.T) {
 		checkReversal(t, b, madoURL, products)
 	})
 
-	t.Run("the admin adds a Nagare webhook", func(t *testing.T) {
+	b.step(t, "the admin adds a Nagare webhook", func(t *testing.T) {
 		b.clickLink(t, "Webhooks")
 		b.clickButton(t, "Add webhook")
 		b.fill(t, "#subscription-url", "https://hooks.example.com/kumi")
-		b.click(t, `//button[@role="checkbox" and @aria-label="kura.transaction.posted"]`)
+		b.clickCheckbox(t, "kura.transaction.posted")
 		b.clickDialogButton(t, "Add webhook")
 		b.waitText(t, "Signing secret")
 		if secret := b.readValue(t, `input[aria-label="Signing secret"]`); secret != "whsec_e2e" {
@@ -186,7 +180,7 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		}
 	})
 
-	t.Run("the admin turns Nagare off, which takes two minutes", func(t *testing.T) {
+	b.step(t, "the admin turns Nagare off, which takes two minutes", func(t *testing.T) {
 		b.clickLink(t, "Extensions")
 		b.clickButton(t, "Turn off Nagare")
 		b.waitText(t, "Your webhooks and their secrets are kept.")
@@ -197,20 +191,20 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.waitText(t, "Turn on Nagare")
 	})
 
-	t.Run("the admin uploads the organization's logo in Settings > Brand and the sidebar shows it", func(t *testing.T) {
+	b.step(t, "the admin uploads the organization's logo in Settings > Brand and the sidebar shows it", func(t *testing.T) {
 		checkBrandLogo(t, b)
 	})
 
-	t.Run("the admin claims the organization's email domain in Settings > Security and gets its TXT record", func(t *testing.T) {
+	b.step(t, "the admin claims the organization's email domain in Settings > Security and gets its TXT record", func(t *testing.T) {
 		checkEmailDomain(t, b)
 	})
 
-	t.Run("the admin builds a tenant profile in the editor and gives it to a person", func(t *testing.T) {
+	b.step(t, "the admin builds a tenant profile in the editor and gives it to a person", func(t *testing.T) {
 		b.clickLink(t, "Profiles")
 		b.waitText(t, "tenant-admin")
 		b.clickLink(t, "New profile")
 		b.fill(t, "#profile-name", "ledger-readers")
-		b.click(t, `//button[@role="checkbox" and @aria-label="kura:ledgers:read"]`)
+		b.clickCheckbox(t, "kura:ledgers:read")
 		b.waitText(t, "Ledgers")
 		b.shot(t, "11-profile-editor")
 		b.clickButton(t, "Create")
@@ -223,11 +217,11 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.click(t, `//*[@role="option" and contains(normalize-space(), "ledger-readers")]`)
 		b.run(t, chromedp.KeyEvent(kb.Escape))
 		b.clickButton(t, "Save")
-		b.waitText(t, "kura:ledgers:read")
+		b.run(t, chromedp.WaitVisible(`//li/code[normalize-space()="kura:ledgers:read"]`, chromedp.BySearch))
 		b.shot(t, "12-person-with-profile")
 	})
 
-	t.Run("the admin signs out and the session is gone", func(t *testing.T) {
+	b.step(t, "the admin signs out and the session is gone", func(t *testing.T) {
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
 		if location := b.readLocation(t); location != madoURL+"/sign-in" {
@@ -238,19 +232,19 @@ func TestTheConsoleInABrowserAgainstKagi(t *testing.T) {
 		b.shot(t, "11-signed-out")
 	})
 
-	t.Run("the person with the tenant profile sees only its pages", func(t *testing.T) {
+	b.step(t, "the person with the tenant profile sees only its pages", func(t *testing.T) {
 		checkProfileMenu(t, b, madoURL, bruno, brunoPassword)
 	})
 
-	t.Run("the admin resets a forgotten password with the emailed link and signs in with the new one", func(t *testing.T) {
+	b.step(t, "the admin resets a forgotten password with the emailed link and signs in with the new one", func(t *testing.T) {
 		password = checkPasswordReset(t, b, k, madoURL, admin, password, codes)
 	})
 
-	t.Run("with the second factor off the sign-in asks no code and money asks no step-up", func(t *testing.T) {
+	b.step(t, "with the second factor off the sign-in asks no code and money asks no step-up", func(t *testing.T) {
 		checkSecondFactorOff(t, b, madoURL, admin.readEmail(), password, products)
 	})
 
-	t.Run("the platform operator creates a plan and publishes its first version", func(t *testing.T) {
+	b.step(t, "the platform operator creates a plan and publishes its first version", func(t *testing.T) {
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
 		b.signIn(t, kagiRootEmail, operatorPassword, operatorCodes)
@@ -273,7 +267,7 @@ func checkPasswordReset(t *testing.T, b *e2eBrowser, k *realKagi, madoURL string
 	b.open(t, k.readResetLink(t, admin.readEmail(), madoURL))
 	b.waitText(t, "Choose a new password")
 	if location := b.readLocation(t); location != madoURL+"/reset-password" {
-		t.Errorf("the token stayed in the address: %s", location)
+		t.Error("the token stayed in the address of the reset page")
 	}
 	b.fill(t, "#new-password", password)
 	b.fill(t, "#confirm-password", password)
@@ -419,7 +413,9 @@ func checkSecondFactorOff(t *testing.T, b *e2eBrowser, madoURL, email, password 
 	b.clickButton(t, "Continue")
 	b.fill(t, "#password", password)
 	b.clickButton(t, "Sign in")
+	b.clickButton(t, "Account menu")
 	b.waitText(t, "The organization signs in without a second factor")
+	b.run(t, chromedp.KeyEvent(kb.Escape))
 	b.clickLink(t, "Ledgers")
 	b.clickLink(t, "Main")
 	b.click(t, `//*[@role="tab" and normalize-space()="Transactions"]`)

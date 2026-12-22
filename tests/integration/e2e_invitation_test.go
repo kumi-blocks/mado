@@ -26,7 +26,7 @@ func inviteFirstAdmin(t *testing.T, b *e2eBrowser, madoURL string, tenant ids.UU
 	b.shot(t, "01b-invitation-sent")
 	invitations := b.fetchText(t, "/api/kagi/v1/tenants/"+tenant.String()+"/invitations")
 	if !strings.Contains(invitations, admin.readEmail()) || strings.Contains(invitations, "token") || strings.Contains(invitations, "password") {
-		t.Errorf("the operator reads the invitations as %s", invitations)
+		t.Error("the operator reads the invitations without the invited email, or with a token or a password")
 	}
 }
 
@@ -38,7 +38,7 @@ func acceptInvitation(t *testing.T, b *e2eBrowser, k *realKagi, madoURL string, 
 	b.open(t, link)
 	b.waitText(t, "Welcome to the Kumi console")
 	if location := b.readLocation(t); location != madoURL+"/accept-invitation" {
-		t.Errorf("the token stayed in the address: %s", location)
+		t.Error("the token stayed in the address of the invitation page")
 	}
 	b.fill(t, "#new-password", password)
 	b.fill(t, "#confirm-password", password)

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,14 +24,26 @@ import (
 const (
 	browserImage   = "chromedp/headless-shell@sha256:4e0b5aa7371da0f37d5aec4287254ee074753ad220a25206332a11459ae2e0b0"
 	pageTimeout    = 45 * time.Second
+	clickTimeout   = 30 * time.Second
+	captureTimeout = 15 * time.Second
 	screenshotsEnv = "MADO_E2E_SCREENSHOTS"
 )
 
 // e2eBrowser is Chromium in a container on the host's network, so the console and Kagi are both on localhost, a
 // secure context where the console's __Host- cookie works over http.
 type e2eBrowser struct {
-	ctx   context.Context
-	shots string
+	ctx        context.Context
+	shots      string
+	mu         sync.Mutex
+	exceptions []string
+}
+
+func (b *e2eBrowser) recordException(event any) {
+	if thrown, ok := event.(*runtime.EventExceptionThrown); ok {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.exceptions = append(b.exceptions, thrown.ExceptionDetails.Error())
+	}
 }
 
 func startBrowser(ctx context.Context, t *testing.T) *e2eBrowser {
@@ -57,6 +70,7 @@ func startBrowser(ctx context.Context, t *testing.T) *e2eBrowser {
 	browserCtx, cancelBrowser := chromedp.NewContext(allocCtx)
 	t.Cleanup(cancelBrowser)
 	b := &e2eBrowser{ctx: browserCtx, shots: os.Getenv(screenshotsEnv)}
+	chromedp.ListenTarget(browserCtx, b.recordException)
 	if err = chromedp.Run(browserCtx, chromedp.EmulateViewport(1280, 900)); err != nil {
 		t.Fatal(err)
 	}
@@ -86,11 +100,71 @@ func (b *e2eBrowser) run(t *testing.T, actions ...chromedp.Action) {
 	ctx, cancel := context.WithTimeout(b.ctx, pageTimeout)
 	defer cancel()
 	if err := chromedp.Run(ctx, actions...); err != nil {
-		var location, text string
-		_ = chromedp.Run(b.ctx, chromedp.Location(&location), chromedp.Evaluate(`document.body ? document.body.innerText : ""`, &text))
-		b.shot(t, "failure")
-		t.Fatalf("%v at %s:\n%s", err, location, tail(text, 1500))
+		page := b.readRedacted()
+		t.Fatalf("%v at %s:\n%s", err, page.Location, tail(page.Text, 1500))
 	}
+}
+
+// step runs one step of the walk. Each step goes on from where the last one left the browser, so the first that fails
+// ends the test, with the page it stopped at saved.
+func (b *e2eBrowser) step(t *testing.T, name string, walk func(t *testing.T)) {
+	t.Helper()
+	passed := t.Run(name, func(t *testing.T) {
+		defer func() {
+			if t.Failed() {
+				b.saveFailure(t)
+			}
+		}()
+		walk(t)
+	})
+	if !passed {
+		t.FailNow()
+	}
+}
+
+// saveFailure keeps the screenshot and the HTML of the page the step failed at, without its secrets.
+func (b *e2eBrowser) saveFailure(t *testing.T) {
+	t.Helper()
+	b.mu.Lock()
+	t.Logf("exceptions of the page: %q", b.exceptions)
+	b.mu.Unlock()
+	if b.shots == "" {
+		return
+	}
+	name := "failure-" + strings.NewReplacer("/", "-", ">", "").Replace(t.Name())
+	b.capture(t, name, func(png *[]byte) chromedp.Action { return chromedp.FullScreenshot(png, 100) })
+	if html := b.readRedacted().HTML; html != "" {
+		writeTestFile(t, filepath.Join(b.shots, name+".html"), []byte(html))
+	}
+}
+
+type redactedPage struct {
+	Location string `json:"location"`
+	Text     string `json:"text"`
+	HTML     string `json:"html"`
+}
+
+// secretsCSS hides what a screenshot must not show, since CI publishes the ones of a failure: passwords, one-time
+// secrets, codes, the TOTP seed and its QR code.
+const secretsCSS = `input[type="password"], input[readonly], #passcode, #recovery-code, [data-slot="input-otp-slot"],
+	ol[aria-label="Recovery codes"], svg:has(> title) { visibility: hidden !important; }`
+
+// readRedacted answers the page without the query and fragment of its address and without the secrets secretsCSS hides.
+func (b *e2eBrowser) readRedacted() redactedPage {
+	ctx, cancel := context.WithTimeout(b.ctx, captureTimeout)
+	defer cancel()
+	var page redactedPage
+	_ = chromedp.Run(ctx, chromedp.Evaluate(`(() => {
+		const inputs = [...document.querySelectorAll('input[type="password"], input[readonly], #passcode, #recovery-code')];
+		const codes = [...document.querySelectorAll('ol[aria-label="Recovery codes"] li')];
+		const secrets = [...inputs.map((e) => e.value), ...codes.map((e) => e.textContent)].filter((s) => s.length > 3);
+		const redact = (s) => secrets.reduce((left, secret) => left.replaceAll(secret, "[redacted]"), s);
+		const copy = document.documentElement.cloneNode(true);
+		copy.querySelectorAll('script, svg:has(> title), [data-slot="input-otp-slot"]').forEach((e) => e.remove());
+		copy.querySelectorAll("input").forEach((e) => e.removeAttribute("value"));
+		return {location: location.origin + location.pathname, text: redact(document.body?.innerText ?? ""), html: redact(copy.outerHTML)};
+	})()`, &page))
+	return page
 }
 
 func (b *e2eBrowser) open(t *testing.T, target string) {
@@ -98,13 +172,29 @@ func (b *e2eBrowser) open(t *testing.T, target string) {
 	b.run(t, chromedp.Navigate(target))
 }
 
+// shot captures what the window shows. A capture of the whole page lays it out without its scrollbar, which moves the
+// next thing to click in the middle of the click, so only a failure, with nothing left to click, takes one.
 func (b *e2eBrowser) shot(t *testing.T, name string) {
+	t.Helper()
+	b.capture(t, name, func(png *[]byte) chromedp.Action { return chromedp.CaptureScreenshot(png) })
+}
+
+func (b *e2eBrowser) capture(t *testing.T, name string, take func(png *[]byte) chromedp.Action) {
 	t.Helper()
 	if b.shots == "" {
 		return
 	}
+	ctx, cancel := context.WithTimeout(b.ctx, captureTimeout)
+	defer cancel()
+	hide := fmt.Sprintf(`{
+		const style = document.createElement("style");
+		style.id = "e2e-secrets";
+		style.textContent = %q;
+		document.head.append(style);
+	}`, secretsCSS)
 	var png []byte
-	if err := chromedp.Run(b.ctx, chromedp.FullScreenshot(&png, 90)); err != nil {
+	if err := chromedp.Run(ctx, chromedp.Evaluate(hide, nil), take(&png),
+		chromedp.Evaluate(`document.getElementById("e2e-secrets")?.remove()`, nil)); err != nil {
 		t.Logf("screenshot %s: %v", name, err)
 		return
 	}
@@ -191,16 +281,27 @@ func (b *e2eBrowser) waitPathPrefix(t *testing.T, prefix string) {
 			return
 		}
 		if time.Now().After(deadline) {
-			b.shot(t, "failure")
 			t.Fatalf("still at %s, want %s", location, prefix)
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
 }
 
-func (b *e2eBrowser) clickButton(t *testing.T, label string) {
+// clickButton clicks the button by its name: its text or, on a button with only an icon, its label.
+func (b *e2eBrowser) clickButton(t *testing.T, name string) {
 	t.Helper()
-	b.click(t, fmt.Sprintf(`//button[normalize-space()=%q]`, label))
+	b.click(t, fmt.Sprintf(`//button[normalize-space()=%q or @aria-label=%q]`, name, name))
+}
+
+func (b *e2eBrowser) clickCheckbox(t *testing.T, name string) {
+	t.Helper()
+	b.click(t, fmt.Sprintf(`//*[@role="checkbox" and @aria-label=%q]`, name))
+}
+
+// waitRow waits for the table row whose link has the name.
+func (b *e2eBrowser) waitRow(t *testing.T, name string) {
+	t.Helper()
+	b.run(t, chromedp.WaitVisible(fmt.Sprintf(`//td//a[normalize-space()=%q]`, name), chromedp.BySearch))
 }
 
 // clickDialogButton clicks the button of the open dialog, which repeats the label of the button that opened it.
@@ -214,23 +315,52 @@ func (b *e2eBrowser) clickLink(t *testing.T, label string) {
 	b.click(t, fmt.Sprintf(`//a[normalize-space()=%q]`, label))
 }
 
-// click finds the element anew on every try and clicks its center with the mouse: node ids the browser handed out
-// before a dialog closed go stale.
+// click finds the first element the page shows, anew on every try, and clicks its center with the mouse: node ids the
+// browser handed out before a dialog closed go stale, and closed lists stay in the page, hidden. It waits for the
+// element to be in the same place on two tries, since a menu opens before it is placed.
 func (b *e2eBrowser) click(t *testing.T, xpath string) {
 	t.Helper()
 	locate := fmt.Sprintf(`(() => {
-		const e = document.evaluate(%q, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+		const found = document.evaluate(%q, document, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+		const e = Array.from({length: found.snapshotLength}, (_, i) => found.snapshotItem(i)).find((n) => {
+			const r = n.getBoundingClientRect();
+			return r.width > 0 && r.height > 0;
+		});
 		if (!e) return null;
 		e.scrollIntoView({block: "center"});
 		const r = e.getBoundingClientRect();
-		if (r.width === 0 || r.height === 0) return null;
 		const x = r.x + r.width / 2, y = r.y + r.height / 2;
+		const last = window.e2eClick;
+		window.e2eClick = {e, x, y};
+		if (!last || last.e !== e || last.x !== x || last.y !== y) return null;
 		const hit = document.elementFromPoint(x, y);
-		return hit && (hit === e || e.contains(hit)) ? [x, y] : null;
+		if (!hit || !(hit === e || e.contains(hit))) return null;
+		delete window.e2eClick;
+		return [x, y];
 	})()`, xpath)
-	var at []float64
-	b.run(t, chromedp.Poll(locate, &at, chromedp.WithPollingInterval(100*time.Millisecond)))
+	at := b.waitPoint(t, xpath, locate)
 	b.run(t, chromedp.MouseClickXY(at[0], at[1]))
+	t.Logf("clicked %s at %v", xpath, at)
+}
+
+// waitPoint asks the page for the point of the element until it has one. The page may be replaced between two tries,
+// as after a sign-in, and the next try asks the new one.
+func (b *e2eBrowser) waitPoint(t *testing.T, xpath, locate string) []float64 {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(b.ctx, clickTimeout)
+	defer cancel()
+	for {
+		var at []float64
+		err := chromedp.Run(ctx, chromedp.Evaluate(locate, &at))
+		if len(at) == 2 {
+			return at
+		}
+		if ctx.Err() != nil {
+			page := b.readRedacted()
+			t.Fatalf("nothing to click for %s (%v) at %s:\n%s", xpath, err, page.Location, tail(page.Text, 1500))
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func (b *e2eBrowser) fill(t *testing.T, selector, text string) {

@@ -447,12 +447,14 @@ func toJSON(t *testing.T, v any) string {
 // with its own Idempotency-Key and the console opens it.
 func checkReversal(t *testing.T, b *e2eBrowser, madoURL string, products *e2eProducts) {
 	t.Helper()
-	original := products.readTransactions()[0]
+	before := products.readTransactions()
+	if len(before) != 1 {
+		t.Fatalf("the reversal needs the one transaction posted before, Kura has %v", before)
+	}
+	original := before[0]
 	b.clickButton(t, "Reverse transaction")
 	b.click(t, `//*[@role="alertdialog"]//button[normalize-space()="Reverse transaction"]`)
 	b.waitText(t, "Transaction reversed")
-	b.waitPathPrefix(t, madoURL+"/ledger/transactions/")
-	b.shot(t, "09b-reversal")
 	posted := products.readTransactions()
 	if len(posted) != 2 {
 		t.Fatalf("transactions = %v", posted)
@@ -464,9 +466,8 @@ func checkReversal(t *testing.T, b *e2eBrowser, madoURL string, products *e2ePro
 	if key, _ := reversal["idempotency_key"].(string); key == "" || key == original["idempotency_key"] {
 		t.Errorf("the reversal went with the Idempotency-Key %q", key)
 	}
-	if location := b.readLocation(t); !strings.HasSuffix(location, fmt.Sprint(reversal["id"])) {
-		t.Errorf("after the reversal the browser is at %s", location)
-	}
+	b.waitPathPrefix(t, madoURL+"/ledger/transactions/"+fmt.Sprint(reversal["id"]))
+	b.shot(t, "09b-reversal")
 }
 
 // signInOperator signs the platform's bootstrap admin in on the console's screen for the first time: a password
@@ -558,8 +559,8 @@ func waitAnyText(t *testing.T, b *e2eBrowser, texts ...string) string {
 			}
 		}
 		if time.Now().After(deadline) {
-			b.shot(t, "failure")
-			t.Fatalf("none of %v at %s:\n%s", texts, b.readLocation(t), tail(page, 1500))
+			redacted := b.readRedacted()
+			t.Fatalf("none of %v at %s:\n%s", texts, redacted.Location, tail(redacted.Text, 1500))
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
