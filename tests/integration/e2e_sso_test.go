@@ -56,7 +56,7 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 	products := startE2EProducts(t, k.url, []string{"kura"})
 	admin := kagiPerson{username: "root", name: "Root Admin"}
 	tenant := ids.NewV7()
-	token := k.provisionTenant(t, tenant, []string{"kura"})
+	k.provisionTenant(t, tenant, []string{"kura"})
 	provider := startTestIDP(t)
 	ana := kagiPerson{username: "ana", name: "Ana"}
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
@@ -83,12 +83,10 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 		b.clickButton(t, "Continue to the console")
 		b.waitText(t, "Contracted")
 		federate(t, b, k, provider)
-		k.callAPI(t, token, http.MethodPost, "/v1/users", toJSON(t, map[string]any{"username": ana.username,
-			"display_name": ana.name, "email": ana.readEmail(), "initial_credential": "sso", "profiles": []string{"auditor"}}),
-			http.StatusCreated, nil)
-		k.callAPI(t, token, http.MethodPost, "/v1/users", toJSON(t, map[string]any{"username": "carl",
-			"email": "carl@acme.test", "password": "Carl-" + ids.NewV7().String()[:18], "profiles": []string{"auditor"}}),
-			http.StatusCreated, nil)
+		b.callKagi(t, http.MethodPost, "/v1/users", map[string]any{"username": ana.username, "display_name": ana.name,
+			"email": ana.readEmail(), "initial_credential": "sso", "profiles": []string{"auditor"}}, http.StatusCreated)
+		b.callKagi(t, http.MethodPost, "/v1/users", map[string]any{"username": "carl", "email": "carl@acme.test",
+			"password": "Carl-" + ids.NewV7().String()[:18], "profiles": []string{"auditor"}}, http.StatusCreated)
 		b.signOut(t)
 		b.waitText(t, "Sign in to the Kumi console")
 	})
