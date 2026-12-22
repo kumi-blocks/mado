@@ -57,7 +57,7 @@ func acceptInvitation(t *testing.T, b *e2eBrowser, k *realKagi, madoURL string, 
 }
 
 // grantScopes gives the invited admin the scopes of the products, which the tenant-admin profile does not have, with
-// the tenant's own app.
+// an app of the tenant.
 func (k *realKagi) grantScopes(t *testing.T, tenantToken string, person kagiPerson, scopes []string) {
 	t.Helper()
 	var users struct {

@@ -38,12 +38,11 @@ import (
 )
 
 const (
-	kagiSourceEnv     = "MADO_E2E_KAGI_DIR"
-	kagiPlatformToken = "platform-admin-secret-for-the-e2e"
-	kagiRootUser      = "root"
-	kagiRootEmail     = "root@example.com"
-	kagiRootPassword  = "correct horse battery staple"
-	mailpitImage      = "axllent/mailpit:v1.27"
+	kagiSourceEnv    = "MADO_E2E_KAGI_DIR"
+	kagiRootUser     = "root"
+	kagiRootEmail    = "root@example.com"
+	kagiRootPassword = "correct horse battery staple"
+	mailpitImage     = "axllent/mailpit:v1.27"
 )
 
 type realKagi struct {
@@ -147,7 +146,6 @@ func startKagi(ctx context.Context, t *testing.T, source, consoleRedirect, conso
 		"DATABASE_APP_ROLE="+pgtest.AppRole,
 		"DATABASE_SCHEMA=kumi",
 		"KAFKA_BROKERS="+strings.Join(broker.Seeds, ","),
-		"KAGI_PLATFORM_ADMIN_SECRET="+kagiPlatformToken,
 		"KAGI_SERVICES=kanri="+kanriJWKS,
 		"KAGI_CONSOLE_REDIRECT_URIS="+consoleRedirect,
 		"KAGI_CONSOLE_JWKS_URI="+consoleJWKS,
@@ -376,8 +374,7 @@ type kagiPerson struct {
 func (p kagiPerson) readEmail() string { return p.username + "@acme.test" }
 
 // provisionTenant does what the Kanri does for a new tenant, with the Kanri's own app, the only one that may apply the
-// state of a tenant. The tenant lets its people reset a forgotten password. It answers the token of the tenant's admin
-// app.
+// state of a tenant. The tenant lets its people reset a forgotten password. It answers the token of an app of the tenant.
 func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []string) string {
 	t.Helper()
 	kanriToken := k.issueKanriToken(t)
@@ -386,21 +383,32 @@ func (k *realKagi) provisionTenant(t *testing.T, tenant ids.UUID, products []str
 		body := fmt.Sprintf(`{"status":%q,"products":%s,"version":%d}`, status, productsJSON, version+1)
 		k.callAPI(t, kanriToken, http.MethodPut, "/v1/tenants/"+tenant.String(), body, http.StatusOK, nil)
 	}
-	token := k.issueToken(t, tenant.String()+".admin", k.seedAdminSecret(t, tenant),
-		"kagi:users:read", "kagi:users:write", "kagi:policies:write")
+	clientID, secret := k.seedApp(t, tenant, append([]string{"kagi:users:read", "kagi:users:write", "kagi:policies:write"}, e2eAdminScopes...))
+	token := k.issueToken(t, clientID, secret, "kagi:users:read", "kagi:users:write", "kagi:policies:write")
 	k.callAPI(t, token, http.MethodPut, "/v1/password-recovery", `{"enabled":true}`, http.StatusOK, nil)
 	return token
 }
 
-// seedAdminSecret writes a secret of the test in the app Kagi provisions each tenant with, straight in the engine's
-// database: Kagi tells nobody the one it generates.
-func (k *realKagi) seedAdminSecret(t *testing.T, tenant ids.UUID) string {
+// seedApp writes an app of the test straight in the engine's database, as a copy of the tenant's console: a customer's
+// app comes from its admin, who does not exist yet.
+func (k *realKagi) seedApp(t *testing.T, tenant ids.UUID, scopes []string) (clientID, secret string) {
 	t.Helper()
-	secret := ids.NewV7().String()
-	if err := k.casdoor.Exec(t.Context(), fmt.Sprintf("UPDATE application SET client_secret = '%s' WHERE client_id = '%s.admin'", secret, tenant)); err != nil {
+	const appID = "0199aaaa-0000-7000-8000-0000000000e2"
+	clientID, secret = tenant.String()+"."+appID, ids.NewV7().String()
+	items := make([]map[string]string, 0, len(scopes))
+	for _, scope := range scopes {
+		items = append(items, map[string]string{"name": scope, "displayName": scope, "description": scope})
+	}
+	columns := toJSON(t, map[string]string{
+		"name": tenant.String() + "-" + appID, "display_name": "Seeded", "client_id": clientID, "client_secret": secret, "scopes": toJSON(t, items),
+		"tags": `["m2m"]`, "grant_types": `["client_credentials"]`, "redirect_uris": "[]", "providers": "[]", "signin_methods": "[]",
+		"token_attributes": "[]", "federated_credentials": "[]", "token_endpoint_auth_method": "",
+	})
+	if err := k.casdoor.Exec(t.Context(), fmt.Sprintf(`INSERT INTO application SELECT (jsonb_populate_record(a, '%s'::jsonb)).* FROM application a
+		WHERE client_id = '%s.console'`, columns, tenant)); err != nil {
 		t.Fatal(err)
 	}
-	return secret
+	return clientID, secret
 }
 
 func writeKagiKeys(t *testing.T, dir string) string {

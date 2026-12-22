@@ -180,7 +180,7 @@ const auditSeeds: AuditSeed[] = [
   {action: "kagi.signin.succeeded", target: "user", targetId: operators.bruno.id, actor: operators.bruno.id},
   {action: "kagi.user.created", target: "user", targetId: makeId("user:kumi:caio")},
   {action: "kagi.tenant.provisioned", target: "tenant", targetId: tenants.nimbo.id, client: controlPlaneApp.id},
-  {action: "kagi.tenant_admin_app.created", target: "app", targetId: makeId("app:nimbo-admin")},
+  {action: "kagi.operator.confirmed", target: "user", targetId: operators.iara.id},
   {action: "kagi.signing_key.prepublished", target: "signing_key", targetId: ""},
   {action: "kagi.password_policy.updated", target: "login_settings", targetId: "password"},
   {action: "kagi.allowlist.updated", target: "login_settings", targetId: "allowlist"},
