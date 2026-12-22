@@ -53,7 +53,11 @@
       "expired": "Asked on {{asked}}. The link was not used.",
       "accepted": "Asked on {{asked}}. The contact became the administrator.",
       "cancelled": "Asked on {{asked}}. The link no longer works."
-    }
+    },
+    "adminsTitle": "Who else administers this organization",
+    "admins": "{{names}}. If you do not know someone here, turn off their access.",
+    "adminsSeen": "I know them",
+    "adminsReview": "Review the team"
   },
   "mfa": {
     "title": "Second factor",
