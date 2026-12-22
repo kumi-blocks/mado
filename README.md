@@ -8,6 +8,8 @@ Binário do Mado, o console web da Kumi. É por ele que o admin do cliente geren
 - Fazer o login com o Kagi pela `/v1` e guardar refresh token e chave DPoP cifrados no Postgres. O navegador só tem o cookie `__Host-mado`.
 - Repassar para cada produto só as operações que o OpenAPI dele declara, em `/api/<serviço>/*`, com um token por produto.
 - Mostrar o menu pelo que o tenant contratou, pelo que está instalado e pelos escopos da sessão (ADR 32).
+- Dar ao admin do cliente a tela das extensões, onde ele liga e desliga o Kiroku e o Nagare. Com o Nagare desligado, as páginas dele somem do menu. A trilha continua no menu com o Kiroku desligado (ADR 41).
+- Dar ao operador o rascunho, o registro, o cancelamento e o pacote da licença de cada instalação, e ao cliente BYOC a licença dele. No console da própria instalação, a licença vem do Kura (ADR 39).
 - Pedir o segundo fator de novo quando a API do produto pedir, e devolver o formulário preenchido para a pessoa confirmar (ADR 40). O rascunho fica na aba do navegador por até 15 minutos, sem segredos.
 
 O Mado não guarda dado de negócio, não personifica ninguém e não muda nenhum serviço: é mais um cliente da `/v1`. O operador da Kumi nunca vê dado de cliente. A área (plataforma ou cliente) vem do `tid` da sessão.
@@ -41,6 +43,8 @@ Para mexer na SPA com recarga, deixe o `make run` de pé e rode o Vite em outro 
 cd web && bun run dev
 ```
 
+Sem backend, `make web-mock` sobe a SPA com dados falsos na mesma porta. `?persona=` escolhe quem entrou: `tenant` (admin de um cliente do SaaS), `operator`, `byoc` (cliente com instalação própria, no console da Kumi) ou `installation` (o console dentro da instalação dele). `?extensions=kiroku` deixa ligadas só as extensões listadas.
+
 Outros alvos: `make migrate`, `make migrate-status`, `make openapi` (regrava `api/openapi/mado.v1.yaml`) e `make contracts` (copia o OpenAPI de cada produto de `PRODUCTS_DIR`, padrão `..`, para `contracts/`).
 
 ## Testar
@@ -65,7 +69,7 @@ O `kumi-runtime` lê `config/<KUMI_ENV>.env`. Os valores do chart sobrescrevem o
 | `DATABASE_URL` | obrigatória | Postgres das sessões |
 | `MADO_PUBLIC_ORIGIN` | obrigatória | origem do console, como `https://console.<domínio>` |
 | `MADO_KAGI_ISSUER` | obrigatória | issuer OIDC do Kagi |
-| `MADO_UPSTREAM_KAGI_URL`, `MADO_UPSTREAM_KANRI_URL`, `MADO_UPSTREAM_KURA_URL`, `MADO_UPSTREAM_NAGARE_URL`, `MADO_UPSTREAM_KIROKU_URL` | vazio | origem de cada produto. Produto sem URL não está instalado e some do menu |
+| `MADO_UPSTREAM_KAGI_URL`, `MADO_UPSTREAM_KANRI_URL`, `MADO_UPSTREAM_KURA_URL`, `MADO_UPSTREAM_NAGARE_URL`, `MADO_UPSTREAM_KIROKU_URL` | vazio | origem de cada produto. Produto sem URL não está instalado e some do menu. As extensões (Nagare e Kiroku) seguem o ADR 41: a tela delas diz se estão ligadas |
 | `MADO_PLATFORM_TENANT_ID` | vazio | `tid` que abre a área de operação. Vazio no BYOC |
 | `MADO_CONTRACT_SOURCE`, `TENANCY_FEED_FILE` | `kanri`, `/etc/kumi/tenancy/tenants.json` | de onde vem o contratado: o Kanri ou o arquivo do BYOC |
 | `MADO_CLIENT_SIGNING_RING` | `mado-client` | anel da chave do `private_key_jwt` |
@@ -79,6 +83,9 @@ O `kumi-runtime` lê `config/<KUMI_ENV>.env`. Os valores do chart sobrescrevem o
 - [24: Mado, o console web da Kumi](https://github.com/kumi-blocks/architecture/blob/develop/adr/24-mado-console-web.md)
 - [30: Login no console pela API do Kagi](https://github.com/kumi-blocks/architecture/blob/develop/adr/30-login-no-console-pela-api-do-kagi.md)
 - [34: Login no console pelo SSO do tenant](https://github.com/kumi-blocks/architecture/blob/develop/adr/34-login-no-console-pelo-sso-do-tenant.md)
+- [39: Licença emitida, renovada e guardada pelo Kanri](https://github.com/kumi-blocks/architecture/blob/develop/adr/39-licenca-emitida-e-guardada-pelo-kanri.md)
+- [40: MFA recente imposta pela API](https://github.com/kumi-blocks/architecture/blob/develop/adr/40-mfa-recente-imposta-pela-api.md)
+- [41: Nagare e Kiroku são extensões](https://github.com/kumi-blocks/architecture/blob/develop/adr/41-nagare-e-kiroku-sao-extensoes.md)
 - [32: Escopos, profiles e áreas do console](https://github.com/kumi-blocks/architecture/blob/develop/adr/32-escopos-perfis-e-areas-do-console.md)
 - [29: Onboarding das pessoas de um cliente](https://github.com/kumi-blocks/architecture/blob/develop/adr/29-onboarding-das-pessoas-de-um-cliente.md)
 - [26: Profiles do tenant no Kagi e profiles só da plataforma](https://github.com/kumi-blocks/architecture/blob/develop/adr/26-profiles-do-tenant-e-profiles-da-plataforma.md)
