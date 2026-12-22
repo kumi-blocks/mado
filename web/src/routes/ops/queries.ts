@@ -8,6 +8,7 @@ type KagiSchemas = KagiComponents["schemas"];
 
 export type Tenant = components["schemas"]["TenantBody"];
 export type TenantStatus = Tenant["status"];
+export type TenantKind = Tenant["kind"];
 export type Plan = components["schemas"]["PlanBody"];
 export type CloseRequest = components["schemas"]["CloseRequestOutputBody"];
 export type SuspendReason = components["schemas"]["SuspendInputBody"]["reason"];
@@ -35,6 +36,7 @@ export const plansQuery = queryOptions({
 export type PlanDetail = components["schemas"]["PlanDetailOutputBody"];
 export type PlanVersion = components["schemas"]["VersionBody"];
 export type ProductTerms = components["schemas"]["ProductTerms"];
+export type ExtensionTerms = components["schemas"]["ExtensionTerms"];
 export type Meter = components["schemas"]["Meter"];
 export type NewPlan = components["schemas"]["CreatePlanInputBody"];
 export type NewPlanVersion = components["schemas"]["CreateVersionInputBody"];
@@ -110,18 +112,6 @@ export const signingKeysQuery = queryOptions({
 
 export function rotateSigningKey() {
   return readData(kagi.POST("/v1/keys/rotate"));
-}
-
-export type RegistryRecord = components["schemas"]["Record"];
-
-// registryFileQuery answers the tenants.json an installation without the registry topic reads (ADR 13).
-export function registryFileQuery(tenantId: string) {
-  return queryOptions({
-    queryKey: ["kanri", "registry-file", tenantId],
-    queryFn: () =>
-      readData(kanri.GET("/kanri/v1/tenants/{tenant_id}/registry-file", {params: {path: {tenant_id: tenantId}}})),
-    enabled: tenantId !== "",
-  });
 }
 
 export function republishRegistry(idempotencyKey: string) {

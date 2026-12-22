@@ -37,6 +37,11 @@ import {ClientPeoplePage} from "@/routes/ops/ClientPeoplePage";
 import {TenantPage} from "@/routes/ops/TenantPage";
 import {TenantsPage} from "@/routes/ops/TenantsPage";
 import {EntryPage} from "@/routes/audit/EntryPage";
+import {ExtensionGate} from "@/routes/extensions/ExtensionGate";
+import {ExtensionsPage} from "@/routes/extensions/ExtensionsPage";
+import {InstalledLicensePage} from "@/routes/licenses/InstalledLicensePage";
+import {OwnLicensesPage} from "@/routes/licenses/OwnLicensesPage";
+import {LicensesPage} from "@/routes/ops/LicensesPage";
 import {TrailPage} from "@/routes/audit/TrailPage";
 import {PlatformTrailPage} from "@/routes/audit/PlatformTrailPage";
 import {NewProfilePage, ProfilePage} from "@/routes/org/ProfilePage";
@@ -200,17 +205,22 @@ const closeRoute = createRoute({
   path: "/ledger/$ledgerId/closes/$day",
   component: DailyClosePage,
 });
+function NagarePages() {
+  const {t} = useTranslation();
+  return <ExtensionGate name="nagare" title={t("nav.events")} />;
+}
+const nagareRoute = createRoute({getParentRoute: () => consoleRoute, id: "nagare", component: NagarePages});
 const subscriptionsRoute = createRoute({
-  getParentRoute: () => consoleRoute,
+  getParentRoute: () => nagareRoute,
   path: "/events/subscriptions",
   component: SubscriptionsPage,
 });
 const subscriptionRoute = createRoute({
-  getParentRoute: () => consoleRoute,
+  getParentRoute: () => nagareRoute,
   path: "/events/subscriptions/$subscriptionId",
   component: SubscriptionPage,
 });
-const eventsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/events", component: EventsPage});
+const eventsRoute = createRoute({getParentRoute: () => nagareRoute, path: "/events", component: EventsPage});
 
 const tenantsRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/tenants", component: TenantsPage});
 const opsTenantRoute = createRoute({
@@ -232,17 +242,27 @@ const clientPeopleRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
     typeof search.tenant === "string" ? {tenant: search.tenant} : {},
 });
-const registryRoute = createRoute({
-  getParentRoute: () => consoleRoute,
-  path: "/ops/registry",
-  component: RegistryPage,
-  validateSearch: (search: Record<string, unknown>): {tenant?: string} =>
-    typeof search.tenant === "string" ? {tenant: search.tenant} : {},
-});
+const licensesRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/licenses", component: LicensesPage});
+const registryRoute = createRoute({getParentRoute: () => consoleRoute, path: "/ops/registry", component: RegistryPage});
 const signingKeysRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/ops/keys",
   component: SigningKeysPage,
+});
+const extensionsRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/extensions",
+  component: ExtensionsPage,
+});
+const ownLicensesRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/licenses",
+  component: OwnLicensesPage,
+});
+const installedLicenseRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/license",
+  component: InstalledLicensePage,
 });
 const trailRoute = createRoute({getParentRoute: () => consoleRoute, path: "/audit", component: TrailPage});
 const platformTrailRoute = createRoute({
@@ -280,17 +300,19 @@ export const routeTree = rootRoute.addChildren([
     ledgerRouteRoute,
     scheduledRoute,
     closeRoute,
-    subscriptionsRoute,
-    subscriptionRoute,
-    eventsRoute,
+    nagareRoute.addChildren([subscriptionsRoute, subscriptionRoute, eventsRoute]),
     tenantsRoute,
     opsTenantRoute,
     clientPeopleRoute,
     plansRoute,
     planRoute,
     planVersionRoute,
+    licensesRoute,
     registryRoute,
     signingKeysRoute,
+    extensionsRoute,
+    ownLicensesRoute,
+    installedLicenseRoute,
     trailRoute,
     platformTrailRoute,
     entryRoute,

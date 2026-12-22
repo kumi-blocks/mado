@@ -90,10 +90,9 @@ describe("the profile editor's grid", () => {
   });
 
   it("previews the pages a profile opens", () => {
-    expect(previewPages(["kagi:users:read", "kura:ledgers:read"], catalog).map((page) => page.key)).toEqual([
-      "ledgers",
-      "team",
-    ]);
+    expect(
+      previewPages(buildMe([]), ["kagi:users:read", "kura:ledgers:read"], catalog).map((page) => page.key),
+    ).toEqual(["ledgers", "team"]);
   });
 
   it("leaves the baseline every person holds out of what a profile sends", () => {

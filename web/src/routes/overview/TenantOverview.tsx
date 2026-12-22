@@ -10,10 +10,11 @@ import {Amount} from "@/components/data/Amount";
 import {DateTime} from "@/components/data/DateTime";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
-import {canCall, useMe} from "@/api/session";
+import {canCall, isExtensionOff, useMe} from "@/api/session";
 import {readTimeZone} from "@/lib/dates";
 import {formatAmount} from "@/lib/money";
 import {translateAction} from "@/lib/actions";
+import {OwnLicenseNotice} from "./LicenseNotices";
 import {Panel, PanelBody, StatCard} from "./OverviewParts";
 import {
   type OverviewTransaction,
@@ -77,7 +78,7 @@ export function TenantOverview() {
   const readsHolds = canCall(me, "kura.listHolds") && canCall(me, "kura.listAssets");
   const readsUsers = canCall(me, "kagi.listUsers");
   const readsTrail = canCall(me, "kiroku.listEntries");
-  const readsWebhooks = canCall(me, "nagare.listSubscriptions");
+  const readsWebhooks = canCall(me, "nagare.listSubscriptions") && !isExtensionOff(me, "nagare");
 
   const transactions = useQuery({...recentTransactionsQuery, enabled: readsLedger});
   const assets = useQuery({...overviewAssetsQuery, enabled: readsLedger || readsHolds});
@@ -107,6 +108,7 @@ export function TenantOverview() {
 
   return (
     <div className="grid gap-6">
+      <OwnLicenseNotice />
       {showStats && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {readsLedger && (

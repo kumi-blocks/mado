@@ -146,8 +146,8 @@ function EntrySheet({entry, onClose}: {entry: PlatformEntry | null; onClose: () 
   );
 }
 
-// PlatformTrailPage is the platform's audit trail: Kagi's own record of what operators and apps changed, since the
-// platform tenant has no Kiroku (ADR 32, point 1; ADR 25). An entry opens on the side.
+// PlatformTrailPage is Kagi's own record of what operators and apps changed, which it keeps with or without Kiroku
+// (ADR 41). An entry opens on the side.
 export function PlatformTrailPage() {
   const {t} = useTranslation("audit");
   const [opened, setOpened] = useState<PlatformEntry | null>(null);

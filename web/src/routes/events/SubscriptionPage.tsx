@@ -143,7 +143,7 @@ export function SubscriptionPage() {
   const me = useMe();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const {subscriptionId} = useParams({from: "/console/events/subscriptions/$subscriptionId"});
+  const {subscriptionId} = useParams({from: "/console/nagare/events/subscriptions/$subscriptionId"});
   const {data: subscription, error, isPending, refetch} = useQuery(subscriptionQuery(subscriptionId));
   const [secret, setSecret] = useState("");
   const [editing, setEditing] = useState(false);

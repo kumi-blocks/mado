@@ -35,6 +35,13 @@ export function canCall(me: Me, operation: string): boolean {
   return (me.operations ?? []).includes(operation);
 }
 
+export type ExtensionName = "kiroku" | "nagare";
+
+// isExtensionOff says whether the tenant has the extension turned off; Kumi's own console has no extension to turn.
+export function isExtensionOff(me: Me, name: ExtensionName): boolean {
+  return (me.extensions ?? []).some((extension) => extension.name === name && !extension.enabled);
+}
+
 // holdsScope answers whether the person holds a scope: the profile editor offers only those (ADR 32, point 4).
 export function holdsScope(me: Me, scope: string): boolean {
   return (me.scopes ?? []).includes(scope);

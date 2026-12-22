@@ -17,6 +17,7 @@ const version = {
       meters: [{name: "transactions", included: 10000, period: "month", quota_policy: "soft"}],
     },
   },
+  extensions: {kiroku: {resource_limits: {exports: 100}}},
 };
 
 const detail = {...starter, versions: [version]};
@@ -73,7 +74,7 @@ describe("the plans", () => {
     });
     renderAt("/ops/plans/starter/new-version", buildOperator());
     const user = userEvent.setup();
-    const rps = await screen.findByLabelText("Requests per second");
+    const rps = (await screen.findAllByLabelText("Requests per second"))[0];
     expect(rps).toHaveValue("50");
     await user.clear(rps);
     await user.type(rps, "80");
@@ -95,6 +96,7 @@ describe("the plans", () => {
           meters: [{name: "transactions", included: 10000, period: "month", quota_policy: "soft"}],
         },
       },
+      extensions: {kiroku: {resource_limits: {exports: 100}}},
     });
     expect(await screen.findByText("Version 2 published")).toBeInTheDocument();
   });
@@ -121,16 +123,33 @@ function buildDraft(part: Partial<ProductDraft> = {}): ProductDraft {
 
 describe("the check of a plan version", () => {
   it("names a product twice, a rate of zero and a negative limit", () => {
-    const {errors} = checkPlanVersion([
-      buildDraft({limits: [{id: 3, name: "ledgers", value: "-1"}]}),
-      buildDraft({id: 2, rps: "0"}),
-    ]);
+    const {errors} = checkPlanVersion(
+      [buildDraft({limits: [{id: 3, name: "ledgers", value: "-1"}]}), buildDraft({id: 2, rps: "0"})],
+      [],
+    );
     expect(errors.get("2.name")).toBe("productTaken");
     expect(errors.get("2.rps")).toBe("rps");
     expect(errors.get("3.value")).toBe("limitValue");
   });
 
+  it("keeps extensions out of the products and leaves out those the version does not limit", () => {
+    const {errors, body} = checkPlanVersion(
+      [buildDraft({name: "nagare"}), buildDraft({id: 2})],
+      [
+        {name: "kiroku", rps: "", burst: "", limits: []},
+        {name: "nagare", rps: "", burst: "", limits: [{id: 4, name: "webhooks", value: "25"}]},
+      ],
+    );
+    expect(errors.get("1.name")).toBe("isExtension");
+    expect(body.extensions).toEqual({nagare: {resource_limits: {webhooks: 25}}});
+  });
+
+  it("asks for the burst of an extension once it has a rate", () => {
+    const {errors} = checkPlanVersion([buildDraft()], [{name: "kiroku", rps: "5", burst: "", limits: []}]);
+    expect(errors.get("kiroku.burst")).toBe("burst");
+  });
+
   it("refuses a version with no product", () => {
-    expect(checkPlanVersion([]).errors.get("products")).toBe("noProduct");
+    expect(checkPlanVersion([], []).errors.get("products")).toBe("noProduct");
   });
 });

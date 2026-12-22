@@ -6,7 +6,7 @@ import {RiAddLine, RiDeleteBinLine} from "@remixicon/react";
 import {toast} from "sonner";
 import {z} from "zod";
 import {Button} from "@/components/ui/button";
-import {Card, CardAction, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
+import {Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle} from "@/components/ui/card";
 import {Field as UIField, FieldError, FieldLabel} from "@/components/ui/field";
 import {Separator} from "@/components/ui/separator";
 import {cn} from "cn";
@@ -20,7 +20,14 @@ import {StepUpNotice} from "@/components/StepUpNotice";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
-import {createPlanVersion, type NewPlanVersion, type PlanDetail, planQuery, plansQuery} from "./queries";
+import {
+  createPlanVersion,
+  type ExtensionTerms,
+  type NewPlanVersion,
+  type PlanDetail,
+  planQuery,
+  plansQuery,
+} from "./queries";
 
 const limitSchema = z.object({id: z.number(), name: z.string(), value: z.string()});
 const meterSchema = z.object({
@@ -37,12 +44,29 @@ const productSchema = z.object({
   limits: z.array(limitSchema),
   meters: z.array(meterSchema),
 });
-const versionDraftSchema = z.object({key: z.string(), products: z.array(productSchema)});
+const extensionSchema = z.object({
+  name: z.enum(["kiroku", "nagare"]),
+  rps: z.string(),
+  burst: z.string(),
+  limits: z.array(limitSchema),
+});
+const versionDraftSchema = z.object({
+  key: z.string(),
+  products: z.array(productSchema),
+  extensions: z.array(extensionSchema),
+});
 
 type LimitDraft = z.infer<typeof limitSchema>;
 type MeterDraft = z.infer<typeof meterSchema>;
 export type ProductDraft = z.infer<typeof productSchema>;
+export type ExtensionDraft = z.infer<typeof extensionSchema>;
 type VersionDraft = z.infer<typeof versionDraftSchema>;
+
+const extensionNames = extensionSchema.shape.name.options;
+
+function isExtensionName(name: string): boolean {
+  return extensionNames.some((extension) => extension === name);
+}
 
 const isVersionDraft = matchDraft(versionDraftSchema);
 
@@ -57,22 +81,34 @@ function buildProduct(name = ""): ProductDraft {
   return {id: buildId(), name, rps: "", burst: "", limits: [], meters: []};
 }
 
+function readLimitDrafts(limits: Record<string, number> = {}): LimitDraft[] {
+  return Object.entries(limits).map(([name, value]) => ({id: buildId(), name, value: String(value)}));
+}
+
+// readExtensionDrafts starts the extensions from the latest version; what it does not limit starts empty.
+export function readExtensionDrafts(plan: PlanDetail): ExtensionDraft[] {
+  const terms = (plan.versions ?? []).at(-1)?.extensions ?? {};
+  return extensionNames.map((name) => ({
+    name,
+    rps: String(terms[name]?.rate?.rps ?? ""),
+    burst: String(terms[name]?.rate?.burst ?? ""),
+    limits: readLimitDrafts(terms[name]?.resource_limits),
+  }));
+}
+
 // readProductDrafts starts a new version from the latest one, or from one empty product before the first.
 export function readProductDrafts(plan: PlanDetail): ProductDraft[] {
   const latest = (plan.versions ?? []).at(-1);
   if (!latest) return [buildProduct("kura")];
   return Object.entries(latest.products)
+    .filter(([name]) => !isExtensionName(name))
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([name, terms]) => ({
       id: buildId(),
       name,
       rps: String(terms.rate.rps),
       burst: String(terms.rate.burst),
-      limits: Object.entries(terms.resource_limits).map(([limit, value]) => ({
-        id: buildId(),
-        name: limit,
-        value: String(value),
-      })),
+      limits: readLimitDrafts(terms.resource_limits),
       meters: (terms.meters ?? []).map((meter) => ({
         id: buildId(),
         name: meter.name,
@@ -82,18 +118,19 @@ export function readProductDrafts(plan: PlanDetail): ProductDraft[] {
     }));
 }
 
-// restoreProducts keeps the ids of the rows typed before the sign-in ahead of those of the rows still to come.
-function restoreProducts(products: ProductDraft[]): ProductDraft[] {
+// reserveIds keeps the ids of the rows typed before the sign-in ahead of those of the rows still to come.
+function reserveIds({products, extensions}: VersionDraft) {
   nextId = Math.max(
     nextId,
     ...products.flatMap((p) => [p.id, ...p.limits.map((l) => l.id), ...p.meters.map((m) => m.id)]),
+    ...extensions.flatMap((e) => e.limits.map((l) => l.id)),
   );
-  return products;
 }
 
 export type DraftError =
   | "productName"
   | "productTaken"
+  | "isExtension"
   | "rps"
   | "burst"
   | "limitName"
@@ -116,27 +153,53 @@ function isWhole(value: string, min: number): boolean {
   return /^\d+$/.test(value.trim()) && Number(value) >= min;
 }
 
+function isRate(value: string): boolean {
+  return value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) > 0;
+}
+
+function checkLimits(limits: LimitDraft[], errors: Map<string, DraftError>): Record<string, number> {
+  const checked: Record<string, number> = {};
+  for (const limit of limits) {
+    const key = limit.name.trim();
+    if (!namePattern.test(key)) errors.set(`${limit.id}.name`, "limitName");
+    else if (key in checked) errors.set(`${limit.id}.name`, "limitTaken");
+    if (!isWhole(limit.value, 0)) errors.set(`${limit.id}.value`, "limitValue");
+    checked[key] = Number(limit.value);
+  }
+  return checked;
+}
+
+// checkExtensions answers the terms of the extensions the version limits, without those it leaves as they are.
+function checkExtensions(drafts: ExtensionDraft[], errors: Map<string, DraftError>): NewPlanVersion["extensions"] {
+  const extensions: Record<string, ExtensionTerms> = {};
+  for (const draft of drafts) {
+    const rated = draft.rps.trim() !== "" || draft.burst.trim() !== "";
+    if (rated && !isRate(draft.rps)) errors.set(`${draft.name}.rps`, "rps");
+    if (rated && !isWhole(draft.burst, 1)) errors.set(`${draft.name}.burst`, "burst");
+    const limits = checkLimits(draft.limits, errors);
+    if (!rated && draft.limits.length === 0) continue;
+    extensions[draft.name] = {
+      ...(rated && {rate: {rps: Number(draft.rps), burst: Number(draft.burst)}}),
+      ...(draft.limits.length > 0 && {resource_limits: limits}),
+    };
+  }
+  return Object.keys(extensions).length > 0 ? extensions : undefined;
+}
+
 // checkPlanVersion turns the drafts into the body Kanri takes and names every field it would refuse, by the id of
 // the product, the limit or the meter, as Kanri checks them (ADR 04, section 1).
-export function checkPlanVersion(drafts: ProductDraft[]): VersionCheck {
+export function checkPlanVersion(drafts: ProductDraft[], extensionDrafts: ExtensionDraft[]): VersionCheck {
   const errors = new Map<string, DraftError>();
   const products: NewPlanVersion["products"] = {};
   if (drafts.length === 0) errors.set("products", "noProduct");
   for (const draft of drafts) {
     const name = draft.name.trim();
     if (!productPattern.test(name)) errors.set(`${draft.id}.name`, "productName");
+    else if (isExtensionName(name)) errors.set(`${draft.id}.name`, "isExtension");
     else if (name in products) errors.set(`${draft.id}.name`, "productTaken");
-    const rps = Number(draft.rps);
-    if (draft.rps.trim() === "" || !Number.isFinite(rps) || rps <= 0) errors.set(`${draft.id}.rps`, "rps");
+    if (!isRate(draft.rps)) errors.set(`${draft.id}.rps`, "rps");
     if (!isWhole(draft.burst, 1)) errors.set(`${draft.id}.burst`, "burst");
-    const limits: Record<string, number> = {};
-    for (const limit of draft.limits) {
-      const key = limit.name.trim();
-      if (!namePattern.test(key)) errors.set(`${limit.id}.name`, "limitName");
-      else if (key in limits) errors.set(`${limit.id}.name`, "limitTaken");
-      if (!isWhole(limit.value, 0)) errors.set(`${limit.id}.value`, "limitValue");
-      limits[key] = Number(limit.value);
-    }
+    const limits = checkLimits(draft.limits, errors);
     const seen = new Set<string>();
     const meters = draft.meters.map((meter) => {
       const meterName = meter.name.trim();
@@ -146,9 +209,10 @@ export function checkPlanVersion(drafts: ProductDraft[]): VersionCheck {
       if (!isWhole(meter.included, 0)) errors.set(`${meter.id}.included`, "meterIncluded");
       return {name: meterName, included: Number(meter.included), period: "month", quota_policy: meter.policy};
     });
-    products[name] = {rate: {rps, burst: Number(draft.burst)}, resource_limits: limits, meters};
+    products[name] = {rate: {rps: Number(draft.rps), burst: Number(draft.burst)}, resource_limits: limits, meters};
   }
-  return {body: {products}, errors};
+  const extensions = checkExtensions(extensionDrafts, errors);
+  return {body: {products, ...(extensions && {extensions})}, errors};
 }
 
 // PlanVersionPage publishes the next version of a plan, which never changes afterwards: tenants move to it only when
@@ -194,8 +258,13 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   const draftKey = `plan-version:${plan.id}`;
   const restored = useRestoredDraft(draftKey, isVersionDraft);
   const [key, renewKey] = useIdempotencyKey(restored?.key);
-  const [drafts, setDrafts] = useState(() => (restored ? restoreProducts(restored.products) : readProductDrafts(plan)));
-  useKeepDraft(draftKey, {key, products: drafts} satisfies VersionDraft);
+  const [drafts, setDrafts] = useState(() => {
+    if (!restored) return readProductDrafts(plan);
+    reserveIds(restored);
+    return restored.products;
+  });
+  const [extensions, setExtensions] = useState(() => restored?.extensions ?? readExtensionDrafts(plan));
+  useKeepDraft(draftKey, {key, products: drafts, extensions} satisfies VersionDraft);
   const [errors, setErrors] = useState<Map<string, DraftError>>(new Map());
   const publish = useMutation({
     mutationFn: (body: NewPlanVersion) => createPlanVersion(plan.id, body, key),
@@ -216,7 +285,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const checked = checkPlanVersion(drafts);
+    const checked = checkPlanVersion(drafts, extensions);
     setErrors(checked.errors);
     if (checked.errors.size === 0) publish.mutate(checked.body);
   };
@@ -291,13 +360,15 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
             <Separator />
             <div className="grid gap-6 xl:grid-cols-2">
               <LimitRows
-                product={index}
+                prefix={`product-${index}`}
+                placeholder="ledgers"
+                hint={t("plans.limitsHint")}
                 limits={draft.limits}
                 readError={readError}
                 onChange={(limits) => change(draft.id, {limits})}
               />
               <MeterRows
-                product={index}
+                prefix={`product-${index}`}
                 meters={draft.meters}
                 readError={readError}
                 onChange={(meters) => change(draft.id, {meters})}
@@ -317,6 +388,7 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
           </p>
         )}
       </div>
+      <ExtensionsCard extensions={extensions} readError={readError} onChange={setExtensions} />
       <StepUpNotice operation="kanri.createPlanVersion" keepsForm restored={restored !== undefined} />
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-8 md:px-8">
         <Button
@@ -334,45 +406,110 @@ function VersionEditor({plan}: {plan: PlanDetail}) {
   );
 }
 
+interface ExtensionsCardProps {
+  extensions: ExtensionDraft[];
+  readError: (id: string) => string | undefined;
+  onChange: (extensions: ExtensionDraft[]) => void;
+}
+
+const limitExamples: Record<ExtensionDraft["name"], string> = {kiroku: "exports", nagare: "webhooks"};
+
+// ExtensionsCard sets how much of Kiroku and Nagare the version gives. It never contracts them: they come with every
+// product, and the customer turns them on (ADR 41).
+function ExtensionsCard({extensions, readError, onChange}: ExtensionsCardProps) {
+  const {t} = useTranslation("ops");
+  const {t: te} = useTranslation("extensions");
+  const change = (name: string, part: Partial<ExtensionDraft>) =>
+    onChange(extensions.map((draft) => (draft.name === name ? {...draft, ...part} : draft)));
+  return (
+    <Card className="gap-5">
+      <CardHeader className="border-b">
+        <CardTitle className="text-base font-semibold">{t("plans.extensions")}</CardTitle>
+        <CardDescription>{t("plans.extensionsHint")}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-8 xl:grid-cols-2">
+        {extensions.map((draft) => (
+          <fieldset key={draft.name} className="grid min-w-0 content-start gap-4">
+            <legend className="mb-4 text-sm font-semibold">{te(`names.${draft.name}`)}</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(["rps", "burst"] as const).map((field) => (
+                <Field
+                  key={field}
+                  id={`extension-${draft.name}-${field}`}
+                  label={t(field === "rps" ? "tenants.rate" : "tenants.burst")}
+                  hint={t("plans.rateOptionalHint")}
+                  error={readError(`${draft.name}.${field}`)}
+                >
+                  <Input
+                    id={`extension-${draft.name}-${field}`}
+                    inputMode={field === "rps" ? "decimal" : "numeric"}
+                    className="text-right tabular-nums"
+                    value={draft[field]}
+                    onChange={(event) => change(draft.name, {[field]: event.target.value})}
+                  />
+                </Field>
+              ))}
+            </div>
+            <LimitRows
+              prefix={`extension-${draft.name}`}
+              placeholder={limitExamples[draft.name]}
+              limits={draft.limits}
+              readError={readError}
+              onChange={(limits) => change(draft.name, {limits})}
+            />
+          </fieldset>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 interface RowsProps<T> {
-  product: number;
+  prefix: string;
   readError: (id: string) => string | undefined;
   onChange: (rows: T[]) => void;
 }
 
-function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft> & {limits: LimitDraft[]}) {
+function LimitRows({
+  prefix,
+  placeholder,
+  hint,
+  limits,
+  readError,
+  onChange,
+}: RowsProps<LimitDraft> & {limits: LimitDraft[]; placeholder: string; hint?: string}) {
   const {t} = useTranslation("ops");
   const update = (id: number, part: Partial<LimitDraft>) =>
     onChange(limits.map((limit) => (limit.id === id ? {...limit, ...part} : limit)));
   return (
     <fieldset className="grid content-start gap-2">
-      <legend className="text-sm font-semibold">{t("plans.limits")}</legend>
-      <p className="mb-1 text-xs text-muted-foreground">{t("plans.limitsHint")}</p>
+      <legend className={cn("text-sm font-semibold", !hint && "mb-2")}>{t("plans.limits")}</legend>
+      {hint && <p className="mb-1 text-xs text-muted-foreground">{hint}</p>}
       {limits.map((limit, index) => (
         <div key={limit.id} className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] items-start gap-2">
           <RowField
             first={index === 0}
-            id={`product-${product}-limit-${index}-name`}
+            id={`${prefix}-limit-${index}-name`}
             label={t("plans.limitName")}
             error={readError(`${limit.id}.name`)}
           >
             <Input
-              id={`product-${product}-limit-${index}-name`}
+              id={`${prefix}-limit-${index}-name`}
               autoComplete="off"
               className="font-mono"
-              placeholder="ledgers"
+              placeholder={placeholder}
               value={limit.name}
               onChange={(event) => update(limit.id, {name: event.target.value})}
             />
           </RowField>
           <RowField
             first={index === 0}
-            id={`product-${product}-limit-${index}-value`}
+            id={`${prefix}-limit-${index}-value`}
             label={t("plans.limitValue")}
             error={readError(`${limit.id}.value`)}
           >
             <Input
-              id={`product-${product}-limit-${index}-value`}
+              id={`${prefix}-limit-${index}-value`}
               inputMode="numeric"
               className="text-right tabular-nums"
               value={limit.value}
@@ -406,7 +543,7 @@ function LimitRows({product, limits, readError, onChange}: RowsProps<LimitDraft>
   );
 }
 
-function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft> & {meters: MeterDraft[]}) {
+function MeterRows({prefix, meters, readError, onChange}: RowsProps<MeterDraft> & {meters: MeterDraft[]}) {
   const {t} = useTranslation("ops");
   const update = (id: number, part: Partial<MeterDraft>) =>
     onChange(meters.map((meter) => (meter.id === id ? {...meter, ...part} : meter)));
@@ -421,12 +558,12 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
         >
           <RowField
             first={index === 0}
-            id={`product-${product}-meter-${index}-name`}
+            id={`${prefix}-meter-${index}-name`}
             label={t("plans.meterName")}
             error={readError(`${meter.id}.name`)}
           >
             <Input
-              id={`product-${product}-meter-${index}-name`}
+              id={`${prefix}-meter-${index}-name`}
               autoComplete="off"
               className="font-mono"
               placeholder="transactions"
@@ -436,19 +573,19 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
           </RowField>
           <RowField
             first={index === 0}
-            id={`product-${product}-meter-${index}-included`}
+            id={`${prefix}-meter-${index}-included`}
             label={t("plans.meterIncluded")}
             error={readError(`${meter.id}.included`)}
           >
             <Input
-              id={`product-${product}-meter-${index}-included`}
+              id={`${prefix}-meter-${index}-included`}
               inputMode="numeric"
               className="text-right tabular-nums"
               value={meter.included}
               onChange={(event) => update(meter.id, {included: event.target.value})}
             />
           </RowField>
-          <RowField first={index === 0} id={`product-${product}-meter-${index}-policy`} label={t("plans.meterPolicy")}>
+          <RowField first={index === 0} id={`${prefix}-meter-${index}-policy`} label={t("plans.meterPolicy")}>
             <Select
               items={[
                 {value: "soft", label: t("plans.quota.soft")},
@@ -457,7 +594,7 @@ function MeterRows({product, meters, readError, onChange}: RowsProps<MeterDraft>
               value={meter.policy}
               onValueChange={(policy) => update(meter.id, {policy: policy === "hard" ? "hard" : "soft"})}
             >
-              <SelectTrigger id={`product-${product}-meter-${index}-policy`} className="w-full">
+              <SelectTrigger id={`${prefix}-meter-${index}-policy`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -1,5 +1,6 @@
 import {describe, expect, it} from "vitest";
-import {buildMenu, buildSettingsMenu, listPages} from "./nav";
+import type {Me} from "@/api/session";
+import {buildMenu, buildSettingsMenu, isSwitchedOff, listPages} from "./nav";
 import {buildMe} from "@/test/render";
 
 function listKeys(operations: string[], area: "tenant" | "platform" = "tenant") {
@@ -13,6 +14,10 @@ function listSettings(operations: string[], area: "tenant" | "platform" = "tenan
 const kura = ["kura.listLedgers", "kura.listAssets", "kura.createTransaction"];
 const nagare = ["nagare.listSubscriptions", "nagare.listEvents", "nagare.createSubscription"];
 const sectionsOf = (operations: string[]) => buildMenu(buildMe(operations)).map((section) => section.key);
+
+function off(name: string) {
+  return {name, installed: true, enabled: false, always_on: false};
+}
 
 describe("the menu", () => {
   it("offers the daily work the session may call", () => {
@@ -39,8 +44,24 @@ describe("the menu", () => {
   });
 
   it("shows the operator the operations", () => {
-    const keys = listKeys(["kagi.listUsers", "kanri.listTenants", "kanri.listPlans"], "platform");
-    expect(keys).toEqual(["overview", "team", "tenants", "plans"]);
+    const keys = listKeys(["kagi.listUsers", "kanri.listTenants", "kanri.listPlans", "kanri.listLicenses"], "platform");
+    expect(keys).toEqual(["overview", "team", "tenants", "plans", "licenses"]);
+  });
+
+  it("drops the pages of Nagare while it is off, and keeps the audit trail while Kiroku is", () => {
+    const me = buildMe([...nagare, "kiroku.listEntries"], {extensions: [off("nagare"), off("kiroku")]});
+    const items = buildMenu(me).flatMap((section) => section.items);
+    expect(items.map((item) => item.key)).toEqual(["overview", "trail"]);
+    expect(items.filter((item) => isSwitchedOff(me, item)).map((item) => item.key)).toEqual(["trail"]);
+  });
+
+  it("shows the licenses only where the customer runs its own installation", () => {
+    const operations = ["kanri.getOwnTenant", "kanri.listOwnLicenses", "kura.getLicense"];
+    const listFor = (overrides: Partial<Me>) =>
+      buildMenu(buildMe(operations, overrides)).flatMap((section) => section.items.map((item) => item.key));
+    expect(listFor({})).toEqual(["overview", "extensions"]);
+    expect(listFor({tenant_kind: "byoc"})).toEqual(["overview", "extensions", "ownLicenses"]);
+    expect(listFor({own_installation: true})).toEqual(["overview", "extensions", "installedLicense"]);
   });
 });
 
@@ -67,7 +88,7 @@ describe("the settings", () => {
   });
 
   it("lists the settings sections a profile opens with the pages", () => {
-    const keys = listPages().map((page) => page.key);
+    const keys = listPages(buildMe([])).map((page) => page.key);
     expect(keys).toContain("ledgers");
     expect(keys).toContain("security");
     expect(keys).toContain("audit");

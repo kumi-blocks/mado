@@ -10,6 +10,7 @@ import {
   RiDashboardLine,
   RiDatabase2Line,
   RiFileHistoryLine,
+  RiFileShield2Line,
   RiFileList3Line,
   RiGroupLine,
   RiHourglassLine,
@@ -17,6 +18,7 @@ import {
   RiNotification3Line,
   RiPaletteLine,
   RiProfileLine,
+  RiPuzzle2Line,
   RiSettings4Line,
   RiShieldCheckLine,
   RiTeamLine,
@@ -25,14 +27,15 @@ import {
   RiWindow2Line,
 } from "@remixicon/react";
 import type {Me} from "@/api/session";
-import {canCall} from "@/api/session";
+import {canCall, type ExtensionName, isExtensionOff} from "@/api/session";
 
 // A page or a settings section shows when the session may call its operation; anyOf, when it may call one of
-// them; neither, always. area limits it to the tenant's or the platform's console.
+// them; neither, always. area limits it to the tenant's or the platform's console, and when, to what the account is.
 interface Offer {
   operation?: string;
   anyOf?: string[];
   area?: Me["area"];
+  when?: (me: Me) => boolean;
 }
 
 export interface NavItem extends Offer {
@@ -40,6 +43,9 @@ export interface NavItem extends Offer {
   label: string;
   to: string;
   icon: RemixiconComponentType;
+  // extension is the one the page belongs to: off, the page leaves the menu, or stays marked when it still reads.
+  extension?: ExtensionName;
+  staysWhenOff?: boolean;
 }
 
 export interface NavSection {
@@ -96,15 +102,31 @@ const sections: NavSection[] = [
         to: "/events/subscriptions",
         icon: RiWebhookLine,
         operation: "nagare.listSubscriptions",
+        extension: "nagare",
       },
-      {key: "stream", label: "nav.stream", to: "/events", icon: RiBaseStationLine, operation: "nagare.listEvents"},
+      {
+        key: "stream",
+        label: "nav.stream",
+        to: "/events",
+        icon: RiBaseStationLine,
+        operation: "nagare.listEvents",
+        extension: "nagare",
+      },
     ],
   },
   {
     key: "audit",
     label: "nav.audit",
     items: [
-      {key: "trail", label: "nav.trail", to: "/audit", icon: RiFileHistoryLine, operation: "kiroku.listEntries"},
+      {
+        key: "trail",
+        label: "nav.trail",
+        to: "/audit",
+        icon: RiFileHistoryLine,
+        operation: "kiroku.listEntries",
+        extension: "kiroku",
+        staysWhenOff: true,
+      },
       {
         key: "platformTrail",
         label: "nav.platformTrail",
@@ -131,6 +153,36 @@ const sections: NavSection[] = [
     ],
   },
   {
+    key: "organization",
+    label: "nav.organization",
+    items: [
+      {
+        key: "extensions",
+        label: "nav.extensions",
+        to: "/extensions",
+        icon: RiPuzzle2Line,
+        area: "tenant",
+        when: (me) => me.own_installation || canCall(me, "kanri.getOwnTenant"),
+      },
+      {
+        key: "ownLicenses",
+        label: "nav.ownLicenses",
+        to: "/licenses",
+        icon: RiFileShield2Line,
+        operation: "kanri.listOwnLicenses",
+        when: (me) => me.tenant_kind === "byoc" && !me.own_installation,
+      },
+      {
+        key: "installedLicense",
+        label: "nav.installedLicense",
+        to: "/license",
+        icon: RiFileShield2Line,
+        operation: "kura.getLicense",
+        when: (me) => me.own_installation,
+      },
+    ],
+  },
+  {
     key: "operations",
     label: "nav.operations",
     items: [
@@ -144,11 +196,18 @@ const sections: NavSection[] = [
         operation: "kagi.listOnboardings",
       },
       {
+        key: "licenses",
+        label: "nav.licenses",
+        to: "/ops/licenses",
+        icon: RiFileShield2Line,
+        operation: "kanri.listLicenses",
+      },
+      {
         key: "registry",
         label: "nav.registry",
         to: "/ops/registry",
         icon: RiDatabase2Line,
-        anyOf: ["kanri.getRegistryFile", "kanri.republishRegistry"],
+        operation: "kanri.republishRegistry",
       },
       {key: "keys", label: "nav.signingKeys", to: "/ops/keys", icon: RiKey2Line, operation: "kagi.listSigningKeys"},
     ],
@@ -173,13 +232,22 @@ export const settingsSections: SettingsSection[] = [
 
 function isOffered(me: Me, offer: Offer): boolean {
   if (offer.area !== undefined && offer.area !== me.area) return false;
+  if (offer.when !== undefined && !offer.when(me)) return false;
   if (offer.anyOf !== undefined) return offer.anyOf.some((operation) => canCall(me, operation));
   return offer.operation === undefined || canCall(me, offer.operation);
 }
 
+// isSwitchedOff says whether the page belongs to an extension the tenant turned off (ADR 41).
+export function isSwitchedOff(me: Me, item: NavItem): boolean {
+  return item.extension !== undefined && isExtensionOff(me, item.extension);
+}
+
 export function buildMenu(me: Me): NavSection[] {
   return sections
-    .map((section) => ({...section, items: section.items.filter((item) => isOffered(me, item))}))
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => isOffered(me, item) && (item.staysWhenOff || !isSwitchedOff(me, item))),
+    }))
     .filter((section) => section.items.length > 0);
 }
 
@@ -196,11 +264,14 @@ export interface PageEntry {
   label: string;
   operation?: string;
   anyOf?: string[];
+  when?: (me: Me) => boolean;
 }
 
 // listPages is every page and settings section that has an operation, for the preview of a profile.
-export function listPages(): PageEntry[] {
+export function listPages(me: Me): PageEntry[] {
   const pages: PageEntry[] = sections.flatMap((section) => section.items);
   const settings: PageEntry[] = settingsSections.map((section) => ({...section, label: `${section.label}Page`}));
-  return [...pages, ...settings].filter((page) => page.operation !== undefined || page.anyOf !== undefined);
+  return [...pages, ...settings].filter(
+    (page) => (page.operation !== undefined || page.anyOf !== undefined) && (page.when?.(me) ?? true),
+  );
 }

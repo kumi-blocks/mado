@@ -8,6 +8,18 @@ const customer = "0199bbbb-0000-7000-8000-000000000002";
 const tenant = {
   id: customer,
   name: "Acme",
+  kind: "saas",
+  contract_ends_on: null,
+  extensions: {
+    kiroku: {
+      name: "kiroku",
+      enabled: true,
+      desired: true,
+      effective_at: null,
+      always_on: false,
+      resource_limits: {exports: 100},
+    },
+  },
   status: "active",
   version: 3,
   plan: {id: "starter", version: 2},
@@ -61,8 +73,68 @@ describe("the operations area", () => {
 
     expect(await screen.findByRole("heading", {name: "Acme"})).toBeInTheDocument();
     const create = calls.find((c) => c.method === "POST");
-    expect(create?.body).toEqual({name: "Acme", plan_id: "starter", plan_version: 2});
+    expect(create?.body).toEqual({name: "Acme", kind: "saas", plan_id: "starter", plan_version: 2});
     expect(create?.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("asks for the end of the contract of a customer that runs its own installation", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: []}};
+      if (method === "GET" && path === "/api/kanri/kanri/v1/plans") {
+        return {body: {plans: [{id: "starter", name: "Starter", latest_version: 2, created_at: ""}]}};
+      }
+      if (method === "POST" && path === "/api/kanri/kanri/v1/tenants") return {status: 201, body: tenant};
+      return undefined;
+    });
+    renderAt(`/ops/tenants`, buildOperator());
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Create tenant"}));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "Acme");
+    await user.click(within(dialog).getByRole("radio", {name: /Own installation/}));
+    await user.click(within(dialog).getByLabelText("Plan"));
+    await user.click(await screen.findByRole("option", {name: "Starter (starter)"}));
+    await user.click(within(dialog).getByRole("button", {name: "Create tenant"}));
+    expect(within(dialog).getByText("Required")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+
+    await user.click(within(dialog).getByLabelText("Contract ends"));
+    await user.click(await screen.findByRole("button", {name: /\b15th\b/}));
+    await user.click(within(dialog).getByRole("button", {name: "Create tenant"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      name: "Acme",
+      kind: "byoc",
+      plan_id: "starter",
+      plan_version: 2,
+      contract_ends_on: expect.stringMatching(/^\d{4}-\d{2}-15$/),
+    });
+  });
+
+  it("keeps the end of the contract when only the plan version changes", async () => {
+    const calls = stubFetch(({method, path}) => {
+      if (method === "PUT") return {body: tenant};
+      if (path === `/api/kanri/kanri/v1/tenants/${customer}`) {
+        return {body: {...tenant, contract_ends_on: "2030-06-30"}};
+      }
+      if (path === "/api/kanri/kanri/v1/plans") {
+        return {body: {plans: [{id: "starter", name: "Starter", latest_version: 3, created_at: ""}]}};
+      }
+      return undefined;
+    });
+    renderAt(`/ops/tenants/${customer}`, buildOperator());
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", {name: "Change contract"}));
+    const dialog = await screen.findByRole("dialog");
+    const version = await within(dialog).findByLabelText("Version");
+    await user.clear(version);
+    await user.type(version, "3");
+    await user.click(within(dialog).getByRole("button", {name: "Change contract"}));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+      plan_version: 3,
+      contract_ends_on: "2030-06-30",
+    });
   });
 
   it("asks a second operator to approve the close", async () => {

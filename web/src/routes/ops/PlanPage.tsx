@@ -17,7 +17,7 @@ import {StatusBadge} from "@/components/data/StatusBadge";
 import {BackLink, PageHeader} from "@/components/layout/PageHeader";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {canCall, useMe} from "@/api/session";
-import {type PlanVersion, planQuery, type ProductTerms} from "./queries";
+import {type ExtensionTerms, type PlanVersion, planQuery, type ProductTerms} from "./queries";
 
 interface ProductRow {
   name: string;
@@ -29,6 +29,50 @@ function readLimits(limits: Record<string, number>): string {
     .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([name, value]) => `${name} ${value}`)
     .join(", ");
+}
+
+function LimitList({limits}: {limits: Record<string, number>}) {
+  const {t} = useTranslation("ops");
+  const sorted = Object.entries(limits).toSorted(([a], [b]) => a.localeCompare(b));
+  if (sorted.length === 0) return <span className="text-muted-foreground">{t("plans.none")}</span>;
+  return (
+    <span className="grid gap-0.5">
+      {sorted.map(([name, value]) => (
+        <span key={name} className="flex justify-between gap-4 text-xs">
+          <code className="font-mono text-muted-foreground">{name}</code>
+          <span className="font-mono tabular-nums">{value.toLocaleString("en")}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+interface ExtensionRow {
+  name: string;
+  terms: ExtensionTerms;
+}
+
+function buildExtensionColumns(t: TFunction<"ops">): ColumnDef<ExtensionRow>[] {
+  return [
+    {accessorKey: "name", header: t("plans.extension"), meta: {mono: true}},
+    {
+      id: "rps",
+      accessorFn: (row) => row.terms.rate?.rps.toLocaleString("en") ?? t("plans.extensionDefault"),
+      header: t("tenants.rate"),
+      meta: {align: "right"},
+    },
+    {
+      id: "burst",
+      accessorFn: (row) => row.terms.rate?.burst.toLocaleString("en") ?? t("plans.extensionDefault"),
+      header: t("tenants.burst"),
+      meta: {align: "right"},
+    },
+    {
+      id: "limits",
+      header: t("plans.limits"),
+      cell: ({row}) => <LimitList limits={row.original.terms.resource_limits ?? {}} />,
+    },
+  ];
 }
 
 function buildTermsColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
@@ -46,20 +90,7 @@ function buildTermsColumns(t: TFunction<"ops">): ColumnDef<ProductRow>[] {
       id: "limits",
       accessorFn: (row) => readLimits(row.terms.resource_limits),
       header: t("plans.limits"),
-      cell: ({row}) => {
-        const limits = Object.entries(row.original.terms.resource_limits).toSorted(([a], [b]) => a.localeCompare(b));
-        if (limits.length === 0) return <span className="text-muted-foreground">{t("plans.none")}</span>;
-        return (
-          <span className="grid gap-0.5">
-            {limits.map(([name, value]) => (
-              <span key={name} className="flex justify-between gap-4 text-xs">
-                <code className="font-mono text-muted-foreground">{name}</code>
-                <span className="font-mono tabular-nums">{value.toLocaleString("en")}</span>
-              </span>
-            ))}
-          </span>
-        );
-      },
+      cell: ({row}) => <LimitList limits={row.original.terms.resource_limits} />,
     },
     {
       id: "meters",
@@ -136,6 +167,10 @@ export function PlanPage() {
   const latest = versions.at(-1);
   const shown = versions.find((version) => String(version.version) === picked) ?? latest;
   const products: ProductRow[] = shown ? Object.entries(shown.products).map(([name, terms]) => ({name, terms})) : [];
+  const extensions: ExtensionRow[] = ["kiroku", "nagare"].map((name) => ({
+    name,
+    terms: shown?.extensions[name] ?? {},
+  }));
   const canPublish = canCall(me, "kanri.createPlanVersion");
   const newVersion = canPublish && (
     <Button nativeButton={false} render={<Link to="/ops/plans/$planId/new-version" params={{planId}} />}>
@@ -207,6 +242,16 @@ export function PlanPage() {
                 getRowId={(row) => row.name}
                 initialSort={[{id: "name", desc: false}]}
                 empty={<EmptyState icon={RiBox3Line} title={t("plans.noProducts")} />}
+              />
+            </Section>
+            <Section title={t("plans.extensions")} description={t("plans.extensionTermsHint")}>
+              <DataTable
+                label={t("plans.extensions")}
+                columns={buildExtensionColumns(t)}
+                data={extensions}
+                isPending={false}
+                getRowId={(row) => row.name}
+                empty={null}
               />
             </Section>
             <Section title={t("plans.versions")} description={t("plans.versionsHint")}>

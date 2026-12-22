@@ -57,7 +57,10 @@
     "verifyOkTitle": "The chain checks out",
     "verifyBrokenTitle": "The chain is broken",
     "all": "All",
-    "dates": "Dates"
+    "dates": "Dates",
+    "off": "Kiroku is off",
+    "offHint": "Only what Kumi's operators do is recorded. You can still read, verify and export the trail.",
+    "openExtensions": "See extensions"
   },
   "exports": {
     "new": "Export entries",
@@ -95,7 +98,8 @@
     "recording": "What is recorded",
     "recordingHint": "Changes are always recorded. Reads can be too.",
     "retention": "How long it is kept",
-    "retentionHint": "Entries stay searchable for these days, then move to the archive."
+    "retentionHint": "Entries stay searchable for these days, then move to the archive.",
+    "off": "Kiroku is off, so these settings cannot change."
   },
   "actions": {
     "plan_created": "Plan created",
@@ -181,10 +185,15 @@
     "hold_expired": "Hold expired",
     "holder_updated": "Holder changed",
     "account_updated": "Account changed",
-    "ledger_updated": "Ledger changed"
+    "ledger_updated": "Ledger changed",
+    "extension_enabled": "Extension turned on",
+    "extension_disabled": "Extension turned off",
+    "license_registered": "License registered",
+    "license_cancelled": "License cancelled",
+    "license_downloaded": "License package downloaded"
   },
   "platform": {
-    "title": "Platform audit trail",
+    "title": "Access changes",
     "subtitle": "What Kumi's operators and apps changed in Kagi: tenants, people, apps, keys and sign-in settings.",
     "targetType": "Kind of target",
     "targets": {

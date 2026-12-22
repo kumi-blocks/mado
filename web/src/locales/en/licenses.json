@@ -1,0 +1,47 @@
+{
+  "id": "License ID",
+  "state": "State",
+  "from": "Valid from",
+  "expires": "Expires",
+  "contractEnd": "Contract ends",
+  "products": "Products",
+  "downloadPackage": "Download package",
+  "states": {
+    "active": "Active",
+    "expiring": "Expires soon",
+    "expired": "Expired",
+    "superseded": "Replaced",
+    "cancelled": "Cancelled"
+  },
+  "notice": {
+    "expiring": "After it expires, creating ledgers, apps and webhooks and upgrading are refused. Transactions keep working.",
+    "expired": "Creating ledgers, apps and webhooks and upgrading are refused until a new license is installed. Transactions keep working."
+  },
+  "own": {
+    "title": "Licenses",
+    "subtitle": "The license your installation runs with.",
+    "current": "Current license",
+    "earlier": "Earlier licenses",
+    "empty": "No license yet",
+    "emptyHint": "Kumi issues it for your contract. It shows here when it is ready.",
+    "contractChanged": "Your contract changed after this license was issued. Ask Kumi for a new one."
+  },
+  "installed": {
+    "title": "License",
+    "subtitle": "The license installed here, read from this installation.",
+    "empty": "No license installed",
+    "emptyHint": "Install the license package Kumi gave you.",
+    "mismatch": "The license and tenants.json are not from the same package",
+    "mismatchHint": "The products keep the last good files but will not start again. Apply both files of the same package.",
+    "renew": "Install a new license"
+  },
+  "install": {
+    "title": "Install the package",
+    "unzip": "Unzip the package",
+    "fetch": "Download the package in Kumi's console and unzip it",
+    "unzipHint": "Do not edit license.jwt or tenants.json: they only work together, exactly as they came.",
+    "apply": "Apply both files in the namespace of the products",
+    "command": "command",
+    "wait": "The products read it within an hour, with no restart"
+  }
+}

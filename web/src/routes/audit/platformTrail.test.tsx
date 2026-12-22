@@ -39,7 +39,7 @@ describe("the platform audit trail", () => {
       path.startsWith("/api/kagi/v1/audit?") ? {body: {data: entries, page: {has_more: false}}} : undefined,
     );
     renderAt("/audit/platform", buildOperator(["kagi.listAudit"]));
-    const table = await screen.findByRole("table", {name: "Platform audit trail"});
+    const table = await screen.findByRole("table", {name: "Access changes"});
     expect(await within(table).findByText("Tenant provisioned")).toBeInTheDocument();
     expect(within(table).getByText("Key rotation requested")).toBeInTheDocument();
     expect(within(table).getByText("kanri-worker")).toBeInTheDocument();
@@ -56,6 +56,6 @@ describe("the platform audit trail", () => {
     stubFetch(() => undefined);
     renderAt("/", buildMe(["kagi.listAudit"]));
     expect(await screen.findByRole("navigation", {name: "Main"})).toBeInTheDocument();
-    expect(screen.queryByRole("link", {name: "Platform audit trail"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", {name: "Access changes"})).not.toBeInTheDocument();
   });
 });

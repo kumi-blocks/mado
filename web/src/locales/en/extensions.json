@@ -1,0 +1,56 @@
+{
+  "title": "Extensions",
+  "subtitle": "They come with every product. Turn on what your organization uses.",
+  "subtitleOwn": "Extensions run in your own installation: installed is on.",
+  "names": {
+    "kiroku": "Kiroku",
+    "nagare": "Nagare"
+  },
+  "what": {
+    "kiroku": "Audit trail: records who did what, in a way that shows if anything was changed.",
+    "nagare": "Webhooks: tells your systems when something happens, such as a posted transaction."
+  },
+  "limits": {
+    "webhooks": "Webhooks",
+    "exports": "Exports a month"
+  },
+  "on": "On",
+  "off": "Off",
+  "alwaysOn": "Always on",
+  "installed": "Installed",
+  "notInstalled": "Not installed",
+  "turnsOnAt": "Turns on at {{time}}.",
+  "turnsOffAt": "Turns off at {{time}}. It keeps working until then.",
+  "turnOn": "Turn on {{name}}",
+  "turnOff": "Turn off {{name}}",
+  "turningOn": "{{name}} turns on in 2 minutes",
+  "turningOff": "{{name}} turns off in 2 minutes",
+  "readOnly": "Your profile can see the extensions but not turn them on or off.",
+  "tenantNotActive": "Extensions can change only while the organization is active.",
+  "reason": "Reason",
+  "reasonHint": "Kept with the change in the audit trail.",
+  "required": "Required",
+  "onHint": {
+    "kiroku": "Recording starts in 2 minutes. What happened while it was off is not recovered.",
+    "nagare": "Webhooks start in 2 minutes. Events from while it was off are not sent."
+  },
+  "isOff": "{{name}} is off",
+  "offState": {
+    "nagare": "No webhooks are sent and no events are kept while it is off."
+  },
+  "open": "See extensions",
+  "stops": {
+    "kiroku": {
+      "new": "From 2 minutes after you confirm, nothing your people and apps do is recorded.",
+      "gap": "That period is never recovered, not even after you turn it on again.",
+      "kumi": "What Kumi's operators do in your organization is still recorded.",
+      "old": "You can still read, verify and export the existing trail.",
+      "legal": "If your organization is regulated, check your legal duty to keep an audit trail first."
+    },
+    "nagare": {
+      "new": "From 2 minutes after you confirm, your webhooks stop. Deliveries still waiting are dropped.",
+      "gap": "What happens while it is off is never sent, not even after you turn it on again.",
+      "kept": "Your webhooks and their secrets are kept."
+    }
+  }
+}

@@ -11,6 +11,7 @@ import {
   RiErrorWarningLine,
   RiFileHistoryLine,
   RiFilter3Line,
+  RiPuzzle2Line,
   RiSearchEyeLine,
   RiTimeLine,
   RiUserLine,
@@ -33,7 +34,7 @@ import {FormDialog} from "@/components/FormDialog";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
-import {canCall, useMe} from "@/api/session";
+import {canCall, isExtensionOff, useMe} from "@/api/session";
 import {translateAction} from "@/lib/actions";
 import {buildExportURL, entriesQuery, type Entry, type EntryFilter, type ExportFormat, exportQuery} from "./queries";
 import {ActionName} from "./ActionName";
@@ -221,6 +222,16 @@ export function TrailPage() {
         subtitle={t("trail.subtitle")}
         actions={canCall(me, "kiroku.createExport") ? <ExportDialog filter={filter} dates={draft.dates} /> : undefined}
       />
+      {isExtensionOff(me, "kiroku") && (
+        <Alert className="mb-4">
+          <RiPuzzle2Line />
+          <AlertTitle>{t("trail.off")}</AlertTitle>
+          <AlertDescription>
+            {t("trail.offHint")}{" "}
+            {canCall(me, "kanri.getOwnTenant") && <Link to="/extensions">{t("trail.openExtensions")}</Link>}
+          </AlertDescription>
+        </Alert>
+      )}
       <div className="flex flex-col gap-3">
         <form aria-label={t("trail.filters")} className="flex flex-wrap items-center gap-2" onSubmit={apply} noValidate>
           <FilterSelect

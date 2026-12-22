@@ -9,6 +9,8 @@ import {toast} from "sonner";
 import {z} from "zod";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
+import {Label} from "@/components/ui/label";
+import {RadioGroup, RadioGroupItem} from "@/components/ui/radio-group";
 import {DataTable} from "@/components/data/DataTable";
 import {EmptyState} from "@/components/data/EmptyState";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
@@ -22,7 +24,8 @@ import {canCall, useMe} from "@/api/session";
 import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
 import {type PlanChoice, planChoiceSchema, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
-import {type Tenant, type TenantStatus, tenantsQuery} from "./queries";
+import {ContractEndField, needsContractEnd} from "./ContractEndField";
+import {type Tenant, type TenantKind, type TenantStatus, tenantsQuery} from "./queries";
 import {DateTime} from "@/components/data/DateTime";
 
 const statusTones: Record<TenantStatus, Tone> = {
@@ -31,6 +34,8 @@ const statusTones: Record<TenantStatus, Tone> = {
   suspended: "warning",
   closed: "neutral",
 };
+
+const customerKinds = ["saas", "byoc"] as const satisfies TenantKind[];
 
 const tenantStatuses: TenantStatus[] = ["provisioning", "active", "suspended", "closed"];
 
@@ -57,15 +62,21 @@ function buildTenantColumns(t: TFunction<"ops">): ColumnDef<Tenant>[] {
     },
     {
       id: "plan",
-      accessorFn: (tenant) => `${tenant.plan.id} v${tenant.plan.version}`,
+      accessorFn: (tenant) => (tenant.plan ? `${tenant.plan.id} v${tenant.plan.version}` : ""),
       header: t("tenants.plan"),
       enableSorting: true,
       cell: ({row}) => (
         <span>
-          <span className="font-mono text-[13px]">{row.original.plan.id}</span>
-          <span className="text-muted-foreground">{` v${row.original.plan.version}`}</span>
+          <span className="font-mono text-[13px]">{row.original.plan?.id}</span>
+          <span className="text-muted-foreground">{` v${row.original.plan?.version}`}</span>
         </span>
       ),
+    },
+    {
+      accessorKey: "kind",
+      header: t("tenants.kind"),
+      enableSorting: true,
+      cell: ({row}) => <span className="text-muted-foreground">{t(`tenants.kinds.${row.original.kind}`)}</span>,
     },
     {
       accessorKey: "status",
@@ -84,7 +95,13 @@ function buildTenantColumns(t: TFunction<"ops">): ColumnDef<Tenant>[] {
 }
 
 const tenantDraftKey = "tenant:new";
-const tenantDraftSchema = z.object({key: z.string(), name: z.string(), plan: planChoiceSchema});
+const tenantDraftSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  kind: z.enum(["saas", "byoc"]),
+  plan: planChoiceSchema,
+  contractEnd: z.string(),
+});
 
 type TenantDraft = z.infer<typeof tenantDraftSchema>;
 
@@ -129,6 +146,11 @@ export function TenantsPage() {
             label: t("tenants.status"),
             options: tenantStatuses.map((status) => ({value: status, label: t(`tenants.${status}`)})),
           },
+          {
+            columnId: "kind",
+            label: t("tenants.kind"),
+            options: customerKinds.map((kind) => ({value: kind, label: t(`tenants.kinds.${kind}`)})),
+          },
         ]}
         initialSort={[{id: "created_at", desc: true}]}
         hasNextPage={hasNextPage}
@@ -161,14 +183,23 @@ function CreateTenantDialog({restored, open, onOpenChange}: CreateTenantDialogPr
   const [key, renewKey] = useIdempotencyKey(restored?.key);
   const [name, setName] = useState(restored?.name ?? "");
   const [plan, setPlan] = useState<PlanChoice>(restored?.plan ?? {planId: "", version: ""});
+  const [kind, setKind] = useState(restored?.kind ?? "saas");
+  const [contractEnd, setContractEnd] = useState(restored?.contractEnd ?? "");
   const [checked, setChecked] = useState(false);
-  useKeepDraft(tenantDraftKey, open ? ({key, name, plan} satisfies TenantDraft) : undefined);
+  useKeepDraft(tenantDraftKey, open ? ({key, name, kind, plan, contractEnd} satisfies TenantDraft) : undefined);
+  const valid = name.trim() !== "" && readPlanVersion(plan) > 0 && (!needsContractEnd(kind) || contractEnd !== "");
   const create = useMutation({
     mutationFn: () =>
       readData(
         kanri.POST("/kanri/v1/tenants", {
           params: {header: {"Idempotency-Key": key}},
-          body: {name: name.trim(), plan_id: plan.planId, plan_version: readPlanVersion(plan)},
+          body: {
+            name: name.trim(),
+            kind,
+            plan_id: plan.planId,
+            plan_version: readPlanVersion(plan),
+            contract_ends_on: contractEnd || undefined,
+          },
         }),
       ),
     onSuccess: async (created) => {
@@ -198,7 +229,7 @@ function CreateTenantDialog({restored, open, onOpenChange}: CreateTenantDialogPr
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
-        if (name.trim() && readPlanVersion(plan)) create.mutate();
+        if (valid) create.mutate();
       }}
     >
       <Field
@@ -209,10 +240,40 @@ function CreateTenantDialog({restored, open, onOpenChange}: CreateTenantDialogPr
       >
         <Input id="tenant-name" value={name} onChange={(event) => setName(event.target.value)} />
       </Field>
+      <fieldset className="grid gap-1.5">
+        <legend className="mb-1.5 text-[13px] font-medium">{t("tenants.kindQuestion")}</legend>
+        <RadioGroup
+          value={kind}
+          onValueChange={(value) => setKind(value === "byoc" ? "byoc" : "saas")}
+          className="grid gap-2 sm:grid-cols-2"
+        >
+          {customerKinds.map((option) => (
+            <Label
+              key={option}
+              htmlFor={`tenant-kind-${option}`}
+              className="items-start gap-2.5 rounded-xl border p-3 font-normal has-data-checked:border-primary has-data-checked:bg-primary/5"
+            >
+              <RadioGroupItem id={`tenant-kind-${option}`} value={option} className="mt-0.5" />
+              <span className="grid gap-0.5">
+                <span className="font-medium">{t(`tenants.kinds.${option}`)}</span>
+                <span className="text-xs text-muted-foreground">{t(`tenants.kindHints.${option}`)}</span>
+              </span>
+            </Label>
+          ))}
+        </RadioGroup>
+        <p className="text-xs text-muted-foreground">{t("tenants.kindFixed")}</p>
+      </fieldset>
       <PlanVersionFields
         value={plan}
         onChange={setPlan}
         error={checked && !readPlanVersion(plan) ? t("tenants.required") : undefined}
+      />
+      <ContractEndField
+        id="tenant-contract-end"
+        kind={kind}
+        value={contractEnd}
+        onChange={setContractEnd}
+        checked={checked}
       />
       <StepUpNotice operation="kanri.createTenant" keepsForm restored={restored !== undefined && !create.isSuccess} />
     </FormDialog>

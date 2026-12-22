@@ -93,14 +93,14 @@ function rankAction(action: string): number {
 
 // previewPages answers the pages of the console a person with these scopes would see: a page shows when its
 // operation asks for a scope they have, or for none (ADR 24, section 8).
-export function previewPages(scopes: string[], catalog: ConsoleCatalog | undefined): PageEntry[] {
+export function previewPages(me: Me, scopes: string[], catalog: ConsoleCatalog | undefined): PageEntry[] {
   const scopeOf = new Map((catalog?.operations ?? []).map((op) => [op.name, op.scope]));
   const granted = new Set(scopes);
   const reaches = (operation: string) => {
     const scope = scopeOf.get(operation);
     return scope !== undefined && (scope === "" || granted.has(scope));
   };
-  return listPages().filter((page) =>
+  return listPages(me).filter((page) =>
     page.anyOf !== undefined ? page.anyOf.some(reaches) : page.operation !== undefined && reaches(page.operation),
   );
 }

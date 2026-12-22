@@ -231,7 +231,7 @@ function ProfileEditor({profile, draftKey, readOnly, operation, pending, error, 
   const creating = profile === undefined;
   const nameError = checked && creating && !namePattern.test(name) ? t("profiles.nameFormat") : undefined;
   const scopesError = checked && scopes.length === 0 ? t("profiles.scopesRequired") : undefined;
-  const pages = previewPages([...scopes, ...listBaseline(modules)], catalog.data);
+  const pages = previewPages(me, [...scopes, ...listBaseline(modules)], catalog.data);
   const missing = readOnly ? [] : listMissingScopes(me, scopes);
   const people = profile?.users_count ?? 0;
 

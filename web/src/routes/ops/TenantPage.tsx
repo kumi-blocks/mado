@@ -17,6 +17,7 @@ import {toast} from "sonner";
 import {z} from "zod";
 import {cn} from "cn";
 import {Alert, AlertDescription} from "@/components/ui/alert";
+import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Card, CardContent} from "@/components/ui/card";
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from "@/components/ui/table";
@@ -38,10 +39,14 @@ import {kanri} from "@/api/client";
 import {readCurrentPath, signInAgain} from "@/api/navigation";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
+import {formatPlainDay} from "@/lib/dates";
 import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
 import {useIdempotencyKey} from "@/lib/idempotency";
+import {ContractEndField, needsContractEnd} from "./ContractEndField";
+import {LicensesSection} from "./LicensesSection";
 import {type PlanChoice, planChoiceSchema, PlanVersionFields, readPlanVersion} from "./PlanVersionFields";
 import {type CloseRequest, type SuspendReason, type Tenant, tenantQuery} from "./queries";
+import {TenantExtensions} from "./TenantExtensions";
 import {TenantStatusBadge} from "./TenantsPage";
 
 // TenantPage is one customer tenant for Kumi's operators: its contract, its people and its lifecycle, the close
@@ -74,18 +79,21 @@ export function TenantPage() {
     );
   }
 
-  const products = Object.entries(data.products ?? {})
-    .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([name, entitlement]) => ({name, entitlement}));
-  const canChangeContract = canCall(me, "kanri.changeTenantContract") && data.status !== "closed";
-  const open = data.status !== "closed";
+  const platform = data.kind === "platform";
+  const open = data.status !== "closed" && !platform;
+  const canChangeContract = canCall(me, "kanri.changeTenantContract") && open;
 
   return (
     <>
       <PageHeader
         back={back}
         title={data.name}
-        badges={<TenantStatusBadge status={data.status} />}
+        badges={
+          <>
+            <TenantStatusBadge status={data.status} />
+            {data.kind !== "saas" && <Badge variant="outline">{t(`tenants.kinds.${data.kind}`)}</Badge>}
+          </>
+        }
         subtitle={
           <span className="inline-flex items-center gap-1 font-mono text-[13px]">
             {data.id}
@@ -110,44 +118,9 @@ export function TenantPage() {
       />
       <div className="grid gap-8">
         <TenantFacts tenant={data} />
-        <Section title={t("tenants.contract")} description={t("tenants.contractHint")}>
-          {products.length === 0 ? (
-            <EmptyState icon={RiBox3Line} title={t("tenants.noProducts")} description={t("tenants.noProductsHint")} />
-          ) : (
-            <div className="overflow-hidden rounded-lg border bg-card">
-              <Table aria-label={t("tenants.contract")}>
-                <TableHeader>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="pl-4">{t("tenants.product")}</TableHead>
-                    <TableHead className="text-right">{t("tenants.rate")}</TableHead>
-                    <TableHead className="text-right">{t("tenants.burst")}</TableHead>
-                    <TableHead className="pr-4 text-right">{t("tenants.usage")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products.map((row) => (
-                    <TableRow key={row.name}>
-                      <TableCell className="pl-4 font-medium capitalize">{row.name}</TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
-                        {row.entitlement.rate.rps.toLocaleString("en")}
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
-                        {row.entitlement.rate.burst.toLocaleString("en")}
-                      </TableCell>
-                      <TableCell className="pr-4 text-right">
-                        {row.entitlement.usage_blocked ? (
-                          <StatusBadge tone="danger">{t("tenants.usageBlocked")}</StatusBadge>
-                        ) : (
-                          <StatusBadge tone="success">{t("tenants.usageAllowed")}</StatusBadge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </Section>
+        {platform ? null : <ContractTable tenant={data} />}
+        <TenantExtensions tenant={data} />
+        {data.kind !== "saas" && canCall(me, "kanri.listTenantLicenses") && <LicensesSection tenant={data} />}
         {open && data.status !== "provisioning" && (
           <Lifecycle tenant={data} closeRequest={closeRequest} onCloseRequested={setCloseRequest} />
         )}
@@ -156,19 +129,74 @@ export function TenantPage() {
   );
 }
 
+// ContractTable is what the plan version gives the tenant, product by product.
+function ContractTable({tenant}: {tenant: Tenant}) {
+  const {t} = useTranslation("ops");
+  const products = Object.entries(tenant.products ?? {})
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([name, entitlement]) => ({name, entitlement}));
+  return (
+    <Section title={t("tenants.contract")} description={t("tenants.contractHint")}>
+      {products.length === 0 ? (
+        <EmptyState icon={RiBox3Line} title={t("tenants.noProducts")} description={t("tenants.noProductsHint")} />
+      ) : (
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <Table aria-label={t("tenants.contract")}>
+            <TableHeader>
+              <TableRow className="bg-muted/40 hover:bg-muted/40">
+                <TableHead className="pl-4">{t("tenants.product")}</TableHead>
+                <TableHead className="text-right">{t("tenants.rate")}</TableHead>
+                <TableHead className="text-right">{t("tenants.burst")}</TableHead>
+                <TableHead className="pr-4 text-right">{t("tenants.usage")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {products.map((row) => (
+                <TableRow key={row.name}>
+                  <TableCell className="pl-4 font-medium capitalize">{row.name}</TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {row.entitlement.rate.rps.toLocaleString("en")}
+                  </TableCell>
+                  <TableCell className="text-right font-mono tabular-nums">
+                    {row.entitlement.rate.burst.toLocaleString("en")}
+                  </TableCell>
+                  <TableCell className="pr-4 text-right">
+                    {row.entitlement.usage_blocked ? (
+                      <StatusBadge tone="danger">{t("tenants.usageBlocked")}</StatusBadge>
+                    ) : (
+                      <StatusBadge tone="success">{t("tenants.usageAllowed")}</StatusBadge>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
 // TenantFacts is the tenant's summary: its plan, its state in Kagi and when it started, at the top of the page.
 function TenantFacts({tenant}: {tenant: Tenant}) {
   const {t} = useTranslation("ops");
   const facts: {label: string; value: ReactNode; wide?: boolean}[] = [
-    {
-      label: t("tenants.plan"),
-      value: (
-        <Link to="/ops/plans/$planId" params={{planId: tenant.plan.id}} className="link">
-          <span className="font-mono text-[13px]">{tenant.plan.id}</span>
-          <span className="text-muted-foreground">{` v${tenant.plan.version}`}</span>
-        </Link>
-      ),
-    },
+    ...(tenant.plan
+      ? [
+          {
+            label: t("tenants.plan"),
+            value: (
+              <Link to="/ops/plans/$planId" params={{planId: tenant.plan.id}} className="link">
+                <span className="font-mono text-[13px]">{tenant.plan.id}</span>
+                <span className="text-muted-foreground">{` v${tenant.plan.version}`}</span>
+              </Link>
+            ),
+          },
+        ]
+      : []),
+    ...(tenant.contract_ends_on
+      ? [{label: t("tenants.contractEnd"), value: formatPlainDay(tenant.contract_ends_on)}]
+      : []),
     {label: t("tenants.createdAt"), value: <DateTime value={tenant.created_at} />},
     {label: t("tenants.identity"), value: <IdentityState tenant={tenant} />, wide: true},
     ...(tenant.status_reason ? [{label: t("tenants.statusReason"), value: tenant.status_reason, wide: true}] : []),
@@ -356,7 +384,7 @@ const suspendReasons = ["payment", "fraud", "request"] as const satisfies Suspen
 const isSuspendDraft = matchDraft(z.object({key: z.string(), reason: z.enum(suspendReasons), note: z.string()}));
 const isReactivateDraft = matchDraft(z.object({key: z.string(), note: z.string()}));
 const isCloseDraft = matchDraft(z.object({key: z.string(), reason: z.string()}));
-const isContractDraft = matchDraft(z.object({key: z.string(), plan: planChoiceSchema}));
+const isContractDraft = matchDraft(z.object({key: z.string(), plan: planChoiceSchema, contractEnd: z.string()}));
 
 function SuspendDialog({tenant, onDone}: {tenant: Tenant; onDone: (tenant: Tenant) => Promise<void>}) {
   const {t} = useTranslation("ops");
@@ -559,16 +587,22 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
   const [open, setOpen] = useState(restored !== undefined);
   const [key, renewKey] = useIdempotencyKey(restored?.key);
   const [plan, setPlan] = useState<PlanChoice>(
-    restored?.plan ?? {planId: tenant.plan.id, version: String(tenant.plan.version)},
+    restored?.plan ?? {planId: tenant.plan?.id ?? "", version: String(tenant.plan?.version ?? "")},
   );
+  const [contractEnd, setContractEnd] = useState(restored?.contractEnd ?? tenant.contract_ends_on ?? "");
   const [checked, setChecked] = useState(false);
-  useKeepDraft(draftKey, open ? {key, plan} : undefined);
+  useKeepDraft(draftKey, open ? {key, plan, contractEnd} : undefined);
   const change = useMutation({
     mutationFn: () =>
       readData(
         kanri.PUT("/kanri/v1/tenants/{tenant_id}/contract", {
           params: {path: {tenant_id: tenant.id}, header: {"Idempotency-Key": key}},
-          body: {plan_id: plan.planId, plan_version: readPlanVersion(plan), overrides: tenant.overrides},
+          body: {
+            plan_id: plan.planId,
+            plan_version: readPlanVersion(plan),
+            contract_ends_on: contractEnd || undefined,
+            overrides: tenant.overrides,
+          },
         }),
       ),
     onSuccess: async (updated) => {
@@ -581,7 +615,7 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
   return (
     <FormDialog
       label={t("tenants.changeContract")}
-      description={t("tenants.changeContractHint")}
+      description={t(tenant.kind === "byoc" ? "tenants.changeContractOwnHint" : "tenants.changeContractHint")}
       icon={<RiQuillPenLine />}
       triggerVariant="outline"
       open={open}
@@ -597,13 +631,20 @@ function ChangeContractDialog({tenant}: {tenant: Tenant}) {
       onSubmit={(event) => {
         event.preventDefault();
         setChecked(true);
-        if (readPlanVersion(plan)) change.mutate();
+        if (readPlanVersion(plan) && (contractEnd || !needsContractEnd(tenant.kind))) change.mutate();
       }}
     >
       <PlanVersionFields
         value={plan}
         onChange={setPlan}
         error={checked && !readPlanVersion(plan) ? t("tenants.required") : undefined}
+      />
+      <ContractEndField
+        id="contract-end"
+        kind={tenant.kind}
+        value={contractEnd}
+        onChange={setContractEnd}
+        checked={checked}
       />
       <StepUpNotice
         operation="kanri.changeTenantContract"

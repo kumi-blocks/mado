@@ -15,6 +15,7 @@ import {readTimeZone} from "@/lib/dates";
 import {translateAction} from "@/lib/actions";
 import {TenantStatusBadge} from "@/routes/ops/TenantsPage";
 import type {Tenant} from "@/routes/ops/queries";
+import {ExpiringLicensesNotice} from "./LicenseNotices";
 import {Panel, PanelBody, StatCard} from "./OverviewParts";
 import {overviewAuditQuery, overviewKeysQuery, overviewPlansQuery, overviewTenantsQuery} from "./queries";
 
@@ -73,6 +74,7 @@ export function PlatformOverview() {
 
   return (
     <div className="grid gap-6">
+      {canCall(me, "kanri.listLicenses") && <ExpiringLicensesNotice />}
       {(readsTenants || readsPlans) && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {readsTenants && (
@@ -161,7 +163,7 @@ export function PlatformOverview() {
                         <ItemDescription className="truncate text-xs">
                           {tenant.identity.applied_version < tenant.identity.desired_version
                             ? t("overview.identityBehind")
-                            : `${tenant.plan.id} v${tenant.plan.version}`}
+                            : tenant.plan && `${tenant.plan.id} v${tenant.plan.version}`}
                         </ItemDescription>
                       </ItemContent>
                       <ItemActions>

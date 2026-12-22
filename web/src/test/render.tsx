@@ -14,6 +14,9 @@ export const TENANT = "0199aaaa-0000-7000-8000-000000000001";
 export function buildMe(operations: string[], overrides: Partial<Me> = {}): Me {
   return {
     tenant_id: TENANT,
+    tenant_kind: overrides.area === "platform" ? "platform" : "saas",
+    own_installation: false,
+    extensions: [],
     area: "tenant",
     user: {subject: "user-1", name: "Test Admin", email: "admin@acme.test"},
     mfa: true,

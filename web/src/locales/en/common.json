@@ -20,10 +20,16 @@
     "plans": "Plans",
     "clientPeople": "Customer people",
     "signingKeys": "Signing keys",
-    "platformTrail": "Platform audit trail",
+    "platformTrail": "Access changes",
     "registry": "Registry",
     "holders": "Holders",
-    "holds": "Holds"
+    "holds": "Holds",
+    "organization": "Organization",
+    "extensions": "Extensions",
+    "ownLicenses": "Licenses",
+    "installedLicense": "License",
+    "licenses": "Licenses",
+    "off": "Off"
   },
   "area": {
     "tenant": "Organization",
@@ -54,15 +60,13 @@
     "contractUnavailable": "The contract could not be read, so only the organization is shown.",
     "link": "Address of the console",
     "linkHint": "Send this address to the people of the organization: they sign in with their email, and the console finds the organization.",
-    "subtitle": "Money, activity and webhooks of your organization at a glance.",
+    "subtitle": "Your organization at a glance.",
     "subtitlePlatform": "Tenants, platform changes and signing keys at a glance.",
     "productsHint": "What your contract includes. Changing it goes through Kumi.",
     "linkCopyHint": "People sign in here with their email; the console finds the organization.",
     "start": "Start here",
     "descriptions": {
       "kura": "Ledgers, accounts, balances and transactions.",
-      "nagare": "Webhooks and the stream of events.",
-      "kiroku": "The audit trail of the organization.",
       "kagi": "People, apps and sign-in.",
       "kanri": "Tenants, plans and contracts."
     },
@@ -154,6 +158,18 @@
       "previous": "Previous",
       "pending": "Pending",
       "retired": "Retired"
+    },
+    "runsInYours": "Runs in your installation",
+    "licenses": {
+      "open": "See licenses",
+      "expired_one": "{{count}} license expired.",
+      "expired_other": "{{count}} licenses expired.",
+      "expiring_one": "{{count}} license expires within {{days}} days.",
+      "expiring_other": "{{count}} licenses expire within {{days}} days.",
+      "own": {
+        "expiring": "Your license expires on {{date}}",
+        "expired": "Your license expired on {{date}}"
+      }
     }
   },
   "actions": {
@@ -245,5 +261,9 @@
     "all": "All",
     "filter": "Filter by {{column}}",
     "actions": "Actions"
+  },
+  "day": {
+    "pick": "Pick a day",
+    "clear": "Clear the day"
   }
 }

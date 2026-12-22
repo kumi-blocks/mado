@@ -3,7 +3,10 @@ import {Controller, useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {z} from "zod";
 import {useTranslation} from "react-i18next";
+import {RiPuzzle2Line} from "@remixicon/react";
+import {Link} from "@tanstack/react-router";
 import {toast} from "sonner";
+import {Alert, AlertDescription} from "@/components/ui/alert";
 import {Card, CardContent} from "@/components/ui/card";
 import {FieldDescription, FieldGroup, FieldLegend, FieldSet} from "@/components/ui/field";
 import {Input} from "@/components/ui/input";
@@ -14,7 +17,7 @@ import {ProblemAlert} from "@/components/ProblemAlert";
 import {SettingsHeading} from "@/components/layout/SettingsHeading";
 import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
-import {canCall, useMe} from "@/api/session";
+import {canCall, isExtensionOff, useMe} from "@/api/session";
 import {type Settings, settingsQuery} from "@/routes/audit/queries";
 import {FormField, FormFooter} from "./FormParts";
 
@@ -61,7 +64,8 @@ function SettingsForm({settings}: {settings: Settings}) {
   const {t} = useTranslation("audit");
   const me = useMe();
   const queryClient = useQueryClient();
-  const editable = canCall(me, "kiroku.updateSettings");
+  const off = isExtensionOff(me, "kiroku");
+  const editable = canCall(me, "kiroku.updateSettings") && !off;
   const form = useForm<SettingsDraft>({resolver: zodResolver(settingsSchema), defaultValues: readDraft(settings)});
   const save = useMutation({
     mutationFn: (draft: SettingsDraft) =>
@@ -96,6 +100,14 @@ function SettingsForm({settings}: {settings: Settings}) {
       <Card>
         <CardContent className="flex flex-col gap-6">
           <ProblemAlert error={save.error} />
+          {off && (
+            <Alert>
+              <RiPuzzle2Line />
+              <AlertDescription>
+                {t("settings.off")} <Link to="/extensions">{t("trail.openExtensions")}</Link>
+              </AlertDescription>
+            </Alert>
+          )}
           <FieldSet>
             <FieldLegend>{t("settings.recording")}</FieldLegend>
             <FieldDescription>{t("settings.recordingHint")}</FieldDescription>

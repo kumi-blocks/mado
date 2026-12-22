@@ -25,7 +25,7 @@ export function PlanVersionFields({
   const plans = (data?.plans ?? []).filter((plan) => plan.latest_version > 0);
   if (failure) return <ProblemAlert error={failure} />;
   return (
-    <div className="grid gap-4 sm:grid-cols-[2fr_1fr] sm:gap-3">
+    <div className="grid gap-4 sm:grid-cols-[2fr_1fr] sm:items-start sm:gap-3">
       <Field id="contract-plan" label={t("tenants.plan")} error={error}>
         <Select
           items={plans.map((plan) => ({value: plan.id, label: `${plan.name} (${plan.id})`}))}

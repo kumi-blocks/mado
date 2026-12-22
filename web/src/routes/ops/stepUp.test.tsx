@@ -15,6 +15,7 @@ const starter = {
       version: 1,
       created_at: "2026-12-01T10:00:00Z",
       products: {kura: {rate: {rps: 50, burst: 100}, resource_limits: {}, meters: []}},
+      extensions: {kiroku: {resource_limits: {}}},
     },
   ],
 };
@@ -125,7 +126,7 @@ describe("a write that asks for a recent second factor", () => {
     const assign = openPage(path);
     renderAt(path, buildOperator());
     const user = userEvent.setup();
-    const rps = await screen.findByLabelText("Requests per second");
+    const rps = (await screen.findAllByLabelText("Requests per second"))[0];
     await user.clear(rps);
     await user.type(rps, "80");
     await user.click(screen.getByRole("button", {name: "Publish version 2"}));
@@ -134,11 +135,11 @@ describe("a write that asks for a recent second factor", () => {
 
     openPage(path);
     renderAt(path, buildOperator());
-    expect(await screen.findByLabelText("Requests per second")).toHaveValue("80");
+    expect((await screen.findAllByLabelText("Requests per second"))[0]).toHaveValue("80");
     expect(screen.getByText(/Nothing was sent yet/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", {name: "Add meter"}));
     await user.click(screen.getByRole("button", {name: "Remove meter 1"}));
-    expect(screen.getByLabelText("Requests per second")).toHaveValue("80");
+    expect(screen.getAllByLabelText("Requests per second")[0]).toHaveValue("80");
     expect(listWrites()).toHaveLength(1);
   });
 });

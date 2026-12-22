@@ -173,10 +173,12 @@
     "contract": "Contract",
     "installation": "Installation",
     "installed": "Installed",
-    "contractOf": "Contract of {{name}}.",
     "what": "What it does",
     "state": "State",
-    "empty": "No product in the contract."
+    "empty": "No product in the contract.",
+    "organization": "Organization",
+    "plan": "Plan",
+    "ends": "Contract ends"
   },
   "account": {
     "title": "Account",
