@@ -327,8 +327,7 @@ describe("the onboarding of customer people", () => {
   it("onboards a person and shows the temporary password once", async () => {
     const calls = stubFetch(({method, path}) => {
       if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
-      if (method === "GET" && path.startsWith(onboardings))
-        return {body: {data: [pending, activated], page: {has_more: false}}};
+      if (method === "GET" && path.startsWith(onboardings)) return {body: {data: [pending], page: {has_more: false}}};
       if (method === "POST" && path === onboardings) {
         return {status: 201, body: {...pending, user_id: "u-3", username: "caio", temporary_password: "Temp-Pass-123"}};
       }
@@ -337,8 +336,6 @@ describe("the onboarding of customer people", () => {
     renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
     expect(await screen.findByText("ana")).toBeInTheDocument();
     expect(screen.getByText("Waiting for the first sign-in")).toBeInTheDocument();
-    expect(screen.getByText("Signed in")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", {name: "Issue new password"})).toHaveLength(1);
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", {name: "Add person"}));
@@ -356,6 +353,28 @@ describe("the onboarding of customer people", () => {
       email: "caio@acme.test",
       profile: "tenant-admin",
     });
+  });
+
+  it("says why nobody else is onboarded once a person entered the tenant", async () => {
+    stubFetch(({method, path}) => {
+      if (method === "GET" && path.startsWith("/api/kanri/kanri/v1/tenants?")) return {body: {tenants: [tenant]}};
+      if (method === "GET" && path.startsWith(onboardings))
+        return {body: {data: [pending, activated], page: {has_more: false}}};
+      if (method === "POST") {
+        return {status: 409, body: {code: "KAGI-0047", title: "Someone already entered the tenant", status: 409}};
+      }
+      return undefined;
+    });
+    renderAt(`/ops/people?tenant=${customer}`, buildOnboarder());
+    expect(await screen.findByText("Signed in")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", {name: "Issue new password"})).toHaveLength(1);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", {name: "Issue new password"}));
+    const alert = await screen.findByRole("alertdialog");
+    await user.click(within(alert).getByRole("button", {name: "Issue new password"}));
+    expect(await screen.findByText(/^Someone already entered this tenant/)).toBeInTheDocument();
+    expect(screen.queryByText("Temporary password of ana")).not.toBeInTheDocument();
   });
 
   it("reissues the temporary password and cancels an onboarding", async () => {

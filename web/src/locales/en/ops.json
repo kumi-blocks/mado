@@ -193,7 +193,7 @@
   },
   "people": {
     "title": "Customer people",
-    "subtitle": "Onboard the first people of a tenant. Kagi issues each one a temporary password, shown once, which the first sign-in changes.",
+    "subtitle": "Onboard the first people of a tenant, until one of them signs in. Kagi issues each one a temporary password, shown once, which the first sign-in changes.",
     "add": "Add person",
     "addHint": "The person gets a temporary password to sign in with once; the first sign-in changes it and sets up the second factor.",
     "tenant": "Tenant",

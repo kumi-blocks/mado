@@ -812,7 +812,7 @@ export interface paths {
         put?: never;
         /**
          * Release the email domain of a tenant
-         * @description Platform tenant only, for a dispute the support settles: the tenant loses its claim, and both audit logs record it. Asks a token with amr mfa from a person, when the tenant requires the second factor; an app's passes.
+         * @description For a dispute the support settles: the tenant loses its claim, and both audit logs record it. Only a person of the platform tenant, with a token that proves MFA (amr mfa); an app is refused.
          */
         post: operations["releaseTenantDomain"];
         delete?: never;
@@ -836,7 +836,7 @@ export interface paths {
         put?: never;
         /**
          * Onboard a person into a customer tenant
-         * @description Creates a tenant-admin or an auditor of the customer tenant with a temporary password, answered only once. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description Creates a tenant-admin or an auditor of the customer tenant with a temporary password, answered only once. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["createOnboardingPerson"];
         delete?: never;
@@ -856,7 +856,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel the onboarding of a person
-         * @description Only before the person's first sign-in: disables the person and revokes its tokens. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description Only before the person's first sign-in: disables the person and revokes its tokens. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["cancelOnboarding"];
         delete?: never;
@@ -876,7 +876,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a new temporary password to an onboarded person
-         * @description Only before the person's first sign-in; the previous temporary password stops signing in. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
+         * @description Only before the person's first sign-in; the previous temporary password stops signing in. It works only until a person enters the tenant, by password or by SSO: after that the answer is KAGI-0047, whatever becomes of that person. Platform tenant only, with a token that proves MFA (amr mfa); the audit goes to the platform tenant and to the customer tenant.
          */
         post: operations["reissueTemporaryPassword"];
         delete?: never;
@@ -1342,7 +1342,7 @@ export interface components {
         OnboardingBody: {
             /**
              * Format: date-time
-             * @description When the person changed the temporary password at the first sign-in
+             * @description When the person changed the temporary password at the first sign-in or, without that, first entered by SSO
              */
             activated_at?: string;
             /** Format: date-time */
@@ -1366,7 +1366,7 @@ export interface components {
              */
             profile?: "tenant-admin" | "auditor";
             /**
-             * @description Reissue and cancel only while pending or expired
+             * @description Reissue and cancel only while pending or expired, and until a person enters the tenant
              * @enum {string}
              */
             status: "pending" | "expired" | "activated" | "cancelled";
@@ -8378,7 +8378,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0020" | "KUMI-0006";
+                        code?: "KAGI-0020" | "KAGI-0047" | "KUMI-0006";
                     };
                 };
             };
@@ -8499,7 +8499,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0013";
+                        code?: "KAGI-0013" | "KAGI-0047";
                     };
                 };
             };
@@ -8621,7 +8621,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0013";
+                        code?: "KAGI-0013" | "KAGI-0047";
                     };
                 };
             };

@@ -245,6 +245,14 @@ function isClosed(person: Onboarding): boolean {
   return person.status === "activated" || person.status === "cancelled";
 }
 
+function isEntered(list: Onboarding[]): boolean {
+  return list.some((person) => person.status === "activated");
+}
+
+function refuseEntered() {
+  return buildProblem(409, "KAGI-0047", "Someone already entered the tenant");
+}
+
 const userHandlers = [
   kagiHttp.get("/v1/users", ({request, response}) => {
     const store = readStore();
@@ -707,6 +715,7 @@ const platformHandlers = [
   kagiHttp.post("/v1/tenants/{tenant_id}/onboarding/people", async ({params, request, response}) => {
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
     const list = readOnboardings(params.tenant_id);
+    if (isEntered(list)) return response(409).json(refuseEntered());
     const body = await request.json();
     const username = body.username.trim().toLowerCase();
     const email = body.email.trim().toLowerCase();
@@ -736,6 +745,7 @@ const platformHandlers = [
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
     const list = readOnboardings(params.tenant_id);
     const person = list.find((p) => p.user_id === params.user_id);
+    if (isEntered(list)) return response(409).json(refuseEntered());
     if (!person) return response(404).json(notFound("onboarding"));
     if (isClosed(person)) {
       return response(409).json(buildProblem(409, "KAGI-0013", "The onboarding is closed"));
@@ -749,6 +759,7 @@ const platformHandlers = [
     if (!isPlatformSession()) return response(403).json(refusePlatformOnly());
     const list = readOnboardings(params.tenant_id);
     const person = list.find((p) => p.user_id === params.user_id);
+    if (isEntered(list)) return response(409).json(refuseEntered());
     if (!person) return response(404).json(notFound("onboarding"));
     if (isClosed(person)) {
       return response(409).json(buildProblem(409, "KAGI-0013", "The onboarding is closed"));
