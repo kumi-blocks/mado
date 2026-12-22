@@ -1,6 +1,6 @@
-# platform-mado
+# Mado
 
-Binário do Mado, o console web da Kumi. É por ele que o admin do cliente gerencia equipe, apps, login, ledger, eventos e auditoria, e que o operador da Kumi gerencia tenants e planos. O desenho está no ADR 24, e o login no ADR 30 e no ADR 34.
+Binário do Mado (窓, janela), o console web da Kumi. É por ele que o admin do cliente gerencia equipe, apps, login, ledger, eventos e auditoria, e que o operador da Kumi gerencia tenants e planos. O desenho está no ADR 24, e o login no ADR 30 e no ADR 34.
 
 ## Objetivo
 
