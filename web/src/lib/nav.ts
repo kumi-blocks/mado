@@ -21,6 +21,7 @@ import {
   RiPuzzle2Line,
   RiSettings4Line,
   RiShieldCheckLine,
+  RiShieldFlashLine,
   RiShieldKeyholeLine,
   RiShieldUserLine,
   RiTeamLine,
@@ -93,6 +94,19 @@ const sections: NavSection[] = [
       {key: "assets", label: "nav.assets", to: "/ledger/assets", icon: RiCoinsLine, operation: "kura.listAssets"},
       {key: "holders", label: "nav.holders", to: "/ledger/holders", icon: RiTeamLine, operation: "kura.listHolders"},
       {key: "holds", label: "nav.holds", to: "/ledger/holds", icon: RiHourglassLine, operation: "kura.listHolds"},
+    ],
+  },
+  {
+    key: "control",
+    label: "nav.control",
+    items: [
+      {
+        key: "policies",
+        label: "nav.policies",
+        to: "/control/policies",
+        icon: RiShieldFlashLine,
+        operation: "mamori.listPolicies",
+      },
     ],
   },
   {

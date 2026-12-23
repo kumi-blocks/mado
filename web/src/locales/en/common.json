@@ -32,7 +32,9 @@
     "licenses": "Licenses",
     "off": "Off",
     "accessMatrix": "Who may call",
-    "kumiAccess": "Kumi's access"
+    "kumiAccess": "Kumi's access",
+    "control": "Transaction control",
+    "policies": "Policies"
   },
   "area": {
     "tenant": "Organization",
@@ -71,7 +73,8 @@
     "descriptions": {
       "kura": "Ledgers, accounts, balances and transactions.",
       "kagi": "People, apps and sign-in.",
-      "kanri": "Tenants, plans and contracts."
+      "kanri": "Tenants, plans and contracts.",
+      "mamori": "Rules and limits that decide whether a transaction may go on."
     },
     "shortcuts": {
       "tenants": "Create tenants, change contracts and suspend or close them.",

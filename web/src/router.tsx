@@ -25,6 +25,9 @@ import {HoldPage} from "@/routes/ledger/HoldPage";
 import {RoutePage} from "@/routes/ledger/RoutePage";
 import {ScheduledTransactionPage} from "@/routes/ledger/ScheduledTransactionPage";
 import {DailyClosePage} from "@/routes/ledger/DailyClosePage";
+import {PoliciesPage} from "@/routes/control/PoliciesPage";
+import {PolicyPage} from "@/routes/control/PolicyPage";
+import {PolicyVersionPage} from "@/routes/control/PolicyVersionPage";
 import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
@@ -222,6 +225,21 @@ const closeRoute = createRoute({
   path: "/ledger/$ledgerId/closes/$day",
   component: DailyClosePage,
 });
+const policiesRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/control/policies",
+  component: PoliciesPage,
+});
+const policyRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/control/policies/$policyId",
+  component: PolicyPage,
+});
+const policyVersionRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/control/policies/$policyId/versions/$version",
+  component: PolicyVersionPage,
+});
 function NagarePages() {
   const {t} = useTranslation();
   return <ExtensionGate name="nagare" title={t("nav.events")} />;
@@ -334,6 +352,9 @@ export const routeTree = rootRoute.addChildren([
     ledgerRouteRoute,
     scheduledRoute,
     closeRoute,
+    policiesRoute,
+    policyRoute,
+    policyVersionRoute,
     nagareRoute.addChildren([subscriptionsRoute, subscriptionRoute, eventsRoute]),
     tenantsRoute,
     opsTenantRoute,

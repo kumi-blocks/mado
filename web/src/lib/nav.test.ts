@@ -39,6 +39,10 @@ describe("the menu", () => {
     expect(sectionsOf([...kura, ...nagare])).toEqual(["home", "ledger", "events"]);
   });
 
+  it("opens transaction control to who contracted only Mamori", () => {
+    expect(sectionsOf(["kagi.listUsers", "mamori.listPolicies"])).toEqual(["home", "control", "access"]);
+  });
+
   it("shows the audit trail when Kiroku is contracted", () => {
     expect(listKeys(["kiroku.listEntries", "kiroku.getSettings"])).toEqual(["overview", "trail"]);
   });
