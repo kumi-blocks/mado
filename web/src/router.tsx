@@ -31,6 +31,7 @@ import {DecisionsPage, readDecisionFilter} from "@/routes/control/DecisionsPage"
 import {PoliciesPage} from "@/routes/control/PoliciesPage";
 import {PolicyPage} from "@/routes/control/PolicyPage";
 import {PolicyVersionPage} from "@/routes/control/PolicyVersionPage";
+import {readReviewFilter, ReviewPage, ReviewsPage} from "@/routes/control/ReviewsPage";
 import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
@@ -248,6 +249,17 @@ const contextsRoute = createRoute({
   path: "/control/contexts",
   component: ContextsPage,
 });
+const reviewsRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/control/reviews",
+  component: ReviewsPage,
+  validateSearch: readReviewFilter,
+});
+const reviewRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/control/reviews/$decisionId",
+  component: ReviewPage,
+});
 const decisionsRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/control/decisions",
@@ -375,6 +387,8 @@ export const routeTree = rootRoute.addChildren([
     policyRoute,
     policyVersionRoute,
     contextsRoute,
+    reviewsRoute,
+    reviewRoute,
     decisionsRoute,
     decisionRoute,
     nagareRoute.addChildren([subscriptionsRoute, subscriptionRoute, eventsRoute]),

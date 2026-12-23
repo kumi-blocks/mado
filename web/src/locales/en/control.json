@@ -172,7 +172,8 @@
     "windowSame": "The window needs to end at another time",
     "deadline": "Type a whole number that makes between 5 minutes and 31 days",
     "context": "Lowercase letters, digits, _ . : or -, starting with a letter or a digit",
-    "policy": "Pick a policy"
+    "policy": "Pick a policy",
+    "reason": "Write the reason"
   },
   "modes": {
     "off": "Off",
@@ -216,6 +217,35 @@
     "confirmed": "Confirmed",
     "released": "Released",
     "expired": "Expired"
+  },
+  "resolutions": {
+    "approved": "Approved",
+    "refused": "Refused"
+  },
+  "reviews": {
+    "title": "Reviews",
+    "one": "Review",
+    "subtitle": "Transactions your policies left for a person to answer, the oldest first.",
+    "deadline": "Answer until",
+    "empty": "Nothing waits for an answer",
+    "emptyHint": "A transaction shows here when a rule or a limit answers review in a context that enforces its policy.",
+    "emptyFiltered": "Nothing waits for an answer in this context",
+    "hint": "Check why it came here and what was asked. Approving tells the app to go on and takes the limits. Refusing stops the transaction for good.",
+    "readOnly": "Waiting for a person with the scope mamori:reviews:write to answer.",
+    "answer": "Answer",
+    "reason": "Reason",
+    "reasonHint": "It stays with the decision and goes to the audit trail.",
+    "reviewedBy": "Answered by",
+    "reviewedAt": "Answered",
+    "approve": "Approve",
+    "refuse": "Refuse",
+    "done": {
+      "approved": "Approved. The app may go on.",
+      "refused": "Refused. The transaction does not go on."
+    },
+    "changed": "The app asked again after you opened this",
+    "changedHint": "Nothing was answered. The decision above is now attempt {{attempt}}: check it before you answer.",
+    "readAgain": "I checked attempt {{attempt}}"
   },
   "decisions": {
     "title": "Decisions",

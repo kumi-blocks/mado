@@ -1,6 +1,6 @@
 import {useTranslation} from "react-i18next";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
-import type {ContextMode, DecisionStatus, Effect} from "./queries";
+import type {ContextMode, DecisionStatus, Effect, Resolution} from "./queries";
 
 const effectTones: Record<Effect, Tone> = {allow: "success", review: "warning", deny: "danger"};
 
@@ -16,6 +16,14 @@ const modeTones: Record<ContextMode, Tone> = {off: "neutral", advisory: "info", 
 export function ModeBadge({mode}: {mode: ContextMode}) {
   const {t} = useTranslation("control");
   return <StatusBadge tone={modeTones[mode]}>{t(`modes.${mode}`)}</StatusBadge>;
+}
+
+const resolutionTones: Record<Resolution, Tone> = {approved: "success", refused: "danger"};
+
+// ResolutionBadge shows what a person answered to a review.
+export function ResolutionBadge({resolution}: {resolution: Resolution}) {
+  const {t} = useTranslation("control");
+  return <StatusBadge tone={resolutionTones[resolution]}>{t(`resolutions.${resolution}`)}</StatusBadge>;
 }
 
 const statusTones: Record<DecisionStatus, Tone> = {

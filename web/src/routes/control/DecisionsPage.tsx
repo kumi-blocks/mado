@@ -1,25 +1,22 @@
-import {useState} from "react";
-import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {useInfiniteQuery} from "@tanstack/react-query";
 import {Link, useNavigate, useSearch} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
 import {RiAuctionLine} from "@remixicon/react";
 import {Button} from "@/components/ui/button";
-import {Input} from "@/components/ui/input";
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
 import {DataTable} from "@/components/data/DataTable";
 import {DateTime} from "@/components/data/DateTime";
 import {EmptyState} from "@/components/data/EmptyState";
 import {PageHeader} from "@/components/layout/PageHeader";
-import {canCall, useMe} from "@/api/session";
 import {DecisionStatusBadge, EffectBadge, ModeBadge} from "./Badges";
+import {ContextFilter, readContext} from "./ContextFilter";
 import {ControlAmount} from "./ControlAmount";
-import {contextsQuery, type Decision, type DecisionFilter, decisionsQuery, type Effect} from "./queries";
+import {type Decision, type DecisionFilter, decisionsQuery, type Effect} from "./queries";
 
 const verdicts = ["allow", "review", "deny"] as const;
 const everyVerdict = "*";
-const contextPattern = /^[a-z0-9][a-z0-9_.:-]{0,127}$/;
 
 function isVerdict(value: unknown): value is Effect {
   return verdicts.some((verdict) => verdict === value);
@@ -27,8 +24,9 @@ function isVerdict(value: unknown): value is Effect {
 
 // readDecisionFilter keeps the filters of the address that Mamori takes.
 export function readDecisionFilter(search: Record<string, unknown>): DecisionFilter {
+  const context = readContext(search.context);
   return {
-    ...(typeof search.context === "string" && contextPattern.test(search.context) && {context: search.context}),
+    ...(context && {context}),
     ...(isVerdict(search.verdict) && {verdict: search.verdict}),
   };
 }
@@ -69,48 +67,6 @@ function buildDecisionColumns(t: TFunction<"control">): ColumnDef<Decision>[] {
       cell: ({row}) => <DecisionStatusBadge status={row.original.status} late={row.original.late} />,
     },
   ];
-}
-
-// ContextFilter takes the whole name of a context, as Mamori does, and suggests the known ones to who may read them.
-function ContextFilter({value, onApply}: {value: string; onApply: (context: string) => void}) {
-  const {t} = useTranslation("control");
-  const me = useMe();
-  const [typed, setTyped] = useState(value);
-  const contexts = useQuery({...contextsQuery, enabled: canCall(me, "mamori.listContexts")});
-  const context = typed.trim();
-  const valid = context === "" || contextPattern.test(context);
-  const apply = () => {
-    if (valid && context !== value) onApply(context);
-  };
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        apply();
-      }}
-    >
-      <Input
-        type="search"
-        list="decision-contexts"
-        aria-label={t("contexts.name")}
-        aria-invalid={!valid}
-        title={valid ? undefined : t("errors.context")}
-        placeholder={t("decisions.everyContext")}
-        className="w-52 font-mono text-[13px]"
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        onBlur={apply}
-      />
-      <datalist id="decision-contexts">
-        {(contexts.data ?? []).map((item) => (
-          <option key={item.context} value={item.context}>
-            {item.context}
-          </option>
-        ))}
-      </datalist>
-    </form>
-  );
 }
 
 // DecisionsPage lists what the policies answered to the apps, the latest first. The filters stay in the address.

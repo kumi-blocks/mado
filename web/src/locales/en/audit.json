@@ -208,7 +208,9 @@
     "license_downloaded": "License package downloaded",
     "policy_publish": "Policy published",
     "policy_revert": "Policy reverted to an earlier version",
-    "context_change": "Context's policy or mode changed"
+    "context_change": "Context's policy or mode changed",
+    "review_approved": "Transaction in review approved",
+    "review_refused": "Transaction in review refused"
   },
   "platform": {
     "title": "Access changes",

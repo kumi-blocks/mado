@@ -9,7 +9,7 @@ Binário do Mado (窓, janela), o console web da Kumi. É por ele que o admin do
 - Repassar para cada produto só as operações que o OpenAPI dele declara, em `/api/<serviço>/*`, com um token por produto.
 - Mostrar o menu pelo que o tenant contratou, pelo que está instalado e pelos escopos da sessão (ADR 32).
 - Dar ao admin do cliente a tela das extensões, onde ele liga e desliga o Kiroku e o Nagare. Com o Nagare desligado, as páginas dele somem do menu. A trilha continua no menu com o Kiroku desligado (ADR 41).
-- Dar ao cliente do Mamori as políticas: escrever as regras e os limites, publicar, voltar a uma versão, escolher a política e o modo de cada contexto e acompanhar as decisões (ADR 43). Só os apps pedem, confirmam e liberam decisões.
+- Dar ao cliente do Mamori as políticas: escrever as regras e os limites, publicar, voltar a uma versão, escolher a política e o modo de cada contexto, acompanhar as decisões e aprovar ou recusar as que ficaram em revisão (ADR 43). Só os apps pedem, confirmam e liberam decisões.
 - Dar ao operador o rascunho, o registro, o cancelamento e o pacote da licença de cada instalação, e ao cliente BYOC a licença dele. No console da própria instalação, a licença vem do Kura (ADR 39).
 - Pedir o segundo fator de novo quando a API do produto pedir, e devolver o formulário preenchido para a pessoa confirmar (ADR 40). O rascunho fica na aba do navegador por até 15 minutos, sem segredos.
 

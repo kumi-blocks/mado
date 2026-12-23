@@ -7,6 +7,7 @@ import {
   RiBookShelfLine,
   RiBox3Line,
   RiBuilding2Line,
+  RiChatCheckLine,
   RiCoinsLine,
   RiDashboardLine,
   RiDatabase2Line,
@@ -115,6 +116,13 @@ const sections: NavSection[] = [
         to: "/control/contexts",
         icon: RiRouteLine,
         operation: "mamori.listContexts",
+      },
+      {
+        key: "reviews",
+        label: "nav.reviews",
+        to: "/control/reviews",
+        icon: RiChatCheckLine,
+        operation: "mamori.listReviews",
       },
       {
         key: "decisions",

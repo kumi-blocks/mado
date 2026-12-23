@@ -94,6 +94,11 @@ export type Decision = Schemas["DecisionRecord"];
 export type DecisionDetail = Schemas["DecisionDetail"];
 export type DecisionStatus = Decision["status"];
 export type Finding = Schemas["Finding"];
+export type Review = Schemas["Review"];
+export type Resolution = Review["resolution"];
+
+// decisionsKey holds every read of a decision: the list, the reviews and each one alone.
+export const decisionsKey = ["mamori", "decisions"];
 
 export interface DecisionFilter {
   context?: string;
@@ -102,7 +107,7 @@ export interface DecisionFilter {
 
 export function decisionsQuery(filter: DecisionFilter) {
   return infiniteQueryOptions({
-    queryKey: ["mamori", "decisions", filter],
+    queryKey: [...decisionsKey, filter],
     queryFn: ({pageParam}) =>
       readData(
         mamori.GET("/mamori/v1/decisions", {
@@ -114,9 +119,28 @@ export function decisionsQuery(filter: DecisionFilter) {
   });
 }
 
+export interface ReviewFilter {
+  context?: string;
+}
+
+// reviewsQuery reads the decisions that wait for a person, the oldest first.
+export function reviewsQuery(filter: ReviewFilter) {
+  return infiniteQueryOptions({
+    queryKey: [...decisionsKey, "reviews", filter],
+    queryFn: ({pageParam}) =>
+      readData(
+        mamori.GET("/mamori/v1/reviews", {
+          params: {query: {...filter, limit: pageSize, cursor: pageParam || undefined}},
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => (last.page.has_more ? last.page.next_cursor : undefined),
+  });
+}
+
 export function decisionQuery(decisionId: string) {
   return queryOptions({
-    queryKey: ["mamori", "decisions", "detail", decisionId],
+    queryKey: [...decisionsKey, "detail", decisionId],
     queryFn: () =>
       readData(mamori.GET("/mamori/v1/decisions/{decision_id}", {params: {path: {decision_id: decisionId}}})),
   });

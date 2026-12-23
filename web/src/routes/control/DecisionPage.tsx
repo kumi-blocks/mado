@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
@@ -18,6 +19,7 @@ import {DecisionStatusBadge, EffectBadge, ModeBadge} from "./Badges";
 import {ControlAmount} from "./ControlAmount";
 import {LoadingRecord} from "./PolicyPage";
 import {type DecisionDetail, decisionQuery, type Finding, policyQuery} from "./queries";
+import {ReviewSection} from "./ReviewSection";
 
 function buildFindingColumns(t: TFunction<"control">): ColumnDef<Finding>[] {
   return [
@@ -89,12 +91,23 @@ function PolicyOfDecision({policy: {id, version}}: {policy: DecisionDetail["poli
   );
 }
 
-// DecisionPage is one decision: what the policy said and why, what the app was told, and what became of it.
 export function DecisionPage() {
   const {t} = useTranslation("control");
   const {decisionId} = useParams({from: "/console/control/decisions/$decisionId"});
+  return (
+    <DecisionRecord
+      key={decisionId}
+      decisionId={decisionId}
+      back={<BackLink to="/control/decisions" label={t("decisions.title")} />}
+    />
+  );
+}
+
+// DecisionRecord is one decision: what the policy said and why, what was asked, what a person answered when it went
+// to review, and what became of it.
+export function DecisionRecord({decisionId, back}: {decisionId: string; back: ReactNode}) {
+  const {t} = useTranslation("control");
   const {data: decision, error, isPending, refetch} = useQuery(decisionQuery(decisionId));
-  const back = <BackLink to="/control/decisions" label={t("decisions.title")} />;
   if (isPending) return <LoadingRecord />;
   if (error) {
     return (
@@ -105,6 +118,7 @@ export function DecisionPage() {
     );
   }
   const {asset, confirmed_amount: confirmed} = decision;
+  const inReview = decision.status === "in_review";
   const items: DetailItem[] = [
     {label: t("decisions.id"), value: decision.id, copy: decision.id},
     {label: t("decisions.outcome"), value: <EffectBadge effect={decision.outcome} />},
@@ -124,7 +138,12 @@ export function DecisionPage() {
       ? [{label: t("decisions.decidedAt"), value: <DateTime value={decision.decided_at} />}]
       : []),
     ...(decision.expires_at
-      ? [{label: t("decisions.expiresAt"), value: <DateTime value={decision.expires_at} />}]
+      ? [
+          {
+            label: t(inReview ? "reviews.deadline" : "decisions.expiresAt"),
+            value: <DateTime value={decision.expires_at} />,
+          },
+        ]
       : []),
     ...(decision.settled_at
       ? [{label: t("decisions.settledAt"), value: <DateTime value={decision.settled_at} />}]
@@ -143,7 +162,7 @@ export function DecisionPage() {
         }
       />
       <div className="grid gap-8">
-        {decision.outcome !== decision.verdict && (
+        {decision.mode !== "enforce" && decision.outcome !== decision.verdict && (
           <Alert>
             <RiInformationLine />
             <AlertTitle>{t(`decisions.wentOn.${decision.verdict}`)}</AlertTitle>
@@ -174,6 +193,7 @@ export function DecisionPage() {
           />
         </Section>
         <RequestSection request={decision.request} />
+        <ReviewSection decision={decision} />
       </div>
     </>
   );
