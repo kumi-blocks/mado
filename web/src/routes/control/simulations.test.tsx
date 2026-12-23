@@ -127,7 +127,13 @@ describe("asking for a simulation", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(simulationPage));
     expect(listWrites()).toHaveLength(1);
     const [{body}] = listWrites();
-    expect(body).toEqual({policy_id: policy.id, context: "pix-out", mode: "enforce", from: expect.any(String)});
+    expect(body).toEqual({
+      policy_id: policy.id,
+      revision: 4,
+      context: "pix-out",
+      mode: "enforce",
+      from: expect.any(String),
+    });
     const from = new Date(String(Object.entries(body ?? {}).find(([field]) => field === "from")?.[1])).getTime();
     expect(Math.abs(from - (askedAt - 90 * 86_400_000))).toBeLessThan(60_000);
   });

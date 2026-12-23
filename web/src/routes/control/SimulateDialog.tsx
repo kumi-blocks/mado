@@ -10,11 +10,11 @@ import {SearchSelect} from "@/components/Picker";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
 import {mamori} from "@/api/client";
-import {readData} from "@/api/problem";
+import {isApiError, readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {matchDraft} from "@/lib/draft";
 import {Choice} from "./Choice";
-import {contextsQuery, type Policy, simulationQuery, simulationsKey} from "./queries";
+import {contextsQuery, type Policy, policyQuery, REVISION_MISMATCH, simulationQuery, simulationsKey} from "./queries";
 
 const modes = ["enforce", "advisory"] as const;
 const periods = ["7", "30", "90"] as const;
@@ -59,12 +59,18 @@ export function SimulateDialog({policy, request, onChange, onClose, restored}: S
         mamori.POST("/mamori/v1/simulations", {
           body: {
             policy_id: policy.id,
+            revision: policy.revision,
             context,
             mode,
             from: new Date(Date.now() - Number(days) * dayInMs).toISOString(),
           },
         }),
       ),
+    onError: async (error) => {
+      if (isApiError(error, REVISION_MISMATCH)) {
+        await queryClient.invalidateQueries({queryKey: policyQuery(policy.id).queryKey, exact: true});
+      }
+    },
     onSuccess: async (simulation) => {
       onClose();
       await queryClient.invalidateQueries({queryKey: simulationsKey});

@@ -292,9 +292,10 @@ export const mamoriHandlers: HttpHandler[] = [
     return response(200).json(paginate(summaries, query));
   }),
   mamoriHttp.post("/mamori/v1/simulations", async ({request, response}) => {
-    const {policy_id, context, mode = "enforce", from, to} = await request.json();
+    const {policy_id, revision, context, mode = "enforce", from, to} = await request.json();
     const stored = policyStore.get(policy_id);
     if (!stored) return response(422).json(buildProblem(422, "MAMORI-0004", "Unknown policy"));
+    if (stored.policy.revision !== revision) return response(409).json(changed());
     if (simulationStore.map(advance).some(({status}) => status === "pending" || status === "running")) {
       return response(409).json(buildProblem(409, "MAMORI-0013", "Another simulation is open"));
     }

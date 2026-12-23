@@ -453,7 +453,7 @@ export interface paths {
          *
          *     Only decisions whose request is still kept are there, 90 days by default, and only the last attempt of each one.
          *     It does not know what people would have done after another answer. A tenant has one simulation open at a time:
-         *     another one is `409` `MAMORI-0013`.
+         *     another one is `409` `MAMORI-0013`. Another `revision` than the current one is `409` `MAMORI-0003`.
          */
         post: operations["createSimulation"];
         delete?: never;
@@ -615,6 +615,11 @@ export interface components {
              * @description The policy whose draft to try
              */
             policy_id: string;
+            /**
+             * Format: int64
+             * @description The revision of the draft that was read
+             */
+            revision: number;
             /**
              * Format: date-time
              * @description The first moment left out, at most 92 days after the first one. Now when absent.
@@ -3964,7 +3969,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0006" | "MAMORI-0013";
+                        code?: "KUMI-0006" | "MAMORI-0003" | "MAMORI-0013";
                     };
                 };
             };
