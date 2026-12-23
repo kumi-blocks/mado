@@ -56,7 +56,7 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		"kagi.updateMfaPolicy", "kagi.updatePasswordPolicy", "kagi.updatePasswordRecovery", "kagi.updateSignInPolicy",
 		"kagi.updateSystemSettings", "kagi.createProfile", "kagi.deleteProfile", "kagi.replaceProfile", "kagi.createUser",
 		"kagi.updateUserAccess", "kagi.updateUserBreakGlass", "kagi.unlinkFederatedIdentity", "mamori.createPolicy", "mamori.updatePolicyDraft",
-		"mamori.approveReview", "mamori.refuseReview")...)
+		"mamori.createSimulation", "mamori.approveReview", "mamori.refuseReview")...)
 	checkOperations(t, "fresh_mfa", fresh, "kanri.createPlan", "kanri.createPlanVersion", "kanri.createTenant", "kanri.changeTenantContract",
 		"kanri.suspendTenant", "kanri.reactivateTenant", "kanri.requestTenantClose", "kanri.approveTenantClose", "kanri.registerLicense",
 		"kanri.cancelLicense", "kanri.switchExtension", "kagi.claimIdentityDomain", "kagi.deleteIdentityDomain", "kagi.verifyIdentityDomain",

@@ -428,10 +428,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mamori/v1/simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List simulations
+         * @description From the newest to the oldest, without their reports.
+         */
+        get: operations["listSimulations"];
+        put?: never;
+        /**
+         * Try a draft on the decisions of the past
+         * @description Copies the draft and evaluates it over what a context was asked in a period, in the order it happened, so that the
+         *     limits add up as they would have. It changes no decision, counter or limit. The answer comes later in getSimulation.
+         *
+         *     What became of each transaction counts: one that was released or expired gives its limits back when it did, and a
+         *     confirmed one counts the real amount. One your app was never told to go on with is taken as done in full.
+         *     In `enforce` mode what the draft denies uses no limit. What it sends to review uses the limits only if a person
+         *     approved that transaction at the time. In `advisory` mode everything counts.
+         *
+         *     Only decisions whose request is still kept are there, 90 days by default, and only the last attempt of each one.
+         *     It does not know what people would have done after another answer. A tenant has one simulation open at a time:
+         *     another one is `409` `MAMORI-0013`.
+         */
+        post: operations["createSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mamori/v1/simulations/{simulation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a simulation
+         * @description `report` comes when `status` is `done`. While it is `running`, `evaluated` goes up.
+         */
+        get: operations["getSimulation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AssetReport: {
+            asset: string;
+            /** Format: int64 */
+            changed: number;
+            /** Format: int64 */
+            decisions: number;
+            /** @description The 10 changed decisions with the highest amounts */
+            largest: components["schemas"]["ChangedRecord"][];
+            /** @description From the verdict of the time to the one of the draft, with the ones that stay */
+            verdicts: components["schemas"]["VerdictCount"][];
+        };
         BindContextRequest: {
             /**
              * @description `enforce` blocks, `advisory` always answers `allow` and shows the verdict, `off` evaluates and counts nothing
@@ -445,6 +510,19 @@ export interface components {
              * @description The `revision` of the context you read, or 0 for a new one
              */
             revision: number;
+        };
+        ChangedRecord: {
+            amount: string;
+            /** Format: date-time */
+            decided_at: string;
+            /** Format: uuid */
+            decision_id: string;
+            /** @description What the draft says */
+            findings: components["schemas"]["SimulationFinding"][];
+            /** @enum {string} */
+            from: "allow" | "review" | "deny";
+            /** @enum {string} */
+            to: "allow" | "review" | "deny";
         };
         ConfirmDecisionRequest: {
             /** @description The real amount, when it is not the decided one. Positive 64-bit integer in the asset's minor unit. */
@@ -514,6 +592,34 @@ export interface components {
              */
             review_expires_in?: number;
             rules: components["schemas"]["RuleBody"][];
+        };
+        CreateSimulationRequest: {
+            /**
+             * @description The flow whose decisions to go through
+             * @example pix-out
+             */
+            context: string;
+            /**
+             * Format: date-time
+             * @description The first moment
+             */
+            from: string;
+            /**
+             * @description The mode the draft would be in
+             * @default enforce
+             * @enum {string}
+             */
+            mode?: "advisory" | "enforce";
+            /**
+             * Format: uuid
+             * @description The policy whose draft to try
+             */
+            policy_id: string;
+            /**
+             * Format: date-time
+             * @description The first moment left out, at most 92 days after the first one. Now when absent.
+             */
+            to?: string;
         };
         DecisionAnswer: {
             /**
@@ -684,6 +790,17 @@ export interface components {
              */
             reason: "matched" | "exceeded" | "inconclusive";
         };
+        FindingCount: {
+            code: string;
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            effect: "allow" | "review" | "deny";
+            /** @enum {string} */
+            kind: "rule" | "limit";
+            /** @enum {string} */
+            reason: "matched" | "exceeded" | "inconclusive";
+        };
         Initiator: {
             /** @description Your id of the person who started the transaction */
             id: string;
@@ -759,6 +876,15 @@ export interface components {
             rules: components["schemas"]["RuleBody"][];
             /** Format: date-time */
             updated_at: string;
+        };
+        PolicyDraftRef: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description The revision of the draft that was copied
+             */
+            revision: number;
         };
         PolicyPage: {
             data: components["schemas"]["PolicySummary"][];
@@ -863,6 +989,21 @@ export interface components {
              */
             attempt: number;
         };
+        Report: {
+            assets: components["schemas"]["AssetReport"][];
+            /**
+             * Format: int64
+             * @description The ones that would have another verdict
+             */
+            changed: number;
+            /**
+             * Format: int64
+             * @description Decisions made in the period
+             */
+            decisions: number;
+            /** @description How many times each rule and limit of the draft applied */
+            findings: components["schemas"]["FindingCount"][];
+        };
         RevertPolicyRequest: {
             /**
              * Format: int64
@@ -950,6 +1091,80 @@ export interface components {
             /** @description CEL that answers true when the rule applies. It reads `amount`, `asset`, `operation`, `context`, `time`, `source.account`, `source.group`, `destination.account`, `destination.group`, `initiator.id` and `metadata`. */
             expression: string;
         };
+        Simulation: {
+            context: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Decisions gone through so far. It has the ones before the period, which only fill the limits.
+             */
+            evaluated: number;
+            /**
+             * @description Why it failed. `too_large` is more accounts or assets than a simulation takes: ask for a shorter period.
+             * @enum {string}
+             */
+            failure?: "too_large" | "internal";
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            mode: "advisory" | "enforce";
+            policy: components["schemas"]["PolicyDraftRef"];
+            report?: components["schemas"]["Report"];
+            /** @description Id of who asked */
+            requested_by: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "done" | "failed";
+            /** Format: date-time */
+            to: string;
+        };
+        SimulationFinding: {
+            code: string;
+            /** @enum {string} */
+            effect: "allow" | "review" | "deny";
+            /** @enum {string} */
+            kind: "rule" | "limit";
+            /** @enum {string} */
+            reason: "matched" | "exceeded" | "inconclusive";
+        };
+        SimulationPage: {
+            data: components["schemas"]["SimulationSummary"][];
+            page: components["schemas"]["PageInfo"];
+        };
+        SimulationSummary: {
+            context: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: int64
+             * @description Decisions gone through so far. It has the ones before the period, which only fill the limits.
+             */
+            evaluated: number;
+            /**
+             * @description Why it failed. `too_large` is more accounts or assets than a simulation takes: ask for a shorter period.
+             * @enum {string}
+             */
+            failure?: "too_large" | "internal";
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            mode: "advisory" | "enforce";
+            policy: components["schemas"]["PolicyDraftRef"];
+            /** @description Id of who asked */
+            requested_by: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "done" | "failed";
+            /** Format: date-time */
+            to: string;
+        };
         Transaction: {
             /**
              * @description Positive 64-bit integer in the asset's minor unit
@@ -991,6 +1206,16 @@ export interface components {
              */
             revision: number;
             rules: components["schemas"]["RuleBody"][];
+        };
+        VerdictCount: {
+            /** @description Sum in the asset's minor unit. It may not fit in 64 bits. */
+            amount: string;
+            /** Format: int64 */
+            count: number;
+            /** @enum {string} */
+            from: "allow" | "review" | "deny";
+            /** @enum {string} */
+            to: "allow" | "review" | "deny";
         };
         WindowBody: {
             /**
@@ -3513,6 +3738,361 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
                         code?: "KUMI-0006" | "MAMORI-0008" | "MAMORI-0009";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    listSimulations: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Opaque value of `page.next_cursor`. Only valid with the same filters. */
+                cursor?: string;
+                policy_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of simulations */
+            200: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001" | "KUMI-0011";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    createSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSimulationRequest"];
+            };
+        };
+        responses: {
+            /** @description The simulation, waiting to run */
+            202: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Simulation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description `error="insufficient_user_authentication"` with `max_age=600` (RFC 9470) when a token issued to a person has no `mfa` in `amr` and the tenant does not make it optional: sign in again with the second factor. The scheme is `Bearer`, or `DPoP` for a request with a proof. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016" | "KUMI-0017";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0006" | "MAMORI-0013";
+                    };
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "MAMORI-0004";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    getSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                simulation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The simulation */
+            200: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Simulation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
                     };
                 };
             };
