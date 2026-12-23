@@ -227,6 +227,9 @@ export const mamoriCatalog = [
   ["revertPolicy", "mamori:policies:publish", false],
   ["listPolicyVersions", "mamori:policies:read", false],
   ["getPolicyVersion", "mamori:policies:read", false],
+  ["listSimulations", "mamori:decisions:read", false],
+  ["createSimulation", "mamori:policies:write", true],
+  ["getSimulation", "mamori:decisions:read", false],
 ] as const satisfies readonly (readonly [keyof MamoriOperations, string, boolean])[];
 
 export const kagiOperations = kagiCatalog.map(([id]) => id);

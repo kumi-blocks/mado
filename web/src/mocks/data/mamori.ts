@@ -7,6 +7,8 @@ export type Policy = Schemas["Policy"];
 export type PolicyVersion = Schemas["PolicyVersion"];
 export type Context = Schemas["Context"];
 export type DecisionDetail = Schemas["DecisionDetail"];
+export type Simulation = Schemas["Simulation"];
+type SimulationReport = Schemas["Report"];
 
 export interface StoredPolicy {
   policy: Policy;
@@ -135,6 +137,7 @@ export const contextStore = new Map<string, Context>([
     "pix-scheduled",
     {context: "pix-scheduled", policy_id: pixId, mode: "advisory", revision: 1, updated_at: daysAgo(5)},
   ],
+  ["ted-out", {context: "ted-out", policy_id: pixId, mode: "off", revision: 1, updated_at: daysAgo(4)}],
 ]);
 
 type DecisionSeed = Pick<DecisionDetail, "amount" | "status" | "verdict" | "findings"> &
@@ -269,3 +272,123 @@ export const overLimitId = makeId("decision:9");
 export const decisionStore: DecisionDetail[] = decisionSeeds.map((seed, index) =>
   buildDecision(index, {...seed, account: index % 2 === 0 ? accounts.livia.id : accounts.gustavo.id}),
 );
+
+const manyTransfers = {kind: "limit", code: "transfers-a-day", effect: "review", reason: "exceeded"} as const;
+
+function buildChange(index: number): SimulationReport["assets"][number]["largest"][number] {
+  const {id, amount, decided_at, verdict} = decisionStore[index];
+  return {decision_id: id, decided_at, amount, from: verdict, to: "review", findings: [manyTransfers]};
+}
+
+const unchangedPoints: SimulationReport["assets"][number] = {
+  asset: "PTS",
+  decisions: 311,
+  changed: 0,
+  verdicts: [{from: "allow", to: "allow", count: 311, amount: "48213340120000000000000"}],
+  largest: [],
+};
+
+const pixFindings: SimulationReport["findings"] = [
+  {...risky, count: 903},
+  {...night, count: 702},
+  {...large, count: 39},
+  {...unscored, count: 12},
+];
+
+// pixReport compares version 2 with the draft of Pix out, whose new limit sends the 51st transfer of a day to review.
+const pixReport: SimulationReport = {
+  decisions: 48_212,
+  changed: 128,
+  assets: [
+    {
+      asset: "BRL",
+      decisions: 47_901,
+      changed: 128,
+      verdicts: [
+        {from: "allow", to: "allow", count: 46_118, amount: "91877203344"},
+        {from: "allow", to: "review", count: 128, amount: "4120950"},
+        {from: "deny", to: "deny", count: 702, amount: "188420100"},
+        {from: "review", to: "review", count: 953, amount: "2210885500"},
+      ],
+      largest: [5, 3, 0, 6].map(buildChange),
+    },
+    unchangedPoints,
+  ],
+  findings: [...pixFindings.slice(0, 2), {...manyTransfers, count: 140}, ...pixFindings.slice(2)],
+};
+
+const olderReport: SimulationReport = {
+  decisions: 45_020,
+  changed: 0,
+  assets: [
+    {
+      asset: "BRL",
+      decisions: 44_709,
+      changed: 0,
+      verdicts: [
+        {from: "allow", to: "allow", count: 43_054, amount: "85720114210"},
+        {from: "deny", to: "deny", count: 702, amount: "188420100"},
+        {from: "review", to: "review", count: 953, amount: "2210885500"},
+      ],
+      largest: [],
+    },
+    unchangedPoints,
+  ],
+  findings: pixFindings,
+};
+
+const scheduledReport: SimulationReport = {
+  decisions: 1,
+  changed: 0,
+  assets: [
+    {
+      asset: "BRL",
+      decisions: 1,
+      changed: 0,
+      verdicts: [{from: "deny", to: "deny", count: 1, amount: "240000"}],
+      largest: [],
+    },
+  ],
+  findings: [{...night, count: 1}],
+};
+
+const emptyReport: SimulationReport = {decisions: 0, changed: 0, assets: [], findings: []};
+
+// readReport answers what a simulation on a context finds. A context that is off has no decisions.
+export function readReport(context: string): SimulationReport {
+  if (context === "pix-out") return pixReport;
+  return context === "pix-scheduled" ? scheduledReport : emptyReport;
+}
+
+function buildSimulation(key: string, createdAt: string, seed: Partial<Simulation>): Simulation {
+  return {
+    id: makeId(`simulation:${key}`),
+    policy: {id: pixId, revision: pixDraft.revision},
+    context: "pix-out",
+    mode: "enforce",
+    from: daysAgo(31),
+    to: createdAt,
+    status: "done",
+    evaluated: 49_870,
+    requested_by: orlaPeople.marina.id,
+    created_at: createdAt,
+    finished_at: createdAt,
+    ...seed,
+  };
+}
+
+export const simulationStore: Simulation[] = [
+  buildSimulation("current", minutesAgo(8), {report: pixReport}),
+  buildSimulation("large", daysAgo(1, 17, 30), {
+    from: daysAgo(91),
+    status: "failed",
+    failure: "too_large",
+    evaluated: 612_000,
+  }),
+  buildSimulation("older", daysAgo(3, 15), {
+    policy: {id: pixId, revision: pixDraft.revision - 1},
+    mode: "advisory",
+    requested_by: orlaPeople.lucia.id,
+    report: olderReport,
+  }),
+];

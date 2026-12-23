@@ -7,6 +7,9 @@ import {
   type Policy,
   policyStore,
   type PolicyVersion,
+  readReport,
+  type Simulation,
+  simulationStore,
   type StoredPolicy,
 } from "../data/mamori";
 import {mamoriHttp} from "../http";
@@ -18,12 +21,14 @@ const titles: Record<string, string> = {
   "MAMORI-0001": "Invalid policy",
   "MAMORI-0002": "Already exists",
   "MAMORI-0003": "Changed since it was read",
+  "MAMORI-0004": "Unknown policy",
   "MAMORI-0005": "Policy not published",
   "MAMORI-0006": "Context reserved",
   "MAMORI-0008": "Another attempt is current",
   "MAMORI-0009": "Decision not open",
   "MAMORI-0011": "A limit that denies does not fit it anymore",
   "MAMORI-0012": "Who started a transaction does not approve it",
+  "MAMORI-0013": "Another simulation is open",
 };
 
 interface FieldProblem {
@@ -113,6 +118,29 @@ function saveAnswer(decision: DecisionDetail, resolution: Answered["review"]["re
   decisionStore[decisionStore.indexOf(decision)] = answered;
   const {request: _request, ...record} = answered;
   return record;
+}
+
+const waitMs = 2_000;
+const runMs = 9_000;
+
+function advance(simulation: Simulation): Simulation {
+  if (simulation.status !== "pending" && simulation.status !== "running") return simulation;
+  const elapsed = Date.now() - new Date(simulation.created_at).getTime();
+  if (elapsed < waitMs) return simulation;
+  const total = readReport(simulation.context).decisions;
+  const evaluated = Math.floor((Math.min(elapsed, runMs) / runMs) * total);
+  const next: Simulation =
+    elapsed < runMs
+      ? {...simulation, status: "running", evaluated}
+      : {
+          ...simulation,
+          status: "done",
+          evaluated,
+          finished_at: new Date().toISOString(),
+          report: readReport(simulation.context),
+        };
+  simulationStore[simulationStore.indexOf(simulation)] = next;
+  return next;
 }
 
 export const mamoriHandlers: HttpHandler[] = [
@@ -254,5 +282,41 @@ export const mamoriHandlers: HttpHandler[] = [
     const decision = decisionStore.find((item) => item.id === params.decision_id);
     if (!decision) return response(404).json(notFound(params.decision_id));
     return response(200).json(decision);
+  }),
+  mamoriHttp.get("/mamori/v1/simulations", ({query, response}) => {
+    const policyId = query.get("policy_id");
+    const summaries = simulationStore
+      .map(advance)
+      .filter((item) => !policyId || item.policy.id === policyId)
+      .map(({report: _report, ...summary}) => summary);
+    return response(200).json(paginate(summaries, query));
+  }),
+  mamoriHttp.post("/mamori/v1/simulations", async ({request, response}) => {
+    const {policy_id, context, mode = "enforce", from, to} = await request.json();
+    const stored = policyStore.get(policy_id);
+    if (!stored) return response(422).json(buildProblem(422, "MAMORI-0004", "Unknown policy"));
+    if (simulationStore.map(advance).some(({status}) => status === "pending" || status === "running")) {
+      return response(409).json(buildProblem(409, "MAMORI-0013", "Another simulation is open"));
+    }
+    const at = new Date().toISOString();
+    const simulation: Simulation = {
+      id: crypto.randomUUID(),
+      policy: {id: policy_id, revision: stored.policy.revision},
+      context,
+      mode,
+      from,
+      to: to ?? at,
+      status: "pending",
+      evaluated: 0,
+      requested_by: readPersona().person.id,
+      created_at: at,
+    };
+    simulationStore.unshift(simulation);
+    return response(202).json(simulation);
+  }),
+  mamoriHttp.get("/mamori/v1/simulations/{simulation_id}", ({params, response}) => {
+    const simulation = simulationStore.find((item) => item.id === params.simulation_id);
+    if (!simulation) return response(404).json(notFound(params.simulation_id));
+    return response(200).json(advance(simulation));
   }),
 ];
