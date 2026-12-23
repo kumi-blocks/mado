@@ -53,6 +53,13 @@ const rows: Record<string, readonly ScopeRow[]> = {
       "Decisões",
       ["apps_only", "money"],
     ],
+    [
+      "mamori:reviews:write",
+      "Approve and refuse the transactions that wait for a review",
+      "Reviews",
+      "Revisões",
+      ["people_only", "step_up"],
+    ],
     ["mamori:policies:read", "Read policies, their versions and the contexts that use them", "Policies", "Políticas"],
     ["mamori:policies:write", "Create policies and edit their drafts", "Policies", "Políticas", ["step_up"]],
     [

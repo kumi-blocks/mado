@@ -1,7 +1,9 @@
 import type {HttpHandler} from "msw";
 import {
   contextStore,
+  type DecisionDetail,
   decisionStore,
+  overLimitId,
   type Policy,
   policyStore,
   type PolicyVersion,
@@ -18,6 +20,10 @@ const titles: Record<string, string> = {
   "MAMORI-0003": "Changed since it was read",
   "MAMORI-0005": "Policy not published",
   "MAMORI-0006": "Context reserved",
+  "MAMORI-0008": "Another attempt is current",
+  "MAMORI-0009": "Decision not open",
+  "MAMORI-0011": "A limit that denies does not fit it anymore",
+  "MAMORI-0012": "Who started a transaction does not approve it",
 };
 
 interface FieldProblem {
@@ -39,6 +45,8 @@ function buildProblem<Code extends string>(status: number, code: Code, detail: s
 }
 
 const notFound = (id: string) => buildProblem(404, "KUMI-0005", `${id} not found`);
+const otherAttempt = () => buildProblem(409, "MAMORI-0008", "Another attempt is current");
+const notOpen = () => buildProblem(409, "MAMORI-0009", "The review is not open");
 const changed = () => buildProblem(409, "MAMORI-0003", "It changed since it was read");
 
 function paginate<T>(items: T[], query: {get: (name: "limit" | "cursor") => string | number | null}) {
@@ -84,6 +92,27 @@ function publishContent(
   stored.versions.push(version);
   stored.policy = {...stored.policy, published_version: version.version};
   return version;
+}
+
+type Answered = DecisionDetail & Required<Pick<DecisionDetail, "review">>;
+
+function isWaiting({status, expires_at: deadline}: DecisionDetail): boolean {
+  return status === "in_review" && deadline !== undefined && new Date(deadline).getTime() > Date.now();
+}
+
+function saveAnswer(decision: DecisionDetail, resolution: Answered["review"]["resolution"], reason: string) {
+  const at = new Date();
+  const {expires_at: _deadline, ...rest} = decision;
+  const answered: Answered = {
+    ...rest,
+    ...(resolution === "approved"
+      ? {status: "reserved", outcome: "allow", expires_at: new Date(at.getTime() + 86_400_000).toISOString()}
+      : {status: "denied", outcome: "deny", settled_at: at.toISOString()}),
+    review: {resolution, reason, reviewed_by: readPersona().person.id, reviewed_at: at.toISOString()},
+  };
+  decisionStore[decisionStore.indexOf(decision)] = answered;
+  const {request: _request, ...record} = answered;
+  return record;
 }
 
 export const mamoriHandlers: HttpHandler[] = [
@@ -190,6 +219,36 @@ export const mamoriHandlers: HttpHandler[] = [
       .filter((item) => (!context || item.context === context) && (!verdict || item.verdict === verdict))
       .map(({request: _request, ...record}) => record);
     return response(200).json(paginate(records, query));
+  }),
+  mamoriHttp.get("/mamori/v1/reviews", ({query, response}) => {
+    const context = query.get("context");
+    const records = decisionStore
+      .filter((item) => isWaiting(item) && (!context || item.context === context))
+      .toSorted((a, b) => a.created_at.localeCompare(b.created_at))
+      .map(({request: _request, ...record}) => record);
+    return response(200).json(paginate(records, query));
+  }),
+  mamoriHttp.post("/mamori/v1/reviews/{decision_id}/approve", async ({params, request, response}) => {
+    const decision = decisionStore.find((item) => item.id === params.decision_id);
+    if (!decision) return response(404).json(notFound(params.decision_id));
+    const {attempt, reason} = await request.json();
+    if (attempt !== decision.attempt) return response(409).json(otherAttempt());
+    if (!isWaiting(decision)) return response(409).json(notOpen());
+    if (decision.request?.initiator?.id === readPersona().person.id) {
+      return response(403).json(buildProblem(403, "MAMORI-0012", "Somebody else approves it"));
+    }
+    if (decision.id === overLimitId) {
+      return response(409).json(buildProblem(409, "MAMORI-0011", "Other transactions used the limit"));
+    }
+    return response(200).json(saveAnswer(decision, "approved", reason));
+  }),
+  mamoriHttp.post("/mamori/v1/reviews/{decision_id}/refuse", async ({params, request, response}) => {
+    const decision = decisionStore.find((item) => item.id === params.decision_id);
+    if (!decision) return response(404).json(notFound(params.decision_id));
+    const {attempt, reason} = await request.json();
+    if (attempt !== decision.attempt) return response(409).json(otherAttempt());
+    if (!isWaiting(decision)) return response(409).json(notOpen());
+    return response(200).json(saveAnswer(decision, "refused", reason));
   }),
   mamoriHttp.get("/mamori/v1/decisions/{decision_id}", ({params, response}) => {
     const decision = decisionStore.find((item) => item.id === params.decision_id);

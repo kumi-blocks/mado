@@ -167,6 +167,7 @@ function buildDecision(index: number, {account, risk = "low", ...seed}: Decision
 
 const night = {kind: "limit", code: "night-total", effect: "deny", reason: "exceeded"} as const;
 const risky = {kind: "rule", code: "high-risk", effect: "review", reason: "matched"} as const;
+const large = {kind: "limit", code: "each-transfer", effect: "review", reason: "exceeded"} as const;
 const unscored = {kind: "rule", code: "high-risk", effect: "review", reason: "inconclusive"} as const;
 
 const decisionSeeds: Omit<DecisionSeed, "account">[] = [
@@ -211,7 +212,59 @@ const decisionSeeds: Omit<DecisionSeed, "account">[] = [
   },
   {amount: "9900", status: "released", verdict: "allow", findings: [], settled_at: minutesAgo(290)},
   {amount: "410000", status: "expired", verdict: "review", findings: [unscored], settled_at: daysAgo(1)},
+  {
+    amount: "6200000",
+    status: "in_review",
+    verdict: "review",
+    findings: [large],
+    expires_at: minutesAgo(-1052),
+    request: {
+      source: {account: accounts.livia.id, group: "retail"},
+      destination: {account: accounts.oficina.id, group: holders.oficina.id},
+      initiator: {id: orlaPeople.marina.id},
+    },
+  },
+  {
+    amount: "98000",
+    status: "in_review",
+    verdict: "review",
+    findings: [unscored],
+    expires_at: minutesAgo(-1005),
+  },
+  {
+    amount: "5400000",
+    status: "confirmed",
+    verdict: "review",
+    outcome: "allow",
+    findings: [large],
+    confirmed_amount: "5400000",
+    settled_at: minutesAgo(410),
+    review: {
+      resolution: "approved",
+      reason: "The customer confirmed the transfer by phone",
+      reviewed_by: orlaPeople.lucia.id,
+      reviewed_at: minutesAgo(430),
+    },
+  },
+  {
+    amount: "880000",
+    status: "denied",
+    verdict: "review",
+    outcome: "deny",
+    findings: [risky],
+    risk: "high",
+    settled_at: minutesAgo(500),
+    review: {
+      resolution: "refused",
+      reason: "The customer does not know this payee",
+      reviewed_by: orlaPeople.lucia.id,
+      reviewed_at: minutesAgo(500),
+    },
+  },
 ];
+
+// overLimitId is the review whose approval finds a limit that denies already used up.
+export const overLimitId = makeId("decision:9");
 
 export const decisionStore: DecisionDetail[] = decisionSeeds.map((seed, index) =>
   buildDecision(index, {...seed, account: index % 2 === 0 ? accounts.livia.id : accounts.gustavo.id}),
