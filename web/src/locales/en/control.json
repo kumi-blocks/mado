@@ -1,10 +1,30 @@
 {
-  "form": {"optional": " (optional)"},
-  "effects": {"allow": "Allow", "review": "Review", "deny": "Deny"},
-  "periods": {"transaction": "Transaction", "day": "Day", "week": "Week", "month": "Month"},
-  "measures": {"amount": "Amount", "count": "Transactions"},
-  "per": {"account": "Account", "group": "Group", "context": "Context"},
-  "amounts": {"minorUnit": "In the asset's minor unit: the console does not know how many decimals this asset has."},
+  "form": {
+    "optional": " (optional)"
+  },
+  "effects": {
+    "allow": "Allow",
+    "review": "Review",
+    "deny": "Deny"
+  },
+  "periods": {
+    "transaction": "Transaction",
+    "day": "Day",
+    "week": "Week",
+    "month": "Month"
+  },
+  "measures": {
+    "amount": "Amount",
+    "count": "Transactions"
+  },
+  "per": {
+    "account": "Account",
+    "group": "Group",
+    "context": "Context"
+  },
+  "amounts": {
+    "minorUnit": "In the asset's minor unit: the console does not know how many decimals this asset has."
+  },
   "fields": {
     "code": "Code",
     "asset": "Asset",
@@ -126,6 +146,43 @@
     "ceilingTooHigh": "This limit is too high",
     "timezone": "Pick a time zone",
     "window": "Type the hour",
-    "windowSame": "The window needs to end at another time"
+    "windowSame": "The window needs to end at another time",
+    "context": "Lowercase letters, digits, _ . : or -, starting with a letter or a digit",
+    "policy": "Pick a policy"
+  },
+  "modes": {
+    "off": "Off",
+    "advisory": "Advisory",
+    "enforce": "Enforce"
+  },
+  "modeHints": {
+    "off": "Every transaction goes on. Nothing is evaluated and no limit counts.",
+    "advisory": "Every transaction goes on. The policy is evaluated, the limits count, and each decision shows what it would have answered.",
+    "enforce": "The app is told to stop what the policy denies, and to hold what it sends to review."
+  },
+  "contexts": {
+    "title": "Contexts",
+    "subtitle": "A context is a flow of yours, such as Pix out. Your app names it when it asks for a decision.",
+    "name": "Context",
+    "mode": "Mode",
+    "updatedAt": "Changed",
+    "new": "Add context",
+    "newHint": "Your app gets an error when it asks for a decision in a context that is not here.",
+    "nameHint": "The name your app sends, in lowercase, such as pix-out. It cannot change later.",
+    "search": "Search by context or policy",
+    "empty": "No contexts yet",
+    "emptyHint": "Publish a policy, then add the flow that uses it.",
+    "change": "Change",
+    "changeOf": "Change {{context}}",
+    "save": "Save",
+    "policyHint": "Only policies with a published version. The version in force is always the one that decides.",
+    "pickPolicy": "Pick a policy",
+    "searchPolicy": "Search a policy",
+    "noPolicy": "No published policy with this name.",
+    "saved": {
+      "off": "{{context}} is off",
+      "advisory": "{{context}} is in advisory mode",
+      "enforce": "{{context}} now enforces its policy"
+    }
   }
 }

@@ -34,7 +34,8 @@
     "accessMatrix": "Who may call",
     "kumiAccess": "Kumi's access",
     "control": "Transaction control",
-    "policies": "Policies"
+    "policies": "Policies",
+    "contexts": "Contexts"
   },
   "area": {
     "tenant": "Organization",

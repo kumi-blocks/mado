@@ -78,3 +78,14 @@ export function policyVersionQuery(policyId: string, version: number) {
     staleTime: Infinity,
   });
 }
+
+export type Context = Schemas["Context"];
+export type ContextMode = Context["mode"];
+
+export const contextsQuery = queryOptions({
+  queryKey: ["mamori", "contexts"],
+  queryFn: () =>
+    readEveryPage((cursor) =>
+      readData(mamori.GET("/mamori/v1/contexts", {params: {query: {limit: wholePageSize, cursor}}})),
+    ),
+});
