@@ -1,6 +1,6 @@
 import type {TFunction} from "i18next";
 
-const products = new Set(["kagi", "kanri", "kura", "nagare", "kiroku"]);
+const products = new Set(["kagi", "kanri", "kura", "mamori", "nagare", "kiroku"]);
 
 // translateAction answers the audit action in words, by its code without the product (kanri.plan.created reads as
 // plan.created), and the code itself when the console has no words for it yet (ADR 24, section 13.7).

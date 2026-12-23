@@ -1,5 +1,6 @@
 import type {components} from "@/api/schema/kagi";
 import {daysAgo, makeId, orlaApps, platform, tenants} from "../seed";
+import {takesPeople} from "@/lib/scopes";
 import {listScopes} from "./kagiScopes";
 
 export type CatalogProfile = components["schemas"]["ProfileBody"];
@@ -14,7 +15,7 @@ export const systemProfiles: CatalogProfile[] = [
     description: "Administers the tenant and uses every product it contracts",
     platform_only: false,
     rule: {actions: ["*"], exclude_marks: ["platform_only", "separated"], marks: [], modules: ["*"]},
-    scopes: listScopes((s) => !s.baseline && !s.platform_only && !s.separated),
+    scopes: listScopes((s) => !s.baseline && !s.platform_only && !s.separated && takesPeople(s)),
   },
   {
     name: "viewer",

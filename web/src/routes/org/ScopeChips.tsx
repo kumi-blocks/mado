@@ -2,7 +2,7 @@ import {useId} from "react";
 import {useTranslation} from "react-i18next";
 import {splitScope} from "@/lib/scopes";
 
-const moduleOrder = ["kagi", "kanri", "kura", "nagare", "kiroku"];
+const moduleOrder = ["kagi", "kanri", "kura", "mamori", "nagare", "kiroku"];
 
 function rankModule(module: string): number {
   const i = moduleOrder.indexOf(module);

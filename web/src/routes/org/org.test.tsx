@@ -376,6 +376,7 @@ describe("the apps", () => {
       {...scope, name: "kagi:users:read", callers: ["person", "app"]},
       {...scope, name: "kagi:idps:write", callers: ["person"]},
       {...scope, name: "kura:ledgers:read", callers: ["person", "app"]},
+      {...scope, name: "mamori:decisions:write", callers: ["app"]},
     ];
     stubFetch(({path}) => {
       if (path.startsWith("/api/kagi/v1/apps")) return {body: {data: [], page: {has_more: false}}};
@@ -389,6 +390,7 @@ describe("the apps", () => {
     expect(await within(dialog).findByRole("checkbox", {name: /kagi:users:read/})).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", {name: /kura:ledgers:read/})).toBeInTheDocument();
     expect(within(dialog).queryByRole("checkbox", {name: /kagi:idps:write/})).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("checkbox", {name: /mamori:decisions:write/})).toBeEnabled();
   });
 
   it("asks before deleting an app and says what happens", async () => {

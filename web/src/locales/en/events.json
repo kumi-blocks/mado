@@ -145,6 +145,7 @@
   },
   "products": {
     "kura": "Ledger",
+    "mamori": "Transaction control",
     "kagi": "Identity and access",
     "kanri": "Control plane",
     "nagare": "Webhooks",

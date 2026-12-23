@@ -177,6 +177,7 @@
     "actions": {
       "read": "Read",
       "write": "Write",
+      "publish": "Publish",
       "reverse": "Reverse",
       "status": "Change status",
       "invite": "Invite",
@@ -189,6 +190,7 @@
       "kagi": "Access",
       "kanri": "Control plane",
       "kura": "Ledger",
+      "mamori": "Transaction control",
       "nagare": "Events",
       "kiroku": "Audit"
     },

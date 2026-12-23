@@ -205,7 +205,10 @@
     "extension_disabled": "Extension turned off",
     "license_registered": "License registered",
     "license_cancelled": "License cancelled",
-    "license_downloaded": "License package downloaded"
+    "license_downloaded": "License package downloaded",
+    "policy_publish": "Policy published",
+    "policy_revert": "Policy reverted to an earlier version",
+    "context_change": "Context's policy or mode changed"
   },
   "platform": {
     "title": "Access changes",
@@ -235,6 +238,7 @@
   },
   "sources": {
     "kura": "Ledger",
+    "mamori": "Transaction control",
     "kagi": "Identity",
     "kanri": "Control plane",
     "nagare": "Webhooks",

@@ -24,6 +24,12 @@ export function takesApps(scope: ScopeEntry): boolean {
   return scope.callers?.includes("app") ?? false;
 }
 
+// takesPeople says whether a person may hold the scope. No profile gives one that takes only apps, so it is offered to
+// apps alone (ADR 42).
+export function takesPeople(scope: ScopeEntry): boolean {
+  return !scope.callers || scope.callers.some((caller) => caller === "person" || caller === "operator");
+}
+
 export function dropBaseline(modules: ScopeModule[], scopes: string[]): string[] {
   const baseline = new Set(listBaseline(modules));
   return scopes.filter((s) => !baseline.has(s));
@@ -79,7 +85,7 @@ export function buildScopeTables(me: Me, modules: ScopeModule[], language: strin
   const held = new Set(me.scopes ?? []);
   return listOfferedModules(me, modules).map((module) => {
     const rows = new Map<string, ScopeRow>();
-    for (const scope of module.scopes ?? []) {
+    for (const scope of (module.scopes ?? []).filter(takesPeople)) {
       const {resource, action} = splitScope(scope.name);
       const row = rows.get(resource) ?? {resource, page: resource, cells: []};
       const label = readScopeLabel(scope, language);

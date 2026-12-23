@@ -3,7 +3,15 @@ import type {CatalogScope} from "@/lib/scopes";
 
 type Module = components["schemas"]["ModuleBody"];
 type Scope = components["schemas"]["ScopeBody"];
-type Mark = "baseline" | "fresh_mfa" | "money" | "people_only" | "platform_only" | "separated" | "step_up";
+type Mark =
+  | "apps_only"
+  | "baseline"
+  | "fresh_mfa"
+  | "money"
+  | "people_only"
+  | "platform_only"
+  | "separated"
+  | "step_up";
 type ScopeRow = readonly [name: string, description: string, en: string, pt: string, marks?: readonly Mark[]];
 
 const rows: Record<string, readonly ScopeRow[]> = {
@@ -35,6 +43,25 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ["kura:fees:read", "Read and simulate fees", "Fees", "Tarifas"],
     ["kura:fees:write", "Set and delete fees", "Fees", "Tarifas", ["step_up"]],
     ["kura:license:read", "Read the license of this installation", "License", "Licença"],
+  ],
+  mamori: [
+    ["mamori:decisions:read", "Read decisions and what was asked in each one", "Decisions", "Decisões"],
+    [
+      "mamori:decisions:write",
+      "Ask for decisions, confirm and release them",
+      "Decisions",
+      "Decisões",
+      ["apps_only", "money"],
+    ],
+    ["mamori:policies:read", "Read policies, their versions and the contexts that use them", "Policies", "Políticas"],
+    ["mamori:policies:write", "Create policies and edit their drafts", "Policies", "Políticas", ["step_up"]],
+    [
+      "mamori:policies:publish",
+      "Publish and revert policies, and choose the policy and mode of a context",
+      "Policies",
+      "Políticas",
+      ["people_only", "fresh_mfa"],
+    ],
   ],
   nagare: [
     [
@@ -223,6 +250,7 @@ const rows: Record<string, readonly ScopeRow[]> = {
 
 function listCallers(marks: readonly Mark[]): string[] {
   if (marks.includes("platform_only")) return ["operator"];
+  if (marks.includes("apps_only")) return ["app"];
   return marks.includes("people_only") ? ["person"] : ["person", "app"];
 }
 

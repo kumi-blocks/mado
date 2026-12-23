@@ -8,3 +8,4 @@ same commit that changes the behavior.
 - The browser never holds a token. Tokens, refresh tokens and DPoP keys stay in the BFF, encrypted with `kumi-keys`.
 - No impersonation, and no path for a Kumi operator to customer data. The area comes from the session's `tid`.
 - Mado changes no other service. A missing product feature is fixed in that product's `/v1`, not worked around in the BFF.
+- A scope is offered only to who may hold it: a profile or a person never sees one that takes only apps, and the apps' screen shows it to anyone who edits apps. Kagi decides who may give it (ADR 42).

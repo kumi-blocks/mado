@@ -127,7 +127,8 @@
     "versionsHint": "Every published version, which never changes. Tenants point to one in their contract.",
     "products": "Products",
     "productNames": {
-      "kura": "Kura"
+      "kura": "Kura",
+      "mamori": "Mamori"
     },
     "terms": "What version {{version}} gives",
     "termsHint": "The rate, resource limits and meters of each product.",

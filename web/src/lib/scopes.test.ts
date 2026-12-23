@@ -86,6 +86,19 @@ describe("the profile editor's grid", () => {
     ]);
   });
 
+  it("leaves out a scope that takes only apps, which no profile may give", () => {
+    const mamori = {
+      module: "mamori",
+      block: "mamori",
+      scopes: [
+        buildScope("mamori:decisions:read", {callers: ["person", "app"]}),
+        buildScope("mamori:decisions:write", {callers: ["app"]}),
+      ],
+    };
+    const [table] = buildScopeTables({...me, products: [{...me.products![0], name: "mamori"}]}, [mamori], "en");
+    expect(table.rows.flatMap((row) => row.cells.map((cell) => cell.scope.name))).toEqual(["mamori:decisions:read"]);
+  });
+
   it("names each page in the UI's language, in English when Kagi has no Portuguese label", () => {
     const [kura] = buildScopeTables(me, modules, "pt-BR");
     expect(kura.rows.map((row) => row.page)).toEqual(["Ledgers", "Transações"]);
