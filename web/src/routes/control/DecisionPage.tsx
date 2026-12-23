@@ -134,7 +134,7 @@ export function DecisionPage() {
     <>
       <PageHeader
         back={back}
-        title={<ControlAmount minor={decision.amount} asset={asset} />}
+        title={<ControlAmount minor={decision.amount} asset={asset} className="font-sans text-xl" />}
         badges={
           <>
             <DecisionStatusBadge status={decision.status} late={decision.late} />
