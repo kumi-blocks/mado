@@ -145,3 +145,43 @@ export function decisionQuery(decisionId: string) {
       readData(mamori.GET("/mamori/v1/decisions/{decision_id}", {params: {path: {decision_id: decisionId}}})),
   });
 }
+
+export type Simulation = Schemas["Simulation"];
+export type SimulationSummary = Schemas["SimulationSummary"];
+export type SimulationMode = Simulation["mode"];
+export type SimulationStatus = Simulation["status"];
+export type SimulationReport = Schemas["Report"];
+export type AssetReport = Schemas["AssetReport"];
+
+const simulationPollInterval = 2000;
+
+export const simulationsKey = ["mamori", "simulations"];
+
+export function isSimulationOpen({status}: Pick<Simulation, "status">): boolean {
+  return status === "pending" || status === "running";
+}
+
+export function simulationsQuery(policyId: string) {
+  return infiniteQueryOptions({
+    queryKey: [...simulationsKey, {policyId}],
+    queryFn: ({pageParam}) =>
+      readData(
+        mamori.GET("/mamori/v1/simulations", {
+          params: {query: {policy_id: policyId, limit: pageSize, cursor: pageParam || undefined}},
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => (last.page.has_more ? last.page.next_cursor : undefined),
+    refetchInterval: ({state}) =>
+      state.data?.pages.some((page) => page.data.some(isSimulationOpen)) ? simulationPollInterval : false,
+  });
+}
+
+export function simulationQuery(simulationId: string) {
+  return queryOptions({
+    queryKey: [...simulationsKey, "detail", simulationId],
+    queryFn: () =>
+      readData(mamori.GET("/mamori/v1/simulations/{simulation_id}", {params: {path: {simulation_id: simulationId}}})),
+    refetchInterval: ({state}) => (state.data && isSimulationOpen(state.data) ? simulationPollInterval : false),
+  });
+}

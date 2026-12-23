@@ -15,3 +15,6 @@ same commit that changes the behavior.
 - Asking Mamori for a decision, confirming it and releasing it is for apps alone, so no screen offers it. A decision shows what the policy said apart from what the app was told, which differ in `advisory` (ADR 43).
 - A person answers a decision in review on its page, under the findings and what was asked, always with a reason. The answer carries the `attempt` the person read, also after a step-up. When the app asked again, the reason stays on the screen and nothing is sent until the person says they checked the new attempt (ADR 43).
 - After any answer Mamori refuses, the decision and the queue are read again. A review whose limit denies stays open, and who started the transaction may still refuse it (ADR 43).
+- A simulation takes the saved draft, never what is only typed. Its page reads it again by itself until it is done or failed, and says when the draft changed since then (ADR 43).
+- The report of a simulation shows each asset apart: amounts of two assets are never added, and a sum may not fit in 64 bits, so it stays a string to the screen. It always says what it does not know, and a period with no decisions says how to get some (ADR 43).
+- Asking for a simulation and reading it take two scopes. Who may only ask is told that the report needs `mamori:decisions:read` (ADR 43).

@@ -32,6 +32,7 @@ import {PoliciesPage} from "@/routes/control/PoliciesPage";
 import {PolicyPage} from "@/routes/control/PolicyPage";
 import {PolicyVersionPage} from "@/routes/control/PolicyVersionPage";
 import {readReviewFilter, ReviewPage, ReviewsPage} from "@/routes/control/ReviewsPage";
+import {SimulationPage} from "@/routes/control/SimulationPage";
 import {EventsPage} from "@/routes/events/EventsPage";
 import {SubscriptionPage} from "@/routes/events/SubscriptionPage";
 import {SubscriptionsPage} from "@/routes/events/SubscriptionsPage";
@@ -244,6 +245,11 @@ const policyVersionRoute = createRoute({
   path: "/control/policies/$policyId/versions/$version",
   component: PolicyVersionPage,
 });
+const simulationRoute = createRoute({
+  getParentRoute: () => consoleRoute,
+  path: "/control/policies/$policyId/simulations/$simulationId",
+  component: SimulationPage,
+});
 const contextsRoute = createRoute({
   getParentRoute: () => consoleRoute,
   path: "/control/contexts",
@@ -386,6 +392,7 @@ export const routeTree = rootRoute.addChildren([
     policiesRoute,
     policyRoute,
     policyVersionRoute,
+    simulationRoute,
     contextsRoute,
     reviewsRoute,
     reviewRoute,

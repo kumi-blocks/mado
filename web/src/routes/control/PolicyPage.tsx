@@ -21,6 +21,7 @@ import {ActorName} from "@/routes/audit/ActorName";
 import {DraftSection} from "./DraftEditor";
 import {VersionInForce} from "./PoliciesPage";
 import {policiesQuery, type Policy, policyQuery, policyVersionsQuery, type PolicyVersionSummary} from "./queries";
+import {SimulationsTab} from "./SimulationsTab";
 
 export function LoadingRecord() {
   return (
@@ -66,12 +67,18 @@ export function PolicyPage() {
             <TabsTrigger value="versions" className="flex-none">
               {t("versions.title")}
             </TabsTrigger>
+            <TabsTrigger value="simulations" className="flex-none">
+              {t("simulations.title")}
+            </TabsTrigger>
           </TabsList>
           <TabsContent value="draft" className="pt-4" keepMounted>
             <DraftSection policy={policy} />
           </TabsContent>
           <TabsContent value="versions" className="pt-4">
             <VersionsTab policy={policy} />
+          </TabsContent>
+          <TabsContent value="simulations" className="pt-4">
+            <SimulationsTab policy={policy} />
           </TabsContent>
         </Tabs>
       </div>

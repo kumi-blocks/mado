@@ -1,7 +1,7 @@
 import {type FormEvent, useState} from "react";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {useTranslation} from "react-i18next";
-import {RiAddLine, RiErrorWarningLine, RiUploadCloud2Line} from "@remixicon/react";
+import {RiAddLine, RiErrorWarningLine, RiFlaskLine, RiUploadCloud2Line} from "@remixicon/react";
 import {toast} from "sonner";
 import {z} from "zod";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
@@ -36,6 +36,7 @@ import {
 } from "./policyDraft";
 import {policiesQuery, type Policy, type PolicyContent, policyQuery, REVISION_MISMATCH} from "./queries";
 import {LimitEditor, RuleEditor} from "./RowEditors";
+import {isSimulationRequest, newSimulationRequest, SimulateDialog} from "./SimulateDialog";
 
 const maxRules = 100;
 const maxLimits = 50;
@@ -85,11 +86,31 @@ function PublishButton({policy, unsaved}: {policy: Policy; unsaved: boolean}) {
 }
 
 // DraftSection is the draft of a policy: its editor, or its rules and limits when the person may only read them, and
-// the publish. It changes nothing in force until it is published.
+// the publish. It changes nothing in force until it is published. The dialog of a simulation stays outside the form of
+// the editor, which would take its submit as a save of the draft.
 export function DraftSection({policy}: {policy: Policy}) {
   const {t} = useTranslation("control");
   const me = useMe();
-  if (canCall(me, "mamori.updatePolicyDraft")) return <DraftEditor policy={policy} />;
+  const simulationKey = `mamori-simulation:${policy.id}`;
+  const restored = useRestoredDraft(simulationKey, isSimulationRequest);
+  const [simulation, setSimulation] = useState(restored);
+  useKeepDraft(simulationKey, simulation);
+  if (canCall(me, "mamori.updatePolicyDraft")) {
+    return (
+      <>
+        <DraftEditor policy={policy} onSimulate={() => setSimulation(newSimulationRequest)} />
+        {simulation && (
+          <SimulateDialog
+            policy={policy}
+            request={simulation}
+            onChange={setSimulation}
+            onClose={() => setSimulation(undefined)}
+            restored={simulation === restored}
+          />
+        )}
+      </>
+    );
+  }
   return (
     <div className="grid gap-6">
       {canCall(me, "mamori.publishPolicy") && (
@@ -103,7 +124,7 @@ export function DraftSection({policy}: {policy: Policy}) {
   );
 }
 
-function DraftEditor({policy}: {policy: Policy}) {
+function DraftEditor({policy, onSimulate}: {policy: Policy; onSimulate: () => void}) {
   const {t} = useTranslation("control");
   const me = useMe();
   const queryClient = useQueryClient();
@@ -285,6 +306,12 @@ function DraftEditor({policy}: {policy: Policy}) {
         <PendingButton type="submit" variant="outline" pending={save.isPending} disabled={!touched || behind}>
           {t("policies.save")}
         </PendingButton>
+        {canCall(me, "mamori.createSimulation") && (
+          <Button type="button" variant="outline" disabled={touched} onClick={onSimulate}>
+            <RiFlaskLine data-icon="inline-start" />
+            {t("simulations.ask")}
+          </Button>
+        )}
         {canCall(me, "mamori.publishPolicy") && <PublishButton policy={policy} unsaved={touched} />}
       </div>
     </form>

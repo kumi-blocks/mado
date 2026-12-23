@@ -21,17 +21,17 @@ import {LoadingRecord} from "./PolicyPage";
 import {type DecisionDetail, decisionQuery, type Finding, policyQuery} from "./queries";
 import {ReviewSection} from "./ReviewSection";
 
-function buildFindingColumns(t: TFunction<"control">): ColumnDef<Finding>[] {
+export function buildFindingColumns<T extends Finding>(t: TFunction<"control">): ColumnDef<T>[] {
   return [
-    {accessorKey: "code", header: t("fields.code"), meta: {mono: true}},
-    {accessorKey: "kind", header: t("findings.kind"), cell: ({row}) => t(`findings.kinds.${row.original.kind}`)},
+    {id: "code", accessorFn: (finding) => finding.code, header: t("fields.code"), meta: {mono: true}},
+    {id: "kind", header: t("findings.kind"), cell: ({row}) => t(`findings.kinds.${row.original.kind}`)},
     {
-      accessorKey: "reason",
+      id: "reason",
       header: t("findings.reason"),
       cell: ({row}) => t(`findings.reasons.${row.original.reason}`),
     },
     {
-      accessorKey: "effect",
+      id: "effect",
       header: t("findings.effect"),
       cell: ({row}) => <EffectBadge effect={row.original.effect} />,
     },

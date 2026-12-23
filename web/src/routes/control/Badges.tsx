@@ -1,6 +1,6 @@
 import {useTranslation} from "react-i18next";
 import {StatusBadge, type Tone} from "@/components/data/StatusBadge";
-import type {ContextMode, DecisionStatus, Effect, Resolution} from "./queries";
+import type {ContextMode, DecisionStatus, Effect, Resolution, SimulationStatus} from "./queries";
 
 const effectTones: Record<Effect, Tone> = {allow: "success", review: "warning", deny: "danger"};
 
@@ -44,4 +44,16 @@ export function DecisionStatusBadge({status, late}: {status: DecisionStatus; lat
       {late && <StatusBadge tone="warning">{t("decisions.late")}</StatusBadge>}
     </span>
   );
+}
+
+const simulationTones: Record<SimulationStatus, Tone> = {
+  pending: "neutral",
+  running: "info",
+  done: "success",
+  failed: "danger",
+};
+
+export function SimulationStatusBadge({status}: {status: SimulationStatus}) {
+  const {t} = useTranslation("control");
+  return <StatusBadge tone={simulationTones[status]}>{t(`simulations.statuses.${status}`)}</StatusBadge>;
 }
