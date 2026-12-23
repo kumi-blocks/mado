@@ -3,6 +3,7 @@ import type {operations as KanriOperations} from "@/api/schema/kanri";
 import type {operations as KuraOperations} from "@/api/schema/kura";
 import type {operations as NagareOperations} from "@/api/schema/nagare";
 import type {operations as KirokuOperations} from "@/api/schema/kiroku";
+import type {operations as MamoriOperations} from "@/api/schema/mamori";
 
 export const kagiCatalog = [
   ["listApps", "kagi:apps:read", false],
@@ -205,8 +206,33 @@ export const kirokuCatalog = [
   ["verifyChain", "kiroku:audit:verify", false],
 ] as const satisfies readonly (readonly [keyof KirokuOperations, string, boolean])[];
 
+export const mamoriCatalog = [
+  ["listContexts", "mamori:policies:read", false],
+  ["putContext", "mamori:policies:publish", false],
+  ["listDecisions", "mamori:decisions:read", false],
+  ["createDecision", "mamori:decisions:write", false],
+  ["getDecision", "mamori:decisions:read", false],
+  ["confirmDecision", "mamori:decisions:write", false],
+  ["getDecisionOutcome", "mamori:decisions:write", false],
+  ["releaseDecision", "mamori:decisions:write", false],
+  ["createEvaluation", "mamori:decisions:write", false],
+  ["listPolicies", "mamori:policies:read", false],
+  ["createPolicy", "mamori:policies:write", true],
+  ["getPolicy", "mamori:policies:read", false],
+  ["updatePolicyDraft", "mamori:policies:write", true],
+  ["publishPolicy", "mamori:policies:publish", false],
+  ["revertPolicy", "mamori:policies:publish", false],
+  ["listPolicyVersions", "mamori:policies:read", false],
+  ["getPolicyVersion", "mamori:policies:read", false],
+] as const satisfies readonly (readonly [keyof MamoriOperations, string, boolean])[];
+
 export const kagiOperations = kagiCatalog.map(([id]) => id);
 export const kanriOperations = kanriCatalog.map(([id]) => id);
 export const kuraOperations = kuraCatalog.map(([id]) => id);
 export const nagareOperations = nagareCatalog.map(([id]) => id);
 export const kirokuOperations = kirokuCatalog.map(([id]) => id);
+
+// mamoriOperations are the ones a person may call: only apps ask for a decision, confirm it and release it.
+export const mamoriOperations = mamoriCatalog
+  .filter(([, scope]) => scope !== "mamori:decisions:write")
+  .map(([id]) => id);

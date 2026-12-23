@@ -1,4 +1,11 @@
-import {kagiOperations, kanriOperations, kirokuOperations, kuraOperations, nagareOperations} from "./operations";
+import {
+  kagiOperations,
+  kanriOperations,
+  kirokuOperations,
+  kuraOperations,
+  mamoriOperations,
+  nagareOperations,
+} from "./operations";
 import {chooseExtensions} from "./data/kanri";
 import {operators, orlaPeople, platform, type Person, tenants, veredaPeople} from "./seed";
 
@@ -81,6 +88,7 @@ export const personas: Record<PersonaKey, Persona> = {
         "kura",
         kuraOperations.filter((id) => !ownLicense.has(id)),
       ),
+      ...name("mamori", mamoriOperations),
       ...name("nagare", nagareOperations),
     ],
   },

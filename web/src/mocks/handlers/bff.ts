@@ -2,10 +2,11 @@ import {contractScopes, listScopes} from "../data/kagiScopes";
 import {readSwitches} from "../data/kanri";
 import {bffHttp} from "../http";
 import {readSessionBrand} from "./kagi";
-import {kagiCatalog, kanriCatalog, kirokuCatalog, kuraCatalog, nagareCatalog} from "../operations";
+import {kagiCatalog, kanriCatalog, kirokuCatalog, kuraCatalog, mamoriCatalog, nagareCatalog} from "../operations";
 import {
   choosePersona,
   isSignedOut,
+  type Persona,
   type PersonaKey,
   readPersona,
   readPersonaForEmail,
@@ -24,6 +25,7 @@ const catalog = Object.entries({
   kura: kuraCatalog,
   nagare: nagareCatalog,
   kiroku: kirokuCatalog,
+  mamori: mamoriCatalog,
 }).flatMap(([service, operations]) =>
   operations.map(([id, scope, stepUp]) => ({
     name: `${service}.${id}`,
@@ -50,6 +52,16 @@ function listExtensions(persona: PersonaKey) {
     installed: true,
     enabled: persona === "byoc" || switches[name].enabled,
     always_on: persona === "byoc",
+  }));
+}
+
+function listProducts({area, key}: Persona) {
+  if (area !== "tenant") return [];
+  return (key === "tenant" ? ["kura", "mamori"] : ["kura"]).map((name) => ({
+    name,
+    installed: true,
+    contracted: true,
+    usage_blocked: false,
   }));
 }
 
@@ -82,8 +94,7 @@ export const bffHandlers = [
       operations: persona.operations,
       own_installation: persona.key === "installation",
       tenant_kind: tenantKinds[persona.key],
-      products:
-        persona.area === "tenant" ? [{name: "kura", installed: true, contracted: true, usage_blocked: false}] : [],
+      products: listProducts(persona),
       extensions: listExtensions(persona.key),
       scopes: scopes.filter(Boolean),
       tenant_id: persona.tenantId,
