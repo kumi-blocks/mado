@@ -206,7 +206,7 @@
       "internal": "The simulation failed"
     },
     "failureHints": {
-      "too_large": "It has more accounts or assets than a simulation takes. Ask for a shorter period.",
+      "too_large": "It has more accounts, assets or transactions still open than a simulation takes. Ask for a shorter period.",
       "internal": "Something went wrong in Mamori, not in your draft. Ask for it again."
     },
     "nothing": "No decisions to simulate in this period",
@@ -228,7 +228,7 @@
     "largestIn": "Largest changes in {{asset}}",
     "why": "Why the draft says it",
     "findings": "Rules and limits that applied",
-    "findingsHint": "How many times each one of the draft applied, in every asset.",
+    "findingsHint": "How many times each one of the draft applied, in every asset. In enforce mode, the limits are not checked when a rule already denies.",
     "noFindings": "None applied",
     "noFindingsHint": "No rule matched and no limit was exceeded, so the draft allows everything."
   },

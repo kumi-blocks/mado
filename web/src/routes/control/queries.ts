@@ -148,7 +148,6 @@ export function decisionQuery(decisionId: string) {
 
 export type Simulation = Schemas["Simulation"];
 export type SimulationSummary = Schemas["SimulationSummary"];
-export type SimulationMode = Simulation["mode"];
 export type SimulationStatus = Simulation["status"];
 export type SimulationReport = Schemas["Report"];
 export type AssetReport = Schemas["AssetReport"];

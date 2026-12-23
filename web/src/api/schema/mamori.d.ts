@@ -998,10 +998,10 @@ export interface components {
             changed: number;
             /**
              * Format: int64
-             * @description Decisions made in the period
+             * @description Decisions made in the period, by the last attempt of each request
              */
             decisions: number;
-            /** @description How many times each rule and limit of the draft applied */
+            /** @description How many times each rule and limit of the draft applied. In enforce mode the limits are not checked when a rule already denies. */
             findings: components["schemas"]["FindingCount"][];
         };
         RevertPolicyRequest: {
@@ -1101,7 +1101,7 @@ export interface components {
              */
             evaluated: number;
             /**
-             * @description Why it failed. `too_large` is more accounts or assets than a simulation takes: ask for a shorter period.
+             * @description Why it failed. `too_large` is more accounts, assets or transactions still open than a simulation takes: ask for a shorter period.
              * @enum {string}
              */
             failure?: "too_large" | "internal";
@@ -1145,7 +1145,7 @@ export interface components {
              */
             evaluated: number;
             /**
-             * @description Why it failed. `too_large` is more accounts or assets than a simulation takes: ask for a shorter period.
+             * @description Why it failed. `too_large` is more accounts, assets or transactions still open than a simulation takes: ask for a shorter period.
              * @enum {string}
              */
             failure?: "too_large" | "internal";
