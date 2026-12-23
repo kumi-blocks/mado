@@ -66,12 +66,17 @@ function findProblems(rules: Policy["rules"]): FieldProblem[] {
   );
 }
 
-function publishContent(stored: StoredPolicy, content: Pick<Policy, "rules" | "limits">, revertedFrom?: number) {
+function publishContent(
+  stored: StoredPolicy,
+  content: Pick<Policy, "rules" | "limits" | "review_expires_in">,
+  revertedFrom?: number,
+) {
   const version: PolicyVersion = {
     policy_id: stored.policy.id,
     version: stored.versions.length + 1,
     rules: content.rules,
     limits: content.limits,
+    review_expires_in: content.review_expires_in,
     published_by: readPersona().person.id,
     published_at: new Date().toISOString(),
     ...(revertedFrom !== undefined && {reverted_from: revertedFrom}),
@@ -84,17 +89,26 @@ function publishContent(stored: StoredPolicy, content: Pick<Policy, "rules" | "l
 export const mamoriHandlers: HttpHandler[] = [
   mamoriHttp.get("/mamori/v1/policies", ({query, response}) => {
     const summaries = [...policyStore.values()].map(
-      ({policy: {rules: _rules, limits: _limits, ...summary}}) => summary,
+      ({policy: {rules: _rules, limits: _limits, review_expires_in: _deadline, ...summary}}) => summary,
     );
     return response(200).json(paginate(summaries, query));
   }),
   mamoriHttp.post("/mamori/v1/policies", async ({request, response}) => {
-    const {name, rules, limits} = await request.json();
+    const {name, rules, limits, review_expires_in = 86_400} = await request.json();
     if ([...policyStore.values()].some(({policy}) => policy.name === name)) {
       return response(409).json(buildProblem(409, "MAMORI-0002", `A policy named ${name} exists`));
     }
     const at = new Date().toISOString();
-    const policy: Policy = {id: crypto.randomUUID(), name, revision: 1, rules, limits, created_at: at, updated_at: at};
+    const policy: Policy = {
+      id: crypto.randomUUID(),
+      name,
+      revision: 1,
+      rules,
+      limits,
+      review_expires_in,
+      created_at: at,
+      updated_at: at,
+    };
     policyStore.set(policy.id, {policy, versions: []});
     return response(201).json(policy);
   }),
@@ -106,13 +120,20 @@ export const mamoriHandlers: HttpHandler[] = [
   mamoriHttp.put("/mamori/v1/policies/{policy_id}/draft", async ({params, request, response}) => {
     const stored = policyStore.get(params.policy_id);
     if (!stored) return response(404).json(notFound(params.policy_id));
-    const {revision, rules, limits} = await request.json();
+    const {revision, rules, limits, review_expires_in = 86_400} = await request.json();
     if (revision !== stored.policy.revision) return response(409).json(changed());
     const problems = findProblems(rules);
     if (problems.length > 0) {
       return response(422).json(buildProblem(422, "MAMORI-0001", "The draft has invalid rules", problems));
     }
-    stored.policy = {...stored.policy, rules, limits, revision: revision + 1, updated_at: new Date().toISOString()};
+    stored.policy = {
+      ...stored.policy,
+      rules,
+      limits,
+      review_expires_in,
+      revision: revision + 1,
+      updated_at: new Date().toISOString(),
+    };
     return response(200).json(stored.policy);
   }),
   mamoriHttp.post("/mamori/v1/policies/{policy_id}/publish", async ({params, request, response}) => {
@@ -135,7 +156,9 @@ export const mamoriHandlers: HttpHandler[] = [
     if (!stored) return response(404).json(notFound(params.policy_id));
     const summaries = stored.versions
       .toReversed()
-      .map(({policy_id: _policyId, rules: _rules, limits: _limits, ...summary}) => summary);
+      .map(
+        ({policy_id: _policyId, rules: _rules, limits: _limits, review_expires_in: _deadline, ...summary}) => summary,
+      );
     return response(200).json(paginate(summaries, query));
   }),
   mamoriHttp.get("/mamori/v1/policies/{policy_id}/versions/{version}", ({params, response}) => {

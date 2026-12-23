@@ -65,6 +65,9 @@ export interface paths {
          *     After an `allow`, call confirmDecision when the transaction happened or releaseDecision when it did not. Without
          *     either, the reservation returns to the limits at `expires_at`. A `deny` or a `review` reserves nothing.
          *
+         *     A `review` waits for a person until `expires_at`. The answer comes in the event `mamori.review.approved.v1` or
+         *     `mamori.review.refused.v1`, and getDecisionOutcome has it too: do not go on before its `outcome` is `allow`.
+         *
          *     Repeating the request with the same `Idempotency-Key`:
          *
          *     | The decision is | Answer |
@@ -354,6 +357,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mamori/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the decisions that wait for a person
+         * @description From the oldest to the newest. A review past its `expires_at` is not here: nobody can answer it anymore.
+         *     getDecision answers what was asked in each one.
+         */
+        get: operations["listReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mamori/v1/reviews/{decision_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a transaction in review go on
+         * @description The `outcome` of the decision becomes `allow` and its limits are reserved, in the period the decision was made in,
+         *     for the `expires_in` of the request and at least 24 hours. The app that asked then confirms or releases it.
+         *
+         *     An approval goes past the ceiling of a limit whose `on_exceed` is `review`, and never past one that is `deny`: when
+         *     other transactions used that limit in the meantime, the answer is `409` `MAMORI-0011` and the review stays open.
+         *
+         *     Who started the transaction does not approve it (`403` `MAMORI-0012`), when the request has the `initiator` with the
+         *     id of the person in the access token. Approving twice gives the same answer. A review that expired or that
+         *     somebody else answered is `409` `MAMORI-0009`.
+         */
+        post: operations["approveReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mamori/v1/reviews/{decision_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a transaction in review
+         * @description The `outcome` of the decision becomes `deny`, for good: repeating the request with the same key gives the same
+         *     answer. Refusing twice gives the same answer. A review that expired or that somebody else answered is `409`
+         *     `MAMORI-0009`.
+         */
+        post: operations["refuseReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -433,6 +507,12 @@ export interface components {
             limits: components["schemas"]["LimitBody"][];
             /** @description Unique in the tenant. It does not change. */
             name: string;
+            /**
+             * Format: int64
+             * @description Seconds a person has to answer a `review`. After that it expires, and the transaction does not go on.
+             * @default 86400
+             */
+            review_expires_in?: number;
             rules: components["schemas"]["RuleBody"][];
         };
         DecisionAnswer: {
@@ -496,16 +576,18 @@ export interface components {
             mode: "off" | "advisory" | "enforce";
             operation: string;
             /**
-             * @description What was answered
+             * @description What the caller was told: after a review, what the person answered
              * @enum {string}
              */
             outcome: "allow" | "review" | "deny";
             policy: components["schemas"]["PolicyRef"];
             /** @description What was asked. Absent after its retention, 90 days by default. */
             request?: components["schemas"]["DecisionRequest"];
+            /** @description What a person answered to the current attempt */
+            review?: components["schemas"]["Review"];
             /**
              * Format: date-time
-             * @description When it was confirmed, released or expired
+             * @description When it was confirmed, released or expired, or refused by a person
              */
             settled_at?: string;
             /** @enum {string} */
@@ -547,14 +629,14 @@ export interface components {
             mode: "off" | "advisory" | "enforce";
             operation: string;
             /**
-             * @description What was answered
+             * @description What the caller was told: after a review, what the person answered
              * @enum {string}
              */
             outcome: "allow" | "review" | "deny";
             policy: components["schemas"]["PolicyRef"];
             /**
              * Format: date-time
-             * @description When it was confirmed, released or expired
+             * @description When it was confirmed, released or expired, or refused by a person
              */
             settled_at?: string;
             /** @enum {string} */
@@ -665,6 +747,11 @@ export interface components {
             published_version?: number;
             /**
              * Format: int64
+             * @description Seconds a person has to answer a `review`
+             */
+            review_expires_in: number;
+            /**
+             * Format: int64
              * @description Goes up on each change of the draft
              */
             revision: number;
@@ -715,6 +802,11 @@ export interface components {
              * @description The earlier version this one repeats
              */
             reverted_from?: number;
+            /**
+             * Format: int64
+             * @description Seconds a person has to answer a `review`
+             */
+            review_expires_in: number;
             rules: components["schemas"]["RuleBody"][];
             /** Format: int64 */
             version: number;
@@ -783,6 +875,70 @@ export interface components {
              */
             version: number;
         };
+        Review: {
+            reason: string;
+            /** @enum {string} */
+            resolution: "approved" | "refused";
+            /** Format: date-time */
+            reviewed_at: string;
+            /** @description Id of the person */
+            reviewed_by: string;
+        };
+        ReviewRequest: {
+            /**
+             * Format: int64
+             * @description The `attempt` of the decision you read
+             */
+            attempt: number;
+            /** @description Why. It stays with the decision and goes to the audit trail. */
+            reason: string;
+        };
+        ReviewedDecision: {
+            amount: string;
+            asset: string;
+            /** Format: int64 */
+            attempt: number;
+            /** @description The app that asked */
+            client_id: string;
+            confirmed_amount?: string;
+            context: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the current attempt was evaluated
+             */
+            decided_at: string;
+            /** Format: date-time */
+            expires_at?: string;
+            findings: components["schemas"]["Finding"][];
+            /** Format: uuid */
+            id: string;
+            idempotency_key: string;
+            late: boolean;
+            /** @enum {string} */
+            mode: "off" | "advisory" | "enforce";
+            operation: string;
+            /**
+             * @description What the caller was told: after a review, what the person answered
+             * @enum {string}
+             */
+            outcome: "allow" | "review" | "deny";
+            policy: components["schemas"]["PolicyRef"];
+            review: components["schemas"]["Review"];
+            /**
+             * Format: date-time
+             * @description When it was confirmed, released or expired, or refused by a person
+             */
+            settled_at?: string;
+            /** @enum {string} */
+            status: "reserved" | "in_review" | "denied" | "confirmed" | "released" | "expired";
+            /**
+             * @description What the policy said
+             * @enum {string}
+             */
+            verdict: "allow" | "review" | "deny";
+        };
         RuleBody: {
             /** @description Runs the rule only for this asset. Required when the expression reads `amount`. */
             asset?: string;
@@ -823,6 +979,12 @@ export interface components {
         };
         UpdateDraftRequest: {
             limits: components["schemas"]["LimitBody"][];
+            /**
+             * Format: int64
+             * @description Seconds a person has to answer a `review`. After that it expires, and the transaction does not go on.
+             * @default 86400
+             */
+            review_expires_in?: number;
             /**
              * Format: int64
              * @description The `revision` of the draft you read
@@ -2964,6 +3126,393 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
                         code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    listReviews: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description Opaque value of `page.next_cursor`. Only valid with the same filters. */
+                cursor?: string;
+                context?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of decisions in review */
+            200: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001" | "KUMI-0011";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    approveReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The decision, reserved */
+            200: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedDecision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description `error="insufficient_user_authentication"` with `max_age=600` (RFC 9470) when a token issued to a person has no `mfa` in `amr` and the tenant does not make it optional: sign in again with the second factor. The scheme is `Bearer`, or `DPoP` for a request with a proof. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016" | "MAMORI-0012";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0006" | "MAMORI-0008" | "MAMORI-0009" | "MAMORI-0011";
+                    };
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "MAMORI-0010";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    refuseReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The decision, denied */
+            200: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedDecision"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description `error="insufficient_user_authentication"` with `max_age=600` (RFC 9470) when a token issued to a person has no `mfa` in `amr` and the tenant does not make it optional: sign in again with the second factor. The scheme is `Bearer`, or `DPoP` for a request with a proof. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016";
+                    };
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0005";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0006" | "MAMORI-0008" | "MAMORI-0009";
                     };
                 };
             };

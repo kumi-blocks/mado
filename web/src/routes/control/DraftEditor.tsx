@@ -6,8 +6,10 @@ import {toast} from "sonner";
 import {z} from "zod";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
 import {ConfirmAction} from "@/components/ConfirmAction";
 import {Section} from "@/components/data/Section";
+import {Field} from "@/components/Field";
 import {PendingButton} from "@/components/PendingButton";
 import {ProblemAlert} from "@/components/ProblemAlert";
 import {StepUpNotice} from "@/components/StepUpNotice";
@@ -15,6 +17,7 @@ import {mamori} from "@/api/client";
 import {isApiError, readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {matchDraft, useKeepDraft, useRestoredDraft} from "@/lib/draft";
+import {Choice} from "./Choice";
 import {ContentTables} from "./ContentTables";
 import {
   buildLimitDraft,
@@ -22,8 +25,11 @@ import {
   checkContent,
   type ContentDraft,
   contentDraftSchema,
+  type DeadlineDraft,
+  deadlineUnits,
   type FieldMessages,
   type LimitDraft,
+  policyRow,
   readContentDraft,
   readRefusal,
   type RuleDraft,
@@ -157,6 +163,10 @@ function DraftEditor({policy}: {policy: Policy}) {
     change({...content, limits: content.limits.map((limit) => (limit.id === id ? {...limit, ...part} : limit))});
     forgetFields(id, part);
   };
+  const changeDeadline = (part: Partial<DeadlineDraft>) => {
+    change({...content, deadline: {...content.deadline, ...part}});
+    forgetFields(policyRow, {review_expires_in: part});
+  };
   const startAgain = () => {
     setEditing(startEditing(policy));
     forget();
@@ -171,7 +181,7 @@ function DraftEditor({policy}: {policy: Policy}) {
     if (errors.size === 0) save.mutate({body, revision: editing.revision, sent: content});
   };
 
-  const rows = [...content.rules, ...content.limits];
+  const rows = [...content.rules, ...content.limits, {id: policyRow}];
   const wrong = rows.filter((row) => [...messages.keys()].some((key) => key.startsWith(`${row.id}.`))).length;
 
   return (
@@ -230,6 +240,13 @@ function DraftEditor({policy}: {policy: Policy}) {
           </div>
         </div>
       </Section>
+      <Section title={t("deadline.title")} description={t("deadline.hint")}>
+        <DeadlineField
+          draft={content.deadline}
+          error={messages.get(`${policyRow}.review_expires_in`)}
+          onChange={changeDeadline}
+        />
+      </Section>
       {behind && touched ? (
         <Alert variant="destructive" role="alert">
           <RiErrorWarningLine />
@@ -271,5 +288,40 @@ function DraftEditor({policy}: {policy: Policy}) {
         {canCall(me, "mamori.publishPolicy") && <PublishButton policy={policy} unsaved={touched} />}
       </div>
     </form>
+  );
+}
+
+function DeadlineField({
+  draft,
+  error,
+  onChange,
+}: {
+  draft: DeadlineDraft;
+  error?: string;
+  onChange: (part: Partial<DeadlineDraft>) => void;
+}) {
+  const {t} = useTranslation("control");
+  return (
+    <Field id="review-deadline" label={t("deadline.label")} hint={t("deadline.range")} error={error}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id="review-deadline"
+          inputMode="numeric"
+          autoComplete="off"
+          className="w-28"
+          maxLength={7}
+          aria-invalid={error !== undefined}
+          value={draft.amount}
+          onChange={(event) => onChange({amount: event.target.value})}
+        />
+        <Choice
+          id="review-deadline-unit"
+          label={t("deadline.unit")}
+          value={draft.unit}
+          options={deadlineUnits.map((value) => ({value, label: t(`deadline.units.${value}`)}))}
+          onChange={(unit) => onChange({unit})}
+        />
+      </div>
+    </Field>
   );
 }

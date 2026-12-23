@@ -22,6 +22,7 @@ const policy: Policy = {
   published_version: 2,
   rules: [newPayee, blocked],
   limits: [],
+  review_expires_in: 90_061,
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-20T10:00:00Z",
 };
@@ -102,6 +103,7 @@ describe("a policy", () => {
       path: `${base}/${policyId}/draft`,
       body: {
         revision: 4,
+        review_expires_in: 90_061,
         rules: [newPayee, blocked],
         limits: [
           {
@@ -127,7 +129,7 @@ describe("a policy", () => {
     await user.click(screen.getByRole("button", {name: "Save draft"}));
     const rule = await readRow("Rule 3");
     expect(within(rule).getByText("Write the expression")).toBeInTheDocument();
-    expect(screen.getByText("1 rule or limit to fix")).toBeInTheDocument();
+    expect(screen.getByText("1 item to fix")).toBeInTheDocument();
     expect(listWrites()).toHaveLength(0);
   });
 

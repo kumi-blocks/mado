@@ -59,8 +59,8 @@
     "changed": "Someone else changed this draft",
     "changedHint": "What you typed is still here, but it started from an earlier draft and cannot be saved over the current one. Copy what you need before you load it.",
     "loadCurrent": "Discard mine and load the current draft",
-    "wrongRows_one": "{{count}} rule or limit to fix",
-    "wrongRows_other": "{{count}} rules or limits to fix",
+    "wrongRows_one": "{{count}} item to fix",
+    "wrongRows_other": "{{count}} items to fix",
     "publish": "Publish",
     "publishTitle": "Publish the draft of {{name}}?",
     "publishHint": "It becomes the next version, for good, and the next decision of every context with this policy already uses it. A limit goes on from what it counted when only its ceiling or what happens past it changed. Any other change starts its count from zero.",
@@ -119,6 +119,29 @@
     "hoursShown": "{{from}} to {{to}}, {{timezone}}",
     "transactionsShown": "{{number}} transactions, {{asset}}"
   },
+  "deadline": {
+    "title": "Reviews",
+    "hint": "A transaction in review waits for a person. When nobody answers in time, it does not go on.",
+    "label": "Time to answer",
+    "range": "Between 5 minutes and 31 days",
+    "unit": "Unit of the time to answer",
+    "units": {
+      "days": "Days",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "seconds": "Seconds"
+    },
+    "shown": {
+      "days_one": "{{count}} day to answer",
+      "days_other": "{{count}} days to answer",
+      "hours_one": "{{count}} hour to answer",
+      "hours_other": "{{count}} hours to answer",
+      "minutes_one": "{{count}} minute to answer",
+      "minutes_other": "{{count}} minutes to answer",
+      "seconds_one": "{{count}} second to answer",
+      "seconds_other": "{{count}} seconds to answer"
+    }
+  },
   "versions": {
     "title": "Versions",
     "version": "Version",
@@ -129,7 +152,7 @@
     "contentOf": "Goes back to",
     "revert": "Go back to it",
     "revertTitle": "Go back to version {{version}}?",
-    "revertHint": "The rules and limits of version {{version}} are published again as the next version, and the next decision already uses them. The draft stays as it is.",
+    "revertHint": "The rules, the limits and the time to answer a review of version {{version}} are published again as the next version, and the next decision already uses them. The draft stays as it is.",
     "reverted": "Version {{next}} is in force, with the content of version {{version}}",
     "empty": "No version yet",
     "emptyHint": "Publish the draft to create the first one."
@@ -147,6 +170,7 @@
     "timezone": "Pick a time zone",
     "window": "Type the hour",
     "windowSame": "The window needs to end at another time",
+    "deadline": "Type a whole number that makes between 5 minutes and 31 days",
     "context": "Lowercase letters, digits, _ . : or -, starting with a letter or a digit",
     "policy": "Pick a policy"
   },

@@ -11,7 +11,7 @@ export type PolicyVersion = Schemas["PolicyVersion"];
 export type PolicyVersionSummary = Schemas["PolicyVersionSummary"];
 export type Rule = Schemas["RuleBody"];
 export type Limit = Schemas["LimitBody"];
-export type PolicyContent = Pick<Policy, "rules" | "limits">;
+export type PolicyContent = Pick<Policy, "rules" | "limits" | "review_expires_in">;
 export type Effect = Rule["effect"];
 
 export const REVISION_MISMATCH = "MAMORI-0003";

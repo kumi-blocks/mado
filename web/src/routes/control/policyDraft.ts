@@ -30,11 +30,23 @@ const limitDraftSchema = z.object({
   on_exceed: z.enum(["review", "deny"]),
 });
 
-export const contentDraftSchema = z.object({rules: z.array(ruleDraftSchema), limits: z.array(limitDraftSchema)});
+export const deadlineUnits = ["days", "hours", "minutes", "seconds"] as const;
+
+const deadlineDraftSchema = z.object({amount: z.string(), unit: z.enum(deadlineUnits)});
+
+export const contentDraftSchema = z.object({
+  rules: z.array(ruleDraftSchema),
+  limits: z.array(limitDraftSchema),
+  deadline: deadlineDraftSchema,
+});
 
 export type RuleDraft = z.infer<typeof ruleDraftSchema>;
 export type LimitDraft = z.infer<typeof limitDraftSchema>;
+export type DeadlineDraft = z.infer<typeof deadlineDraftSchema>;
 export type ContentDraft = z.infer<typeof contentDraftSchema>;
+
+// policyRow is the row of the fields of the policy itself.
+export const policyRow = "policy";
 
 // FieldMessages holds a message per field of a row, by "<row id>.<field of the contract>".
 export type FieldMessages<Message> = Map<string, Message>;
@@ -50,11 +62,15 @@ export type DraftError =
   | "ceilingTooHigh"
   | "timezone"
   | "window"
-  | "windowSame";
+  | "windowSame"
+  | "deadline";
 
 const codePattern = /^[a-z][a-z0-9_.-]{0,63}$/;
 const assetPattern = /^[A-Z][A-Z0-9]{1,15}$/;
 const maxCeiling = 2n ** 63n - 1n;
+const unitSeconds = {days: 86_400, hours: 3_600, minutes: 60, seconds: 1};
+const minDeadline = 300;
+const maxDeadline = 2_678_400;
 
 export function buildRuleDraft(): RuleDraft {
   return {id: crypto.randomUUID(), code: "", description: "", asset: "", expression: "", effect: "review"};
@@ -92,8 +108,19 @@ function readLimitDraft({window, ...limit}: Limit): LimitDraft {
   };
 }
 
-export function readContentDraft({rules, limits}: PolicyContent): ContentDraft {
-  return {rules: rules.map(readRuleDraft), limits: limits.map(readLimitDraft)};
+// readDeadline reads the seconds in the largest unit that keeps them whole.
+export function readDeadline(seconds: number): {amount: number; unit: DeadlineDraft["unit"]} {
+  const unit = deadlineUnits.find((name) => seconds % unitSeconds[name] === 0) ?? "seconds";
+  return {amount: seconds / unitSeconds[unit], unit};
+}
+
+export function readContentDraft({rules, limits, review_expires_in}: PolicyContent): ContentDraft {
+  const {amount, unit} = readDeadline(review_expires_in);
+  return {
+    rules: rules.map(readRuleDraft),
+    limits: limits.map(readLimitDraft),
+    deadline: {amount: String(amount), unit},
+  };
 }
 
 // readMeasure answers what the limit adds up: one transaction has only an amount.
@@ -109,6 +136,10 @@ export function usesClock(limit: LimitDraft): boolean {
 function readCeiling(limit: LimitDraft): string {
   const scale = readMeasure(limit) === "amount" ? (findAssetScale(limit.asset.trim()) ?? 0) : 0;
   return toNonNegativeMinorUnits(limit.ceiling, scale);
+}
+
+function buildDeadline({amount, unit}: DeadlineDraft): number {
+  return /^\d+$/.test(amount.trim()) ? Number(amount) * unitSeconds[unit] : 0;
 }
 
 function buildRule(rule: RuleDraft): Rule {
@@ -168,7 +199,14 @@ export function checkContent(draft: ContentDraft): {body: PolicyContent; errors:
   for (const limit of draft.limits) {
     checkLimit(limit, (field, error) => errors.set(`${limit.id}.${field}`, error));
   }
-  return {body: {rules: draft.rules.map(buildRule), limits: draft.limits.map(buildLimit)}, errors};
+  const review_expires_in = buildDeadline(draft.deadline);
+  if (review_expires_in < minDeadline || review_expires_in > maxDeadline) {
+    errors.set(`${policyRow}.review_expires_in`, "deadline");
+  }
+  return {
+    body: {rules: draft.rules.map(buildRule), limits: draft.limits.map(buildLimit), review_expires_in},
+    errors,
+  };
 }
 
 const problemPath = /^body\.(rules|limits)\[(\d+)\](?:\.(.+))?$/;

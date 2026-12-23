@@ -53,6 +53,8 @@ const pixLimits: Policy["limits"] = [
   },
 ];
 
+const oneDay = 86_400;
+
 const pixId = makeId("policy:pix");
 const cardsId = makeId("policy:cards");
 
@@ -60,7 +62,7 @@ function buildVersion(
   policyId: string,
   version: number,
   publishedAt: string,
-  content: Pick<Policy, "rules" | "limits">,
+  content: Pick<Policy, "rules" | "limits" | "review_expires_in">,
 ) {
   return {
     policy_id: policyId,
@@ -76,6 +78,7 @@ const pixDraft: Policy = {
   name: "Pix out",
   revision: 4,
   published_version: 2,
+  review_expires_in: 4 * 3_600,
   rules: pixRules,
   limits: [
     ...pixLimits,
@@ -99,8 +102,12 @@ export const policyStore = new Map<string, StoredPolicy>([
     {
       policy: pixDraft,
       versions: [
-        buildVersion(pixId, 1, daysAgo(38, 11), {rules: pixRules.slice(0, 1), limits: pixLimits.slice(0, 1)}),
-        buildVersion(pixId, 2, daysAgo(12, 16), {rules: pixRules, limits: pixLimits}),
+        buildVersion(pixId, 1, daysAgo(38, 11), {
+          rules: pixRules.slice(0, 1),
+          limits: pixLimits.slice(0, 1),
+          review_expires_in: oneDay,
+        }),
+        buildVersion(pixId, 2, daysAgo(12, 16), {rules: pixRules, limits: pixLimits, review_expires_in: oneDay}),
       ],
     },
   ],
@@ -113,6 +120,7 @@ export const policyStore = new Map<string, StoredPolicy>([
         revision: 1,
         rules: [],
         limits: [],
+        review_expires_in: oneDay,
         created_at: daysAgo(2, 10),
         updated_at: daysAgo(2, 10),
       },
