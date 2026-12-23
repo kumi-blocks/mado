@@ -89,3 +89,35 @@ export const contextsQuery = queryOptions({
       readData(mamori.GET("/mamori/v1/contexts", {params: {query: {limit: wholePageSize, cursor}}})),
     ),
 });
+
+export type Decision = Schemas["DecisionRecord"];
+export type DecisionDetail = Schemas["DecisionDetail"];
+export type DecisionStatus = Decision["status"];
+export type Finding = Schemas["Finding"];
+
+export interface DecisionFilter {
+  context?: string;
+  verdict?: Effect;
+}
+
+export function decisionsQuery(filter: DecisionFilter) {
+  return infiniteQueryOptions({
+    queryKey: ["mamori", "decisions", filter],
+    queryFn: ({pageParam}) =>
+      readData(
+        mamori.GET("/mamori/v1/decisions", {
+          params: {query: {...filter, limit: pageSize, cursor: pageParam || undefined}},
+        }),
+      ),
+    initialPageParam: "",
+    getNextPageParam: (last) => (last.page.has_more ? last.page.next_cursor : undefined),
+  });
+}
+
+export function decisionQuery(decisionId: string) {
+  return queryOptions({
+    queryKey: ["mamori", "decisions", "detail", decisionId],
+    queryFn: () =>
+      readData(mamori.GET("/mamori/v1/decisions/{decision_id}", {params: {path: {decision_id: decisionId}}})),
+  });
+}

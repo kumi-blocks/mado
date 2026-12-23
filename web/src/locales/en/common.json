@@ -35,7 +35,8 @@
     "kumiAccess": "Kumi's access",
     "control": "Transaction control",
     "policies": "Policies",
-    "contexts": "Contexts"
+    "contexts": "Contexts",
+    "decisions": "Decisions"
   },
   "area": {
     "tenant": "Organization",

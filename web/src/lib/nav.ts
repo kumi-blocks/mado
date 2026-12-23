@@ -1,6 +1,7 @@
 import type {RemixiconComponentType} from "@remixicon/react";
 import {
   RiArchiveLine,
+  RiAuctionLine,
   RiBaseStationLine,
   RiBookReadLine,
   RiBookShelfLine,
@@ -114,6 +115,13 @@ const sections: NavSection[] = [
         to: "/control/contexts",
         icon: RiRouteLine,
         operation: "mamori.listContexts",
+      },
+      {
+        key: "decisions",
+        label: "nav.decisions",
+        to: "/control/decisions",
+        icon: RiAuctionLine,
+        operation: "mamori.listDecisions",
       },
     ],
   },

@@ -184,5 +184,80 @@
       "advisory": "{{context}} is in advisory mode",
       "enforce": "{{context}} now enforces its policy"
     }
+  },
+  "statuses": {
+    "reserved": "Waiting for the app",
+    "in_review": "In review",
+    "denied": "Denied",
+    "confirmed": "Confirmed",
+    "released": "Released",
+    "expired": "Expired"
+  },
+  "decisions": {
+    "title": "Decisions",
+    "one": "Decision",
+    "subtitle": "What your policies answered to the apps that asked, the latest first.",
+    "id": "Decision ID",
+    "createdAt": "Asked",
+    "decidedAt": "Last evaluated",
+    "expiresAt": "Expires",
+    "settledAt": "Closed",
+    "operation": "Operation",
+    "amount": "Amount",
+    "confirmedAmount": "Confirmed amount",
+    "verdict": "Policy said",
+    "outcome": "App was told",
+    "status": "Status",
+    "policy": "Policy",
+    "policyShown": "{{name}}, version {{version}}",
+    "attempt": "Attempt",
+    "attemptHint": "This is attempt {{attempt}}: the app asked again, with the same key, after the one before expired or was released.",
+    "client": "App",
+    "key": "Idempotency key",
+    "late": "Late",
+    "lateTitle": "The app confirmed it late",
+    "lateHint": "The reservation had already expired, so its amount counted without a place kept for it. The limits may have passed their ceiling.",
+    "wentOn": {
+      "allow": "The app was not told what the policy said",
+      "review": "The policy would have sent it to review",
+      "deny": "The policy would have denied it"
+    },
+    "wentOnHint": "The context was not in enforce mode, so the app was told to go on.",
+    "everyContext": "Every context",
+    "everyVerdict": "Everything",
+    "empty": "No decisions yet",
+    "emptyHint": "They show here once an app asks for one in a context. The app needs the scope mamori:decisions:write.",
+    "emptyFiltered": "No decision matches these filters",
+    "clear": "Clear filters"
+  },
+  "findings": {
+    "title": "Why",
+    "hint": "Every rule and limit that spoke. The most severe effect is what the policy said.",
+    "kind": "Kind",
+    "kinds": {
+      "rule": "Rule",
+      "limit": "Limit"
+    },
+    "reason": "Reason",
+    "reasons": {
+      "matched": "The expression matched",
+      "exceeded": "The transaction did not fit in the limit",
+      "inconclusive": "The request did not have a field it needs"
+    },
+    "effect": "Effect",
+    "empty": "Nothing spoke against it",
+    "emptyHint": "No rule matched and no limit was exceeded, so the policy said allow."
+  },
+  "request": {
+    "title": "What was asked",
+    "hint": "The app sent this. It is kept for 90 days.",
+    "gone": "No longer kept: the request of a decision is deleted after 90 days.",
+    "bare": "The app sent only the operation, the asset and the amount.",
+    "sourceAccount": "Source account",
+    "sourceGroup": "Source group",
+    "destinationAccount": "Destination account",
+    "destinationGroup": "Destination group",
+    "initiator": "Started by",
+    "copyMetadata": "Copy the metadata"
   }
 }

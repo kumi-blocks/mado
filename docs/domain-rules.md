@@ -11,3 +11,4 @@ same commit that changes the behavior.
 - A scope is offered only to who may hold it: a profile or a person never sees one that takes only apps, and the apps' screen shows it to anyone who edits apps. Kagi decides who may give it (ADR 42).
 - The draft of a Mamori policy is saved over the `revision` the person started from, also after a step-up. When someone else changed it, what was typed stays on the screen and is never sent over the newer draft. Publishing takes the saved draft, never what is only typed (ADR 43).
 - Mamori keeps no scale of an asset. An amount shows the decimals of its ISO currency, and any other asset reads and is typed in the minor unit, which the screen says.
+- The console only reads the decisions of Mamori. Asking for, confirming and releasing one is for apps alone, so no screen offers it. A decision shows what the policy said apart from what the app was told, which differ in `advisory` (ADR 43).
