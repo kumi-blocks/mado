@@ -26,6 +26,9 @@ var testOperations = []Operation{
 	{Service: ServiceKura, ID: "createTransaction", Method: http.MethodPost, Path: "/kura/v1/ledgers/{ledger_id}/transactions",
 		Permission: "kura:transactions:write", Callers: customers, MovesMoney: true},
 	{Service: ServiceNagare, ID: "listSubscriptions", Method: http.MethodGet, Path: "/nagare/v1/subscriptions", Permission: "nagare:subscriptions:read", Callers: customers},
+	{Service: ServiceMamori, ID: "listDecisions", Method: http.MethodGet, Path: "/mamori/v1/decisions", Permission: "mamori:decisions:read", Callers: customers},
+	{Service: ServiceMamori, ID: "createDecision", Method: http.MethodPost, Path: "/mamori/v1/decisions",
+		Permission: "mamori:decisions:write", Callers: []auth.Caller{auth.CallerApp}, MovesMoney: true},
 	{Service: ServiceKiroku, ID: "listEntries", Method: http.MethodGet, Path: "/kiroku/v1/entries", Permission: "kiroku:audit:read", Callers: customers},
 }
 
@@ -35,6 +38,7 @@ var allScopes = map[string][]string{
 	ServiceKura:   {"kura:ledgers:read", "kura:transactions:write"},
 	ServiceNagare: {"nagare:subscriptions:read"},
 	ServiceKiroku: {"kiroku:audit:read"},
+	ServiceMamori: {"mamori:decisions:read", "mamori:decisions:write"},
 }
 
 func newTestCatalog(t *testing.T) *Catalog {
@@ -60,7 +64,7 @@ func buildContract(services ...string) Contract {
 
 // The menu follows the contract: only Kura, only Nagare, both (KUM-129, "Pronto quando").
 func TestTheMenuFollowsTheContract(t *testing.T) {
-	installed := []string{ServiceKagi, ServiceKanri, ServiceKura, ServiceNagare}
+	installed := []string{ServiceKagi, ServiceKanri, ServiceKura, ServiceNagare, ServiceMamori}
 	org := []string{"kagi.createUser", "kagi.listUsers", "kanri.getOwnTenant"}
 	cases := []struct {
 		name     string
@@ -71,6 +75,7 @@ func TestTheMenuFollowsTheContract(t *testing.T) {
 		{"only nagare", buildContract(ServiceNagare), append(slices.Clone(org), "nagare.listSubscriptions")},
 		{"kura and nagare", buildContract(ServiceKura, ServiceNagare),
 			append(slices.Clone(org), "kura.createTransaction", "kura.listLedgers", "nagare.listSubscriptions")},
+		{"only mamori, whose decisions only apps ask for", buildContract(ServiceMamori), append(slices.Clone(org), "mamori.listDecisions")},
 		{"nothing contracted", buildContract(), org},
 	}
 	for _, c := range cases {

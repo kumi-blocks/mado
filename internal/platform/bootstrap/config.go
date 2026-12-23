@@ -28,6 +28,7 @@ type Config struct {
 	KuraURL          string        `env:"MADO_UPSTREAM_KURA_URL"`
 	NagareURL        string        `env:"MADO_UPSTREAM_NAGARE_URL"`
 	KirokuURL        string        `env:"MADO_UPSTREAM_KIROKU_URL"`
+	MamoriURL        string        `env:"MADO_UPSTREAM_MAMORI_URL"`
 	SweepEvery       time.Duration `env:"MADO_SWEEP_EVERY" envDefault:"5m"`
 	// TrustedProxies are the CIDRs of the gateways in front of the console, past which X-Forwarded-For names the
 	// browser; empty, the browser is the address of the connection (ADR 30, point 4).
@@ -41,7 +42,8 @@ type Config struct {
 func (c Config) readUpstreams() map[string]string {
 	origins := map[string]string{}
 	for service, origin := range map[string]string{domain.ServiceKagi: c.KagiURL, domain.ServiceKanri: c.KanriURL,
-		domain.ServiceKura: c.KuraURL, domain.ServiceNagare: c.NagareURL, domain.ServiceKiroku: c.KirokuURL} {
+		domain.ServiceKura: c.KuraURL, domain.ServiceNagare: c.NagareURL, domain.ServiceKiroku: c.KirokuURL,
+		domain.ServiceMamori: c.MamoriURL} {
 		if origin != "" {
 			origins[service] = origin
 		}

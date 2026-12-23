@@ -18,6 +18,7 @@ const (
 	ServiceKura   = "kura"
 	ServiceNagare = "nagare"
 	ServiceKiroku = "kiroku"
+	ServiceMamori = "mamori"
 )
 
 // extensions come with any product and are never contracted: the customer turns them on and off (ADR 41).

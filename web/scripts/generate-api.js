@@ -13,6 +13,7 @@ const sources = {
   kura: "../contracts/kura.v1.yaml",
   nagare: "../contracts/nagare.v1.yaml",
   kiroku: "../contracts/kiroku.v1.yaml",
+  mamori: "../contracts/mamori.v1.yaml",
 };
 const out = path.join(root, "src/api/schema");
 fs.mkdirSync(out, {recursive: true});

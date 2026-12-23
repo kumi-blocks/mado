@@ -5,6 +5,7 @@ import type {paths as KanriPaths} from "./schema/kanri";
 import type {paths as KuraPaths} from "./schema/kura";
 import type {paths as NagarePaths} from "./schema/nagare";
 import type {paths as KirokuPaths} from "./schema/kiroku";
+import type {paths as MamoriPaths} from "./schema/mamori";
 
 export const CSRF_HEADER = "X-Mado-CSRF";
 
@@ -42,3 +43,4 @@ export const kanri = buildClient<KanriPaths>("/api/kanri");
 export const kura = buildClient<KuraPaths>("/api/kura");
 export const nagare = buildClient<NagarePaths>("/api/nagare");
 export const kiroku = buildClient<KirokuPaths>("/api/kiroku");
+export const mamori = buildClient<MamoriPaths>("/api/mamori");

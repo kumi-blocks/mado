@@ -74,7 +74,7 @@ api-lint:
 	go test ./internal/platform/bootstrap -count=1
 
 PRODUCTS_DIR ?= ..
-CONTRACTS := kagi:kagi/kagi/api/openapi/kagi.v1.yaml kanri:kanri/api/openapi/kanri.v1.yaml kura:kura/api/openapi/kura.v1.yaml nagare:nagare/api/openapi/nagare.v1.yaml kiroku:kiroku/api/openapi/kiroku.v1.yaml
+CONTRACTS := kagi:kagi/kagi/api/openapi/kagi.v1.yaml kanri:kanri/api/openapi/kanri.v1.yaml kura:kura/api/openapi/kura.v1.yaml nagare:nagare/api/openapi/nagare.v1.yaml kiroku:kiroku/api/openapi/kiroku.v1.yaml mamori:mamori/api/openapi/mamori.v1.yaml
 
 .PHONY: web web-install web-check web-mock
 

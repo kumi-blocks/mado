@@ -1,6 +1,6 @@
 # Mado
 
-Binário do Mado (窓, janela), o console web da Kumi. É por ele que o admin do cliente gerencia equipe, apps, login, ledger, eventos e auditoria, e que o operador da Kumi gerencia tenants e planos. O desenho está no ADR 24, e o login no ADR 30 e no ADR 34.
+Binário do Mado (窓, janela), o console web da Kumi. É por ele que o admin do cliente gerencia equipe, apps, login, ledger, políticas do Mamori, eventos e auditoria, e que o operador da Kumi gerencia tenants e planos. O desenho está no ADR 24, e o login no ADR 30 e no ADR 34.
 
 ## Objetivo
 
@@ -23,7 +23,7 @@ O Mado não guarda dado de negócio, não personifica ninguém e não muda nenhu
 ## Rotas
 
 - `/bff/*` é a API própria do console: login (`/bff/sign-in/*` e o retorno do SSO em `/bff/sso/callback`), sessão (`/bff/me`, `/bff/logout`), quem pode chamar o quê, lido dos contratos (`/bff/catalog`) e a JWKS do cliente (`GET /bff/jwks`). O contrato é code-first com huma: `api/openapi/mado.v1.yaml` é gerado do código.
-- `/api/<serviço>/*` é o proxy para `kagi`, `kanri`, `kura`, `nagare` e `kiroku`. Ele só encaminha as operações das cópias em `contracts/` que aceitam o tipo de chamador da sessão (ADR 42): `person` na área do cliente, `person` e `operator` na área da plataforma. As outras respondem `404` `MADO-0004`, como uma operação que não existe.
+- `/api/<serviço>/*` é o proxy para `kagi`, `kanri`, `kura`, `mamori`, `nagare` e `kiroku`. Ele só encaminha as operações das cópias em `contracts/` que aceitam o tipo de chamador da sessão (ADR 42): `person` na área do cliente, `person` e `operator` na área da plataforma. As outras respondem `404` `MADO-0004`, como uma operação que não existe.
 - Toda chamada que não é `GET` leva o header `X-Mado-CSRF`, lido de `/bff/me`. Os erros próprios são `MADO-*` (`internal/console/domain/errors.go`).
 
 O BFF se autentica no app de console de cada tenant (`<tid>.console`) por `private_key_jwt`. O app do tenant precisa confiar em `<MADO_PUBLIC_ORIGIN>/bff/jwks`.
@@ -69,7 +69,7 @@ O `kumi-runtime` lê `config/<KUMI_ENV>.env`. Os valores do chart sobrescrevem o
 | `DATABASE_URL` | obrigatória | Postgres das sessões |
 | `MADO_PUBLIC_ORIGIN` | obrigatória | origem do console, como `https://console.<domínio>` |
 | `MADO_KAGI_ISSUER` | obrigatória | issuer OIDC do Kagi |
-| `MADO_UPSTREAM_KAGI_URL`, `MADO_UPSTREAM_KANRI_URL`, `MADO_UPSTREAM_KURA_URL`, `MADO_UPSTREAM_NAGARE_URL`, `MADO_UPSTREAM_KIROKU_URL` | vazio | origem de cada produto. Produto sem URL não está instalado e some do menu. As extensões (Nagare e Kiroku) seguem o ADR 41: a tela delas diz se estão ligadas |
+| `MADO_UPSTREAM_KAGI_URL`, `MADO_UPSTREAM_KANRI_URL`, `MADO_UPSTREAM_KURA_URL`, `MADO_UPSTREAM_MAMORI_URL`, `MADO_UPSTREAM_NAGARE_URL`, `MADO_UPSTREAM_KIROKU_URL` | vazio | origem de cada produto. Produto sem URL não está instalado e some do menu. As extensões (Nagare e Kiroku) seguem o ADR 41: a tela delas diz se estão ligadas |
 | `MADO_PLATFORM_TENANT_ID` | vazio | `tid` que abre a área de operação. Vazio no BYOC |
 | `MADO_CONTRACT_SOURCE`, `TENANCY_FEED_FILE` | `kanri`, `/etc/kumi/tenancy/tenants.json` | de onde vem o contratado: o Kanri ou o arquivo do BYOC |
 | `MADO_CLIENT_SIGNING_RING` | `mado-client` | anel da chave do `private_key_jwt` |
@@ -80,6 +80,7 @@ O `kumi-runtime` lê `config/<KUMI_ENV>.env`. Os valores do chart sobrescrevem o
 
 ## ADRs
 
+- [43: Mamori, o controle de transações](https://github.com/kumi-blocks/architecture/blob/develop/adr/43-mamori-controle-de-transacoes.md)
 - [24: Mado, o console web da Kumi](https://github.com/kumi-blocks/architecture/blob/develop/adr/24-mado-console-web.md)
 - [30: Login no console pela API do Kagi](https://github.com/kumi-blocks/architecture/blob/develop/adr/30-login-no-console-pela-api-do-kagi.md)
 - [34: Login no console pelo SSO do tenant](https://github.com/kumi-blocks/architecture/blob/develop/adr/34-login-no-console-pelo-sso-do-tenant.md)

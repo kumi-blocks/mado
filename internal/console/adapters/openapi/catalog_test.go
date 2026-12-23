@@ -10,7 +10,7 @@ import (
 	"github.com/kumi-blocks/mado/internal/console/domain"
 )
 
-var services = []string{domain.ServiceKagi, domain.ServiceKanri, domain.ServiceKura, domain.ServiceNagare, domain.ServiceKiroku}
+var services = []string{domain.ServiceKagi, domain.ServiceKanri, domain.ServiceKura, domain.ServiceNagare, domain.ServiceKiroku, domain.ServiceMamori}
 
 // The real contracts load into one catalog without conflicting patterns.
 func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
@@ -47,14 +47,15 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		}
 	}
 	checkOperations(t, "money", money, "kura.createTransaction", "kura.reverseTransaction", "kura.createHold", "kura.commitHold",
-		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction")
+		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction", "mamori.createDecision",
+		"mamori.confirmDecision", "mamori.releaseDecision", "mamori.getDecisionOutcome", "mamori.createEvaluation")
 	checkOperations(t, "money and step_up", withMFA, append(money, "kura.setOverdraftLimit", "kura.putFeePackage",
 		"kura.deactivateFeePackage", "kiroku.createExport", "kiroku.updateSettings", "kagi.createApp", "kagi.deleteApp", "kagi.replaceAppScopes",
 		"kagi.rotateAppSecret", "kagi.endPreviousAppSecret",
 		"kagi.updateBranding", "kagi.deleteBrandingLogo", "kagi.replaceBrandingLogo", "kagi.replaceIpAllowlist", "kagi.rotateSigningKey",
 		"kagi.updateMfaPolicy", "kagi.updatePasswordPolicy", "kagi.updatePasswordRecovery", "kagi.updateSignInPolicy",
 		"kagi.updateSystemSettings", "kagi.createProfile", "kagi.deleteProfile", "kagi.replaceProfile", "kagi.createUser",
-		"kagi.updateUserAccess", "kagi.updateUserBreakGlass", "kagi.unlinkFederatedIdentity")...)
+		"kagi.updateUserAccess", "kagi.updateUserBreakGlass", "kagi.unlinkFederatedIdentity", "mamori.createPolicy", "mamori.updatePolicyDraft")...)
 	checkOperations(t, "fresh_mfa", fresh, "kanri.createPlan", "kanri.createPlanVersion", "kanri.createTenant", "kanri.changeTenantContract",
 		"kanri.suspendTenant", "kanri.reactivateTenant", "kanri.requestTenantClose", "kanri.approveTenantClose", "kanri.registerLicense",
 		"kanri.cancelLicense", "kanri.switchExtension", "kagi.claimIdentityDomain", "kagi.deleteIdentityDomain", "kagi.verifyIdentityDomain",
@@ -62,7 +63,7 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		"kagi.deleteEmailProvider", "kagi.testEmailProvider", "kagi.saveSmsProvider", "kagi.deleteSmsProvider", "kagi.testSmsProvider",
 		"kagi.releaseTenantDomain", "kagi.listInvitations", "kagi.inviteFirstAdmin", "kagi.cancelInvitation", "kagi.resendInvitation",
 		"kagi.confirmInvitation", "kagi.confirmOperator", "kagi.getTenantRecovery", "kagi.startTenantRecovery", "kagi.saveRecoveryContact",
-		"kagi.deleteRecoveryContact", "kagi.cancelRecovery", "kagi.resetUserMfa")
+		"kagi.deleteRecoveryContact", "kagi.cancelRecovery", "kagi.resetUserMfa", "mamori.publishPolicy", "mamori.revertPolicy", "mamori.putContext")
 	if !slices.Equal(anyToken, []string{"kagi.getBranding", "kagi.getBrandingLogo", "kagi.getScopeCatalog", "kagi.getSystemSettings"}) {
 		t.Errorf("operations open to any token = %v", anyToken)
 	}
