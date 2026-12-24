@@ -82,11 +82,13 @@ function NotFound() {
   );
 }
 
+// The toasts stay at the top: at the bottom they cover the action bar of the editors, and one under the pointer, which
+// has just saved there, does not go away.
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: () => (
     <>
       <Outlet />
-      <Toaster />
+      <Toaster position="top-center" />
     </>
   ),
   notFoundComponent: NotFound,
