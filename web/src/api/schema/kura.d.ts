@@ -2555,7 +2555,7 @@ export interface operations {
                  * @description Instant (RFC 3339) to read the balance at, from the query side. The answer has every
                  *     change made at or before `at` and none after it; `version` and `updated_at` are those
                  *     of the last such change. Without `at`, the current balance. An instant in the future
-                 *     answers `400` `KUMI-0001` with `errors[]` `{field: at, code: KUMI-0010}`.
+                 *     answers `400` `KUMI-0001` with `errors[]` `{field: query.at, code: KUMI-0010}`.
                  */
                 at?: string;
             };
@@ -2683,7 +2683,7 @@ export interface operations {
                  * @description Instant (RFC 3339) to read the balance at, from the query side. The answer has every
                  *     change made at or before `at` and none after it; `version` and `updated_at` are those
                  *     of the last such change. Without `at`, the current balance. An instant in the future
-                 *     answers `400` `KUMI-0001` with `errors[]` `{field: at, code: KUMI-0010}`.
+                 *     answers `400` `KUMI-0001` with `errors[]` `{field: query.at, code: KUMI-0010}`.
                  */
                 at?: string;
             };
