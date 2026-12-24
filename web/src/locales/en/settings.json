@@ -1,7 +1,7 @@
 {
   "security": {
     "title": "Security",
-    "subtitle": "How people of the organization sign in, and from where.",
+    "subtitle": "How people of the organization sign in, from where, and which Kumi services act in it.",
     "tabs": {
       "mfa": "Second factor",
       "allowlist": "IP allowlist",
@@ -9,6 +9,7 @@
       "sso": "Single sign-on",
       "domains": "Domains",
       "policy": "SSO policy",
+      "connections": "Connections",
       "recovery": "Recovery"
     }
   },
@@ -176,6 +177,35 @@
     "deleteTitle": "Remove the domain {{domain}}?",
     "deleteConfirm": "Its people stop going to the organization's single sign-on, and another organization may verify it.",
     "deleted": "Domain {{domain}} removed"
+  },
+  "connections": {
+    "title": "Connections",
+    "description": "The Kumi services that may act in your organization, each with only the access shown. A service proves itself with its own key, so there is no secret to keep, and the IP allowlist does not apply to it.",
+    "empty": "No service to connect",
+    "emptyHint": "None of the Kumi services in this installation needs access to your organization.",
+    "statuses": {
+      "available": "Not connected",
+      "active": "Connected",
+      "disabled": "Off"
+    },
+    "disabledHint": "This service is no longer part of the installation, so it gets no access. The connection turns on again if the service comes back.",
+    "purpose": "It acts in your organization with only the access below.",
+    "services": {
+      "kura": {
+        "purpose": "Lets the ledger ask Mamori about a transaction before it posts it.",
+        "disconnect": "Turn off transaction control in your ledgers first: a ledger that needs an answer from Mamori posts nothing until you connect again or turn control off."
+      }
+    },
+    "since": "Connected on",
+    "connect": "Connect",
+    "connectTitle": "Connect {{name}} to your organization?",
+    "connectConfirm": "{{name}} gets only this access: {{scopes}}. You can disconnect it at any time.",
+    "connected": "{{name}} connected",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect {{name}}?",
+    "disconnectEffect": "What depends on this connection stops until you connect again.",
+    "disconnectDelay": "{{name}} gets no new access from then on. The access it already has usually ends within seconds, but can last about 5 minutes if there is a failure in the installation.",
+    "disconnected": "{{name}} disconnected"
   },
   "brand": {
     "title": "Brand",

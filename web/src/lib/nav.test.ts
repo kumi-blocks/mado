@@ -79,6 +79,7 @@ describe("the settings", () => {
     expect(listSettings(["kagi.getPasswordPolicy"])).toContain("security");
     expect(listSettings(["kagi.listIdentityProviders"])).toContain("security");
     expect(listSettings(["kagi.listIdentityDomains"])).toContain("security");
+    expect(listSettings(["kagi.listConnections"])).toContain("security");
   });
 
   it("shows the brand and the audit retention with their operations", () => {

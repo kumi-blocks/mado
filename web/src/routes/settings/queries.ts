@@ -83,6 +83,13 @@ export const identityDomainsQuery = queryOptions({
   queryFn: () => readData(kagi.GET("/v1/identity-domains")),
 });
 
+export type Connection = components["schemas"]["ConnectionBody"];
+
+export const connectionsQuery = queryOptions({
+  queryKey: ["kagi", "connections"],
+  queryFn: () => readData(kagi.GET("/v1/connections")),
+});
+
 export type Recovery = components["schemas"]["RecoveryBody"];
 
 export const recoveryQuery = queryOptions({

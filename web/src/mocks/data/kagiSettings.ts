@@ -20,6 +20,7 @@ export interface TenantSettings {
   password: Schemas["PasswordPolicyBody"];
   recovery: Schemas["PasswordRecoveryBody"];
   allowlist: Schemas["AllowlistEntryBody"][];
+  connections: Schemas["ConnectionBody"][];
   email: Schemas["EmailProviderBody"] | null;
   sms: Schemas["SmsProviderBody"] | null;
   system: Schemas["SystemSettingsBody"];
@@ -103,6 +104,17 @@ export function buildProviderEndpoints(provider: Schemas["ProviderBody"]): Schem
   };
 }
 
+// buildKuraConnection is the Kura as Kagi offers it to a tenant that has not connected it.
+function buildKuraConnection(): Schemas["ConnectionBody"] {
+  return {
+    service: "kura",
+    name: "Kura",
+    status: "available",
+    scopes: ["mamori:decisions:write"],
+    audiences: ["mamori"],
+  };
+}
+
 export function buildOrlaSettings(): TenantSettings {
   return {
     branding: {display_name: tenants.orla.name, primary_color: "#0F766E"},
@@ -142,6 +154,7 @@ export function buildOrlaSettings(): TenantSettings {
       {key: "api", cidr: "192.0.2.0/24", label: "Production egress"},
       {key: "api", cidr: "198.51.100.0/24", label: "Staging egress"},
     ],
+    connections: [buildKuraConnection()],
     email: {
       host: `smtp.${tenants.orla.domain}`,
       port: 587,
@@ -177,6 +190,7 @@ export function buildPlatformSettings(): TenantSettings {
       {key: "console", cidr: "198.51.100.0/24", label: "Operations VPN"},
       {key: "api", cidr: "192.0.2.0/24", label: "Control plane egress"},
     ],
+    connections: [],
     email: {
       host: `smtp.${platform.domain}`,
       port: 465,

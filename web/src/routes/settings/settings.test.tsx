@@ -251,6 +251,81 @@ const acmeDomain = {
   created_at: "2026-12-18T12:00:00Z",
 };
 
+describe("the connections", () => {
+  const operations = ["kagi.listConnections", "kagi.createConnection", "kagi.deleteConnection"];
+  const kura = {
+    service: "kura",
+    name: "Kura",
+    status: "available",
+    scopes: ["mamori:decisions:write"],
+    audiences: ["mamori"],
+  };
+
+  function stubConnections(connections: object[]) {
+    let data = connections;
+    return stubFetch(({method, path}) => {
+      if (path === "/api/kagi/v1/connections") return {body: {data}};
+      if (path === "/api/kagi/v1/connections/kura" && method === "PUT") {
+        data = [{...kura, status: "active", client_id: "t.kura-connection", created_at: "2026-12-24T10:00:00Z"}];
+        return {body: data[0]};
+      }
+      if (path === "/api/kagi/v1/connections/kura" && method === "DELETE") {
+        data = [kura];
+        return {status: 204};
+      }
+      return answerSecurity(method, path);
+    });
+  }
+
+  it("connects a service after showing its access, and warns what stops before disconnecting", async () => {
+    const calls = stubConnections([kura]);
+    renderAt("/?settings=security", buildMe(operations));
+    const card = await screen.findByRole("region", {name: "Kura"});
+    expect(card).toHaveTextContent("Not connected");
+    expect(card).toHaveTextContent("mamori:decisions:write");
+    expect(screen.getByText(/the IP allowlist does not apply to it/)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(within(card).getByRole("button", {name: "Connect"}));
+    let dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("only this access: mamori:decisions:write");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.click(within(dialog).getByRole("button", {name: "Connect"}));
+
+    await user.click(await within(card).findByRole("button", {name: "Disconnect"}));
+    dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Turn off transaction control in your ledgers first");
+    expect(dialog).toHaveTextContent("can last about 5 minutes");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    await user.click(within(dialog).getByRole("button", {name: "Disconnect"}));
+    expect(await within(card).findByText("Not connected")).toBeInTheDocument();
+  });
+
+  it("offers nothing to who only reads", async () => {
+    stubConnections([kura]);
+    renderAt("/?settings=security", buildMe(["kagi.listConnections"]));
+    const card = await screen.findByRole("region", {name: "Kura"});
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("only takes out a service that left the installation", async () => {
+    stubConnections([
+      {...kura, status: "disabled", client_id: "t.kura-connection", created_at: "2026-12-24T10:00:00Z"},
+    ]);
+    renderAt("/?settings=security", buildMe(operations));
+    const card = await screen.findByRole("region", {name: "Kura"});
+    expect(card).toHaveTextContent("no longer part of the installation");
+    expect(within(card).getByRole("button", {name: "Disconnect"})).toBeInTheDocument();
+    expect(within(card).queryByRole("button", {name: "Connect"})).not.toBeInTheDocument();
+  });
+
+  it("says when the installation has no service to connect", async () => {
+    stubConnections([]);
+    renderAt("/?settings=security", buildMe(operations));
+    expect(await screen.findByText("No service to connect")).toBeInTheDocument();
+  });
+});
+
 describe("the email domains", () => {
   it("claims a domain, gives its TXT record to copy and verifies it once the record is there", async () => {
     let domains: (typeof acmeDomain)[] = [];

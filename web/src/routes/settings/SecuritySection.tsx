@@ -40,6 +40,7 @@ import {
   passwordRecoveryQuery,
   mfaPolicyQuery,
 } from "./queries";
+import {ConnectionsPanel} from "./ConnectionsPanel";
 import {DomainsPanel} from "./DomainsPanel";
 import {ProvidersPanel} from "./ProvidersPanel";
 import {RecoveryPanel} from "./RecoveryPanel";
@@ -47,7 +48,8 @@ import {SignInPolicyPanel} from "./SignInPolicyPanel";
 import {FormField, FormFooter, SwitchField} from "./FormParts";
 
 // SecuritySection is Settings > Security: the tenant's second factor, its IP allowlist, its password policy, its
-// single sign-on with its email domains and whether SSO is required and who recovers it, each tab shown with its read operation and editable with its write one (ADR 32, point 5).
+// single sign-on with its email domains and whether SSO is required, the services of Kumi connected to it and who
+// recovers it, each tab shown with its read operation and editable with its write one (ADR 32, point 5).
 export function SecuritySection() {
   const {t} = useTranslation("settings");
   const me = useMe();
@@ -58,6 +60,7 @@ export function SecuritySection() {
     {key: "sso", operation: "kagi.listIdentityProviders", content: <ProvidersPanel />},
     {key: "domains", operation: "kagi.listIdentityDomains", content: <DomainsPanel />},
     {key: "policy", operation: "kagi.getSignInPolicy", content: <SignInPolicyPanel />},
+    {key: "connections", operation: "kagi.listConnections", content: <ConnectionsPanel />},
     {key: "recovery", operation: "kagi.getRecovery", content: <RecoveryPanel />},
   ].filter((tab) => canCall(me, tab.operation));
   return (

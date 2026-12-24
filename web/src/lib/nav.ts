@@ -77,6 +77,7 @@ export const securityOperations = [
   "kagi.listIdentityProviders",
   "kagi.listIdentityDomains",
   "kagi.getSignInPolicy",
+  "kagi.listConnections",
   "kagi.getRecovery",
 ];
 

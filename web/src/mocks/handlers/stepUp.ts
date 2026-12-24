@@ -28,6 +28,7 @@ function refuseWithoutSecondFactor({request}: {request: Request}) {
 
 export const stepUpHandlers = [
   http.all("/api/kanri/*", refuseWithoutSecondFactor),
+  http.all("/api/kagi/v1/connections/:service", refuseWithoutSecondFactor),
   http.all("/api/mamori/mamori/v1/policies/:policyId/publish", refuseWithoutSecondFactor),
   http.all("/api/mamori/mamori/v1/policies/:policyId/revert", refuseWithoutSecondFactor),
   http.all("/api/mamori/mamori/v1/contexts/:context", refuseWithoutSecondFactor),

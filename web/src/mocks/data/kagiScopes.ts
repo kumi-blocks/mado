@@ -185,6 +185,14 @@ const rows: Record<string, readonly ScopeRow[]> = {
     ],
     ["kagi:allowlist:read", "Read the IP allowlist of the tenant", "IP allowlist", "IPs permitidos"],
     ["kagi:allowlist:write", "Change the IP allowlist of the tenant", "IP allowlist", "IPs permitidos", ["step_up"]],
+    ["kagi:connections:read", "Read the connections of the services of Kumi to the tenant", "Connections", "Conexões"],
+    [
+      "kagi:connections:write",
+      "Let a service of Kumi act in the tenant and take it back",
+      "Connections",
+      "Conexões",
+      ["people_only", "fresh_mfa"],
+    ],
     ["kagi:messaging:read", "Read the email and SMS providers of the tenant", "Email and SMS", "E-mail e SMS"],
     [
       "kagi:messaging:write",
@@ -309,6 +317,7 @@ const grants: Record<string, CatalogScope["grants"]> = {
   "kagi:idps:write": "credential",
   "kagi:messaging:write": "credential",
   "kagi:recovery:write": "credential",
+  "kagi:connections:write": "credential",
   "kagi:operators:confirm": "credential",
   "kagi:tenants:invite": "invitation",
   "kagi:tenants:recover": "invitation",

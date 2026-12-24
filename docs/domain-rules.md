@@ -18,3 +18,4 @@ same commit that changes the behavior.
 - A simulation takes the saved draft, never what is only typed. Its page reads it again by itself until it is done or failed, and says when the draft changed since then (ADR 43).
 - The report of a simulation shows each asset apart: amounts of two assets are never added, and a sum may not fit in 64 bits, so it stays a string to the screen. It always says what it does not know, and a period with no decisions says how to get some (ADR 43).
 - Asking for a simulation and reading it take two scopes. Who may only ask is told that the report needs `mamori:decisions:read` (ADR 43).
+- Only a person connects a service of Kumi to the organization, after reading the access it gets, or takes it out, after reading what stops. The warning blocks nothing: Kagi takes the deletion in an emergency. The screen never says that a token already given ends at once: it ends when the revocation arrives, or in about 5 minutes without it (ADR 43).

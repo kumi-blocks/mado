@@ -609,6 +609,28 @@ const brandingHandlers = [
   }),
 ];
 
+const connectionHandlers = [
+  kagiHttp.get("/v1/connections", ({response}) => response(200).json({data: readStore().settings.connections})),
+  kagiHttp.put("/v1/connections/{service}", ({params, response}) => {
+    const connection = readStore().settings.connections.find((c) => c.service === params.service);
+    if (!connection) return response(404).json(notFound("connection"));
+    if (connection.status === "available") {
+      connection.status = "active";
+      connection.client_id = `${readPersona().tenantId}.${connection.service}-connection`;
+      connection.created_at = new Date().toISOString();
+    }
+    return response(200).json(connection);
+  }),
+  kagiHttp.delete("/v1/connections/{service}", ({params, response}) => {
+    const connection = readStore().settings.connections.find((c) => c.service === params.service);
+    if (!connection) return response(404).json(notFound("connection"));
+    connection.status = "available";
+    delete connection.client_id;
+    delete connection.created_at;
+    return response(204).empty();
+  }),
+];
+
 const identityHandlers = [
   kagiHttp.get("/v1/identity-domains", ({response}) => response(200).json({data: readStore().settings.domains})),
   kagiHttp.post("/v1/identity-domains", async ({request, response}) => {
@@ -940,6 +962,7 @@ export const kagiHandlers: HttpHandler[] = [
   ...userHandlers,
   ...accessHandlers,
   ...brandingHandlers,
+  ...connectionHandlers,
   ...identityHandlers,
   ...policyHandlers,
   ...messagingHandlers,
