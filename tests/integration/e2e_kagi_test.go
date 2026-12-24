@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	mathrand "math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -455,18 +456,21 @@ func writeTestFile(t *testing.T, path string, content []byte) {
 	}
 }
 
+// findFreePort answers a free port for a process that binds it later. It stays below the ports a system gives to who
+// asks for any (32768 on Linux, 49152 on macOS), or a server of the test could take it before the process starts.
 func findFreePort(t *testing.T) int {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	const first, last, tries = 20_000, 32_000, 50
+	for range tries {
+		port := first + mathrand.IntN(last-first)
+		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil {
+			_ = l.Close()
+			return port
+		}
 	}
-	defer l.Close()
-	addr, ok := l.Addr().(*net.TCPAddr)
-	if !ok {
-		t.Fatal("not a TCP listener")
-	}
-	return addr.Port
+	t.Fatalf("no free port in %d tries", tries)
+	return 0
 }
 
 func tail(s string, n int) string {

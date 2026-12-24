@@ -17,8 +17,8 @@ import (
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 )
 
-// e2eProducts stand in for Kura, Nagare and Kanri in the e2e: each checks the real Kagi's tokens for its own audience,
-// as the product does, and keeps just enough state for the console's screens.
+// e2eProducts stand in for Kura, Nagare, Kanri and Mamori in the e2e: each checks the real Kagi's tokens for its own
+// audience, as the product does, and keeps just enough state for the console's screens.
 type e2eProducts struct {
 	mu            sync.Mutex
 	contracted    []string
@@ -30,6 +30,7 @@ type e2eProducts struct {
 	kura          *httptest.Server
 	nagare        *httptest.Server
 	kanri         *httptest.Server
+	mamori        *e2eMamori
 }
 
 const (
@@ -73,6 +74,7 @@ func startE2EProducts(t *testing.T, kagiURL string, contracted []string) *e2ePro
 	p.kura = start("kura", p.routeKura)
 	p.nagare = start("nagare", p.routeNagare)
 	p.kanri = start("kanri", p.routeKanri)
+	p.mamori = startE2EMamori(t, kagiURL, keys)
 	return p
 }
 

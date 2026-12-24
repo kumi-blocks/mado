@@ -319,7 +319,7 @@ func startE2EConsole(ctx context.Context, t *testing.T, listener net.Listener, o
 		t.Fatal(err)
 	}
 	up, err := upstream.NewClient(map[string]string{"kagi": k.url, "kanri": products.kanri.URL, "kura": products.kura.URL,
-		"nagare": products.nagare.URL})
+		"nagare": products.nagare.URL, "mamori": products.mamori.url})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,9 +353,9 @@ func checkPostedTransaction(t *testing.T, products *e2eProducts) {
 	}
 }
 
-// checkProfileMenu signs in, for the first time, the person who has only the ledger-readers profile: a password
-// change when Kagi asks one, the second factor enrolled, and then a menu with the ledgers alone.
-func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPerson, password string) {
+// signInFirstTime signs in a person an admin created with a password: a password change when Kagi asks one, and the
+// second factor enrolled on the spot.
+func signInFirstTime(t *testing.T, b *e2eBrowser, person kagiPerson, password string) {
 	t.Helper()
 	codes := &totpCodes{}
 	b.fill(t, "#email", person.readEmail())
@@ -374,6 +374,13 @@ func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPe
 	b.fill(t, "#passcode", codes.readFresh(t))
 	b.clickButton(t, "Verify")
 	b.clickButton(t, "Continue to the console")
+}
+
+// checkProfileMenu signs in, for the first time, the person who has only the ledger-readers profile, and
+// finds a menu with the ledgers alone.
+func checkProfileMenu(t *testing.T, b *e2eBrowser, madoURL string, person kagiPerson, password string) {
+	t.Helper()
+	signInFirstTime(t, b, person, password)
 	b.waitPathPrefix(t, madoURL+"/ledger")
 	b.waitText(t, "Main")
 	menu := b.readMenu(t)

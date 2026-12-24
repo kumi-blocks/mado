@@ -76,3 +76,27 @@ func (k *realKagi) grantScopes(t *testing.T, tenantToken string, person kagiPers
 	}
 	t.Fatalf("%s is not among the tenant's people: %+v", person.username, users.Data)
 }
+
+// enterFirstAdmin takes the first admin of the tenant from the operator's invitation to the console's first page, with
+// the second factor enrolled, and answers its codes.
+func enterFirstAdmin(t *testing.T, b *e2eBrowser, k *realKagi, madoURL string, tenant ids.UUID, admin kagiPerson, password string) *totpCodes {
+	t.Helper()
+	b.open(t, madoURL+"/")
+	b.waitPathPrefix(t, madoURL+"/sign-in")
+	signInOperator(t, b)
+	inviteFirstAdmin(t, b, madoURL, tenant, admin)
+	b.signOut(t)
+	b.waitText(t, "Sign in to the Kumi console")
+	acceptInvitation(t, b, k, madoURL, admin, password)
+	b.fill(t, "#email", admin.readEmail())
+	b.clickButton(t, "Continue")
+	b.fill(t, "#password", password)
+	b.clickButton(t, "Sign in")
+	b.clickButton(t, "Show the QR code")
+	codes := &totpCodes{secret: b.readValue(t, `input[aria-label="Setup key"]`)}
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
+	b.clickButton(t, "Continue to the console")
+	b.waitText(t, "Contracted")
+	return codes
+}

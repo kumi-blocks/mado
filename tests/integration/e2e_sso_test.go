@@ -62,26 +62,10 @@ func TestTheConsoleInABrowserSignsInThroughTheOrganizationsProvider(t *testing.T
 	startE2EConsole(ctx, t, listener, madoURL, k, products)
 	b := startBrowser(ctx, t)
 	password := "Acme-" + ids.NewV7().String()[:18]
-	codes := &totpCodes{}
+	var codes *totpCodes
 
 	b.step(t, "the invited admin verifies the email domain and adds the provider", func(t *testing.T) {
-		b.open(t, madoURL+"/")
-		b.waitPathPrefix(t, madoURL+"/sign-in")
-		signInOperator(t, b)
-		inviteFirstAdmin(t, b, madoURL, tenant, admin)
-		b.signOut(t)
-		b.waitText(t, "Sign in to the Kumi console")
-		acceptInvitation(t, b, k, madoURL, admin, password)
-		b.fill(t, "#email", admin.readEmail())
-		b.clickButton(t, "Continue")
-		b.fill(t, "#password", password)
-		b.clickButton(t, "Sign in")
-		b.clickButton(t, "Show the QR code")
-		codes.secret = b.readValue(t, `input[aria-label="Setup key"]`)
-		b.fill(t, "#passcode", codes.readFresh(t))
-		b.clickButton(t, "Verify")
-		b.clickButton(t, "Continue to the console")
-		b.waitText(t, "Contracted")
+		codes = enterFirstAdmin(t, b, k, madoURL, tenant, admin, password)
 		federate(t, b, k, provider)
 		b.callKagi(t, "/v1/users", map[string]any{"username": ana.username, "display_name": ana.name,
 			"email": ana.readEmail(), "initial_credential": "sso", "profiles": []string{"auditor"}}, http.StatusCreated)
