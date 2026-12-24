@@ -11,7 +11,7 @@ require (
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/kumi-blocks/libs/kumi-auth/go v0.1.0-snapshot.1.0.20261222221048-978c2d1568f1
+	github.com/kumi-blocks/libs/kumi-auth/go v0.1.0-snapshot.1.0.20261224143349-76adc1350379
 	github.com/kumi-blocks/libs/kumi-core/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
 	github.com/kumi-blocks/libs/kumi-keys/go v0.1.0-snapshot.1
 	github.com/kumi-blocks/libs/kumi-openapi/go v0.1.0-snapshot.1.0.20261222135753-2b80b99d2f47
