@@ -30,7 +30,7 @@ E2E_RUN ?= TestTheConsoleInABrowser
 e2e: export E2E_RUN := $(E2E_RUN)
 e2e: export DOCKER_HOST ?= $(shell docker context inspect --format '{{.Endpoints.docker.Host}}')
 e2e:
-	MADO_E2E_KAGI_DIR=$(KAGI_DIR) go test -tags integration -count=1 -timeout 20m -run "$$E2E_RUN" ./tests/integration/...
+	MADO_E2E_KAGI_DIR=$(abspath $(KAGI_DIR)) go test -tags integration -count=1 -timeout 20m -run "$$E2E_RUN" ./tests/integration/...
 
 lint: migrate-lint api-lint
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)

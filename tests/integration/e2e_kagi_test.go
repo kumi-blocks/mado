@@ -63,8 +63,9 @@ type realKagi struct {
 // findKagiSource answers the Kagi repository the e2e builds, next to this one unless MADO_E2E_KAGI_DIR says otherwise.
 func findKagiSource(t *testing.T) string {
 	t.Helper()
-	dir := os.Getenv(kagiSourceEnv)
-	if dir == "" {
+	named := os.Getenv(kagiSourceEnv)
+	dir := named
+	if named == "" {
 		dir = "../../../kagi"
 	}
 	dir, err := filepath.Abs(dir)
@@ -72,6 +73,9 @@ func findKagiSource(t *testing.T) string {
 		t.Fatal(err)
 	}
 	if _, err = os.Stat(filepath.Join(dir, "conf", "app.conf")); err != nil {
+		if named != "" {
+			t.Fatalf("%s=%q is not the Kagi repository: %v", kagiSourceEnv, named, err)
+		}
 		t.Skipf("the e2e needs the Kagi repository: set %s (%v)", kagiSourceEnv, err)
 	}
 	return dir
