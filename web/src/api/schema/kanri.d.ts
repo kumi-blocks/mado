@@ -280,7 +280,7 @@ export interface paths {
         put?: never;
         /**
          * Approve closing a tenant
-         * @description Closes the tenant when an operator other than the one who asked approves. The tenant leaves the registry 90 days later. Needs multi-factor authentication in the last 10 minutes, and refuses apps.
+         * @description Closes the tenant when an operator other than the one who asked approves. Its data is kept for at least 90 days, and it stays in the registry until every service confirms that the data was erased. Needs multi-factor authentication in the last 10 minutes, and refuses apps.
          */
         post: operations["approveTenantClose"];
         delete?: never;
@@ -891,7 +891,7 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When the tenant leaves the registry
+             * @description When the retention after closing ends. Nothing is erased by this date alone
              */
             purge_after?: string;
             /**
