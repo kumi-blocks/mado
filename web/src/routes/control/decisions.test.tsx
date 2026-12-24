@@ -69,6 +69,17 @@ describe("the decisions", () => {
     expect(screen.getByText(/"risk": "high"/)).toBeInTheDocument();
   });
 
+  it("does not say the app was told something when nobody asked before the transaction", async () => {
+    const unguarded = {occurred_at: "2026-12-19T22:00:00Z", reason: "unavailable"} as const;
+    answerMamori({...decision, attempt: 1, late: false, unguarded});
+    renderAt(`/control/decisions/${decision.id}`, buildMe(reads));
+    expect(await screen.findByText("This transaction went on without an answer")).toBeInTheDocument();
+    expect(screen.getByText("Happened")).toBeInTheDocument();
+    expect(screen.getByText("Reported")).toBeInTheDocument();
+    expect(screen.queryByText("App was told")).not.toBeInTheDocument();
+    expect(screen.queryByText("The policy would have denied it")).not.toBeInTheDocument();
+  });
+
   it("says that the request is gone, and shows an asset it does not know in the minor unit", async () => {
     answerMamori({...decision, asset: "PTS", request: undefined});
     renderAt(`/control/decisions/${decision.id}`, buildMe(reads));

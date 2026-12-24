@@ -329,6 +329,8 @@
     "subtitle": "What your policies answered to the apps that asked, the latest first.",
     "id": "Decision ID",
     "createdAt": "Asked",
+    "occurredAt": "Happened",
+    "reportedAt": "Reported",
     "decidedAt": "Last evaluated",
     "expiresAt": "Expires",
     "settledAt": "Closed",
@@ -353,6 +355,12 @@
       "deny": "The policy would have denied it"
     },
     "wentOnHint": "The context was not in enforce mode, so the app was told to go on.",
+    "unguarded": {
+      "observed": "This transaction only shows what the policy would say",
+      "unavailable": "This transaction went on without an answer",
+      "superseded": "This transaction happened after another request took its place"
+    },
+    "unguardedHint": "It was reported after it happened, so the policy could not stop it. Its amount counts in the limits, even past their ceiling.",
     "everyContext": "Every context",
     "everyVerdict": "Everything",
     "empty": "No decisions yet",

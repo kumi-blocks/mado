@@ -117,11 +117,11 @@ export function DecisionRecord({decisionId, back}: {decisionId: string; back: Re
       </>
     );
   }
-  const {asset, confirmed_amount: confirmed} = decision;
+  const {asset, confirmed_amount: confirmed, unguarded} = decision;
   const inReview = decision.status === "in_review";
   const items: DetailItem[] = [
     {label: t("decisions.id"), value: decision.id, copy: decision.id},
-    {label: t("decisions.outcome"), value: <EffectBadge effect={decision.outcome} />},
+    ...(unguarded ? [] : [{label: t("decisions.outcome"), value: <EffectBadge effect={decision.outcome} />}]),
     {label: t("decisions.verdict"), value: <EffectBadge effect={decision.verdict} />},
     {label: t("decisions.policy"), value: <PolicyOfDecision policy={decision.policy} />},
     {label: t("contexts.name"), value: decision.context, mono: true},
@@ -133,7 +133,11 @@ export function DecisionRecord({decisionId, back}: {decisionId: string; back: Re
     {label: t("decisions.attempt"), value: decision.attempt},
     {label: t("decisions.client"), value: decision.client_id, copy: decision.client_id},
     {label: t("decisions.key"), value: decision.idempotency_key, copy: decision.idempotency_key},
-    {label: t("decisions.createdAt"), value: <DateTime value={decision.created_at} />},
+    ...(unguarded ? [{label: t("decisions.occurredAt"), value: <DateTime value={unguarded.occurred_at} />}] : []),
+    {
+      label: t(unguarded ? "decisions.reportedAt" : "decisions.createdAt"),
+      value: <DateTime value={decision.created_at} />,
+    },
     ...(decision.attempt > 1
       ? [{label: t("decisions.decidedAt"), value: <DateTime value={decision.decided_at} />}]
       : []),
@@ -162,7 +166,14 @@ export function DecisionRecord({decisionId, back}: {decisionId: string; back: Re
         }
       />
       <div className="grid gap-8">
-        {decision.mode !== "enforce" && decision.outcome !== decision.verdict && (
+        {unguarded && (
+          <Alert>
+            <RiInformationLine />
+            <AlertTitle>{t(`decisions.unguarded.${unguarded.reason}`)}</AlertTitle>
+            <AlertDescription>{t("decisions.unguardedHint")}</AlertDescription>
+          </Alert>
+        )}
+        {!unguarded && decision.mode !== "enforce" && decision.outcome !== decision.verdict && (
           <Alert>
             <RiInformationLine />
             <AlertTitle>{t(`decisions.wentOn.${decision.verdict}`)}</AlertTitle>

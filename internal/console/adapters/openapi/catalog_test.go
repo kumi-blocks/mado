@@ -47,7 +47,7 @@ func TestTheProductContractsLoadIntoTheCatalog(t *testing.T) {
 		}
 	}
 	checkOperations(t, "money", money, "kura.createTransaction", "kura.reverseTransaction", "kura.createHold", "kura.commitHold",
-		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction", "mamori.createDecision",
+		"kura.cancelHold", "kura.createScheduledTransaction", "kura.cancelScheduledTransaction", "mamori.createDecision", "mamori.createUnguardedDecision",
 		"mamori.confirmDecision", "mamori.releaseDecision", "mamori.getDecisionOutcome", "mamori.createEvaluation")
 	checkOperations(t, "money and step_up", withMFA, append(money, "kura.setOverdraftLimit", "kura.putFeePackage",
 		"kura.deactivateFeePackage", "kiroku.createExport", "kiroku.updateSettings", "kagi.createApp", "kagi.deleteApp", "kagi.replaceAppScopes",

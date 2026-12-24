@@ -35,7 +35,8 @@ export interface paths {
          *     published (`MAMORI-0005`). `revision` is the one you read, or 0 for a new context; when it changed since then,
          *     the answer is `409` `MAMORI-0003`. Repeating the same change answers the same context.
          *
-         *     Names that start with `kura:` are reserved (`MAMORI-0006`).
+         *     `kura:<ledger id>` is the context of a ledger of Kura, which only Kura asks about. Any other name that starts with
+         *     `kura:` is `422` `MAMORI-0006`.
          */
         put: operations["putContext"];
         post?: never;
@@ -77,6 +78,8 @@ export interface paths {
          *     | confirmed | `settled` |
          *
          *     The same key with another request is `422` `KUMI-0008`. The key belongs to your app: another app may use the same.
+         *     For a service of Kumi, as Kura, the new request takes the place of a reserved one, with a higher `attempt`. A
+         *     decision that is denied, in review or confirmed answers what it already said, with `other_request` true.
          *
          *     A `503` `KUMI-0015` says nothing about the transaction: do not go on, and repeat the request with the same key.
          *
@@ -86,6 +89,33 @@ export interface paths {
          *     The hours and periods of the limits follow the clock of the server.
          */
         post: operations["createDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mamori/v1/decisions/unguarded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a transaction that happened without a decision
+         * @description Counts the transaction in the limits, past their ceiling, and records in `verdict` what the policy would have said.
+         *     It allows nothing: the money already moved. The decision is born confirmed, with `outcome` `settled`.
+         *
+         *     The limits and the rules follow `occurred_at`, from 31 days ago until now. A report that comes a day late counts on
+         *     the day of the transaction.
+         *
+         *     Send the id of the transaction as the `Idempotency-Key`: repeating the report counts nothing. The same key with
+         *     another request is `422` `KUMI-0008`.
+         */
+        post: operations["createUnguardedDecision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -128,7 +158,8 @@ export interface paths {
          *
          *     A confirm after `expires_at` is accepted, counts in the limits and comes back with `late` true: the money already
          *     moved. Confirming twice gives the same answer; a second confirm with another `amount` is `409` `MAMORI-0009`.
-         *     Another `attempt` than the current one is `409` `MAMORI-0008`.
+         *     Another `attempt` than the current one is `409` `MAMORI-0008`. If the transaction of the older attempt did happen,
+         *     report it with createUnguardedDecision and release the current attempt.
          */
         post: operations["confirmDecision"];
         delete?: never;
@@ -146,7 +177,7 @@ export interface paths {
         };
         /**
          * Get the outcome of a decision you asked for
-         * @description Only for the app that asked. Another app gets `404`.
+         * @description Only for the caller that asked. Another one gets `404`.
          */
         get: operations["getDecisionOutcome"];
         put?: never;
@@ -626,6 +657,43 @@ export interface components {
              */
             to?: string;
         };
+        CreateUnguardedRequest: {
+            /**
+             * @description Positive 64-bit integer in the asset's minor unit
+             * @example 15000
+             */
+            amount: string;
+            /** @example BRL */
+            asset: string;
+            /**
+             * @description The flow this transaction belongs to. It chooses the policy.
+             * @example pix-out
+             */
+            context: string;
+            destination?: components["schemas"]["Party"];
+            initiator?: components["schemas"]["Initiator"];
+            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. */
+            metadata?: {
+                [key: string]: string;
+            };
+            /**
+             * Format: date-time
+             * @description When the transaction happened, in the last 31 days. It counts in the limits of that moment.
+             */
+            occurred_at: string;
+            /**
+             * @description Your name for the kind of transaction
+             * @example transfer
+             */
+            operation: string;
+            /**
+             * @description Why nobody asked before. `observed`: you only report, to try a policy. `unavailable`: you went on without an answer. `superseded`: the decision gave way to another request of the same key.
+             * @enum {string}
+             */
+            reason: "observed" | "unavailable" | "superseded";
+            /** @description Where the money leaves. Limits per account and per group count it. */
+            source?: components["schemas"]["Party"];
+        };
         DecisionAnswer: {
             /**
              * Format: int64
@@ -646,6 +714,8 @@ export interface components {
             late: boolean;
             /** @enum {string} */
             mode: "off" | "advisory" | "enforce";
+            /** @description true when this is the answer to another request that came before with the same key, and nothing was decided about the one you sent: use another key. Only a service of Kumi gets it. */
+            other_request?: boolean;
             /**
              * @description The only field to obey. `allow`: go on, then confirm or release. `deny` and `review`: do not go on. `settled`: this transaction was already confirmed. `none`: nothing is reserved anymore, so ask again with the same key.
              * @enum {string}
@@ -703,6 +773,8 @@ export interface components {
             settled_at?: string;
             /** @enum {string} */
             status: "reserved" | "in_review" | "denied" | "confirmed" | "released" | "expired";
+            /** @description Present when the transaction happened without a decision */
+            unguarded?: components["schemas"]["Unguarded"];
             /**
              * @description What the policy said
              * @enum {string}
@@ -752,6 +824,8 @@ export interface components {
             settled_at?: string;
             /** @enum {string} */
             status: "reserved" | "in_review" | "denied" | "confirmed" | "released" | "expired";
+            /** @description Present when the transaction happened without a decision */
+            unguarded?: components["schemas"]["Unguarded"];
             /**
              * @description What the policy said
              * @enum {string}
@@ -1079,6 +1153,8 @@ export interface components {
             settled_at?: string;
             /** @enum {string} */
             status: "reserved" | "in_review" | "denied" | "confirmed" | "released" | "expired";
+            /** @description Present when the transaction happened without a decision */
+            unguarded?: components["schemas"]["Unguarded"];
             /**
              * @description What the policy said
              * @enum {string}
@@ -1196,6 +1272,15 @@ export interface components {
             operation: string;
             /** @description Where the money leaves. Limits per account and per group count it. */
             source?: components["schemas"]["Party"];
+        };
+        Unguarded: {
+            /**
+             * Format: date-time
+             * @description When the caller says it happened. Mamori learned of it at the created_at of the decision.
+             */
+            occurred_at: string;
+            /** @enum {string} */
+            reason: "observed" | "unavailable" | "superseded";
         };
         UpdateDraftRequest: {
             limits: components["schemas"]["LimitBody"][];
@@ -1609,6 +1694,142 @@ export interface operations {
         };
         responses: {
             /** @description The decision */
+            201: {
+                headers: {
+                    "Idempotent-Replayed"?: boolean;
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionAnswer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0001" | "KUMI-0007";
+                    };
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    /** @description `DPoP error="invalid_token"` when the token is not bound to a key or is sent as `Bearer`; `DPoP error="invalid_dpop_proof"` when the `DPoP` proof is missing, signed for another method, URL or origin, or replayed; `DPoP error="insufficient_user_authentication"` (RFC 9470) when a token issued to a person has no `mfa` in `amr`. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0002" | "KUMI-0013";
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0003" | "KUMI-0004" | "KUMI-0016";
+                    };
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0006" | "KUMI-0009";
+                    };
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0008" | "MAMORI-0006" | "MAMORI-0007" | "MAMORI-0010";
+                    };
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    /** @description Remaining requests and seconds to the reset of the tenant's quota (IETF RateLimit header fields draft). */
+                    RateLimit?: string;
+                    /** @description The tenant's quota (IETF RateLimit header fields draft). */
+                    "RateLimit-Policy"?: string;
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0012";
+                    };
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0014";
+                    };
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        /** @enum {string} */
+                        code?: "KUMI-0015";
+                    };
+                };
+            };
+        };
+    };
+    createUnguardedDecision: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The id of the transaction, the same in every retry. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUnguardedRequest"];
+            };
+        };
+        responses: {
+            /** @description The decision, confirmed */
             201: {
                 headers: {
                     "Idempotent-Replayed"?: boolean;

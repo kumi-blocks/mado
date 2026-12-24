@@ -228,8 +228,8 @@ export const mamoriHandlers: HttpHandler[] = [
     return response(200).json(paginate(contexts, query));
   }),
   mamoriHttp.put("/mamori/v1/contexts/{context}", async ({params: {context}, request, response}) => {
-    if (context.startsWith("kura:")) {
-      return response(422).json(buildProblem(422, "MAMORI-0006", `${context} is reserved`));
+    if (context.startsWith("kura:") && !/^kura:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(context)) {
+      return response(422).json(buildProblem(422, "MAMORI-0006", `${context} is not a ledger`));
     }
     const {policy_id, mode, revision} = await request.json();
     if (revision !== (contextStore.get(context)?.revision ?? 0)) return response(409).json(changed());

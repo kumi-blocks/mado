@@ -13,6 +13,7 @@ same commit that changes the behavior.
 - A draft is always saved whole, with its time to answer a review: Mamori puts 24 hours where the request leaves it out (ADR 43).
 - Mamori keeps no scale of an asset. An amount shows the decimals of its ISO currency, and any other asset reads and is typed in the minor unit, which the screen says.
 - Asking Mamori for a decision, confirming it and releasing it is for apps alone, so no screen offers it. A decision shows what the policy said apart from what the app was told, which differ in `advisory` (ADR 43).
+- A transaction reported without a decision shows why nobody asked and when it happened, never what an app was told: nobody was told anything (ADR 43).
 - A person answers a decision in review on its page, under the findings and what was asked, always with a reason. The answer carries the `attempt` the person read, also after a step-up. When the app asked again, the reason stays on the screen and nothing is sent until the person says they checked the new attempt (ADR 43).
 - After any answer Mamori refuses, the decision and the queue are read again. A review whose limit denies stays open, and who started the transaction may still refuse it (ADR 43).
 - A simulation takes the saved draft, never what is only typed. Its page reads it again by itself until it is done or failed, and says when the draft changed since then (ADR 43).

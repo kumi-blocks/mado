@@ -217,6 +217,7 @@ export const mamoriCatalog = [
   ["approveReview", "mamori:reviews:write", true],
   ["refuseReview", "mamori:reviews:write", true],
   ["createDecision", "mamori:decisions:write", false],
+  ["createUnguardedDecision", "mamori:decisions:write", false],
   ["getDecision", "mamori:decisions:read", false],
   ["confirmDecision", "mamori:decisions:write", false],
   ["getDecisionOutcome", "mamori:decisions:write", false],

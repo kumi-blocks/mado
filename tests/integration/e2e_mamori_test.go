@@ -230,7 +230,7 @@ func (w *mamoriWalk) checkContexts(t *testing.T) {
 	w.click(t, `//*[@id="context-policy"]`)
 	w.click(t, fmt.Sprintf(`//*[@role="option" and contains(normalize-space(), %q)]`, mamoriPolicyName))
 	w.clickDialogButton(t, "Add context")
-	w.waitText(t, "Names that start with kura: are reserved.")
+	w.waitText(t, "A name that starts with kura: needs the ID of a ledger after it.")
 	w.shot(t, "44-context-refused")
 	w.fill(t, "#context-name", mamoriContextKey)
 	w.clickDialogButton(t, "Add context")

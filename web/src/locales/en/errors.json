@@ -64,7 +64,7 @@
   "MAMORI-0003": "Someone else changed this after you opened it, so nothing was saved.",
   "MAMORI-0004": "That policy does not exist.",
   "MAMORI-0005": "Publish this policy before a context uses it.",
-  "MAMORI-0006": "Names that start with kura: are reserved.",
+  "MAMORI-0006": "A name that starts with kura: needs the ID of a ledger after it.",
   "MAMORI-0008": "The app asked again after you opened this, so your answer was not taken.",
   "MAMORI-0009": "This review is closed: it expired, or someone else already answered it. Your answer was not taken.",
   "MAMORI-0011": "Other transactions used up a limit that denies, so this one no longer fits and cannot be approved now. The review stays open: refuse it, or try again when the limit has room.",
