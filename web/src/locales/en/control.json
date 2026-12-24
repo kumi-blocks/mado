@@ -218,7 +218,7 @@
     "limitsTitle": "What this report does not know",
     "limitsHint": "It does not know what people would have done after another answer, such as trying again with a smaller amount. A transaction your app was never told to go on with is taken as done in full.",
     "report": "Report",
-    "decisions": "Decisions in the period",
+    "decisions": "Decisions compared",
     "changed": "Would have another answer",
     "withoutData": "Left out, without data",
     "partial_one": "This report leaves {{count}} decision out",
