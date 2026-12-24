@@ -36,7 +36,16 @@ import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, isExtensionOff, type Me, useMe} from "@/api/session";
 import {translateAction} from "@/lib/actions";
-import {buildExportURL, entriesQuery, type Entry, type EntryFilter, type ExportFormat, exportQuery} from "./queries";
+import {
+  buildExportURL,
+  entriesQuery,
+  type Entry,
+  type EntryFilter,
+  type ExportFormat,
+  exportQuery,
+  isOperatorAct,
+  readActorText,
+} from "./queries";
 import {ActionName} from "./ActionName";
 import {ActorName} from "./ActorName";
 import {type DateRange, DateRangePicker, formatRange, readInstants} from "./DateRangePicker";
@@ -130,10 +139,12 @@ function buildEntryColumns(t: TFunction<"audit">): ColumnDef<Entry>[] {
     },
     {
       id: "actor",
-      accessorFn: (entry) => entry.actor.label || entry.actor.id,
+      accessorFn: (entry) => readActorText(t, entry),
       header: t("trail.actor"),
       enableSorting: true,
-      cell: ({row}) => <ActorName actor={row.original.actor} className="max-w-52" />,
+      cell: ({row}) => (
+        <ActorName actor={row.original.actor} isOperator={isOperatorAct(row.original)} className="max-w-52" />
+      ),
     },
     {
       id: "target",

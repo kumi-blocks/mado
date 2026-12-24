@@ -63,7 +63,7 @@ function buildActColumns(t: TFunction<"org">): ColumnDef<Entry>[] {
         </Link>
       ),
     },
-    {id: "actor", header: t("kumiAccess.by"), cell: ({row}) => <ActorName actor={row.original.actor} />},
+    {id: "actor", header: t("kumiAccess.by"), cell: ({row}) => <ActorName actor={row.original.actor} isOperator />},
     {
       accessorKey: "occurred_at",
       header: t("kumiAccess.when"),

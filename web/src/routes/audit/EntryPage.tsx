@@ -19,7 +19,7 @@ import {kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import {canCall, useMe} from "@/api/session";
 import {JsonBlock} from "@/routes/events/JsonBlock";
-import {entryQuery} from "./queries";
+import {entryQuery, isOperatorAct} from "./queries";
 import {ActionName} from "./ActionName";
 import {ActorName} from "./ActorName";
 import {ResultBadge} from "./TrailPage";
@@ -73,7 +73,7 @@ export function EntryPage() {
   }
   const target = `${entry.target.type}:${entry.target.id}`;
   const summary: DetailItem[] = [
-    {label: t("trail.actor"), value: <ActorName actor={entry.actor} />},
+    {label: t("trail.actor"), value: <ActorName actor={entry.actor} isOperator={isOperatorAct(entry)} />},
     {label: t("trail.target"), value: target, copy: target},
     {label: t("trail.occurredAt"), value: <DateTime value={entry.occurred_at} />},
     {label: t("trail.recordedAt"), value: <DateTime value={entry.recorded_at} />},

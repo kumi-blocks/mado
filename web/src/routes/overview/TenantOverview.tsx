@@ -14,6 +14,7 @@ import {canCall, isExtensionOff, useMe} from "@/api/session";
 import {readTimeZone} from "@/lib/dates";
 import {formatAmount} from "@/lib/money";
 import {translateAction} from "@/lib/actions";
+import {readActorText} from "@/routes/audit/queries";
 import {OwnLicenseNotice} from "./LicenseNotices";
 import {Panel, PanelBody, StatCard} from "./OverviewParts";
 import {
@@ -356,7 +357,7 @@ function RecentActivity({className}: {className?: string}) {
                 />
                 <ItemContent className="min-w-0">
                   <ItemTitle className="block w-full truncate">{translateAction(ta, entry.action)}</ItemTitle>
-                  <ItemDescription className="truncate text-xs">{entry.actor.label || entry.actor.id}</ItemDescription>
+                  <ItemDescription className="truncate text-xs">{readActorText(ta, entry)}</ItemDescription>
                 </ItemContent>
                 <ItemActions className="text-xs text-muted-foreground">
                   <DateTime value={entry.occurred_at} format="relative" />

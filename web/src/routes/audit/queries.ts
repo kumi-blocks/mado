@@ -1,4 +1,5 @@
 import {infiniteQueryOptions, queryOptions} from "@tanstack/react-query";
+import type {TFunction} from "i18next";
 import {kagi, kiroku} from "@/api/client";
 import {readData} from "@/api/problem";
 import type {components as KagiComponents} from "@/api/schema/kagi";
@@ -10,6 +11,18 @@ export type Entry = components["schemas"]["EntryDocument"];
 export type Settings = components["schemas"]["Settings"];
 export type Export = components["schemas"]["Export"];
 export type ExportFormat = Export["format"];
+
+// isOperatorAct says a Kumi operator acted on the customer: the entry has the block that Kanri and Kagi write (ADR 27).
+export function isOperatorAct(entry: Entry): boolean {
+  const {operator} = entry.details as {operator?: {role?: string}};
+  return operator?.role === "kumi_operator";
+}
+
+// readActorText names the actor where only text fits.
+export function readActorText(t: TFunction<"audit">, entry: Entry): string {
+  if (entry.actor.label) return entry.actor.label;
+  return isOperatorAct(entry) ? `${t("trail.kumiOperator")} ${entry.actor.id}` : entry.actor.id;
+}
 
 export interface EntryFilter {
   kind?: "change" | "access";
@@ -58,7 +71,7 @@ export const kumiActsQuery = queryOptions({
     );
     return pages
       .flatMap((page) => page.data ?? [])
-      .filter((entry) => "operator" in entry.details)
+      .filter(isOperatorAct)
       .toSorted((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   },
 });

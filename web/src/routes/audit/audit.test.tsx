@@ -43,6 +43,23 @@ describe("the audit trail", () => {
     expect(filtered.get("actor")).toBe("u-1");
   });
 
+  it("shows an operator of Kumi by the ID alone, and never asks Kagi who it is", async () => {
+    const act = {
+      ...entry,
+      source: "kanri",
+      action: "kanri.tenant.suspended",
+      actor: {type: "user", id: "op-1"},
+      details: {operator: {id: "op-1", role: "kumi_operator", mfa: true}},
+    };
+    const calls = stubFetch(({path}) =>
+      path.startsWith("/api/kiroku/kiroku/v1/entries?") ? {body: {data: [act], page: {has_more: false}}} : undefined,
+    );
+    renderAt(`/audit`, buildMe(["kiroku.listEntries", "kagi.getUser"]));
+    expect(await screen.findByText("Kumi operator")).toBeInTheDocument();
+    expect(screen.getByText("op-1")).toBeInTheDocument();
+    expect(calls.some((c) => c.path.includes("/v1/users/"))).toBe(false);
+  });
+
   it("clears the filters it applied", async () => {
     const calls = stubFetch(({path}) =>
       path.startsWith("/api/kiroku/kiroku/v1/entries?") ? {body: {data: [], page: {has_more: false}}} : undefined,

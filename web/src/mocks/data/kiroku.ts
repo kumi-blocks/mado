@@ -508,7 +508,8 @@ function buildAct(
   };
 }
 
-// listOperatorDrafts are the acts of Kumi's operators: Kanri records them in Kumi's own trail and in the customer's.
+// listOperatorDrafts are the acts of Kumi's operators: Kanri records them in Kumi's own trail and, without the name of the
+// operator, in the customer's (ADR 27).
 function listOperatorDrafts(tenantId?: string): TimedDraft[] {
   return [
     buildAct(
@@ -526,7 +527,12 @@ function listOperatorDrafts(tenantId?: string): TimedDraft[] {
     buildAct(5, "helena", "tenant.close_requested", {type: "tenant", id: tenants.ferro.id}),
     buildAct(4, "bruno", "tenant.closed", {type: "tenant", id: tenants.ferro.id}),
     buildAct(2, "helena", "tenant.created", {type: "tenant", id: tenants.nimbo.id}, {plan: "growth v3"}),
-  ].filter((entry) => tenantId === undefined || entry.draft.target.id === tenantId);
+  ]
+    .filter((entry) => tenantId === undefined || entry.draft.target.id === tenantId)
+    .map(({time, draft}) => ({
+      time,
+      draft: tenantId === undefined ? draft : {...draft, actor: {...draft.actor, label: ""}},
+    }));
 }
 
 function buildEntries(random: () => number, drafts: TimedDraft[]): Entry[] {
@@ -566,7 +572,10 @@ function buildEntries(random: () => number, drafts: TimedDraft[]): Entry[] {
 
 const orlaRandom = createRandom(30);
 
-export const entryStore: Entry[] = buildEntries(orlaRandom, listOrlaDrafts(orlaRandom)).toReversed();
+export const entryStore: Entry[] = buildEntries(orlaRandom, [
+  ...listOrlaDrafts(orlaRandom),
+  ...listOperatorDrafts(tenants.orla.id),
+]).toReversed();
 
 const platformEntries = buildEntries(createRandom(7), listOperatorDrafts()).toReversed();
 const veredaEntries = buildEntries(createRandom(8), listOperatorDrafts(tenants.vereda.id)).toReversed();
