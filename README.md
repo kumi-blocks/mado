@@ -59,7 +59,7 @@ Outros alvos: `make migrate`, `make migrate-status`, `make openapi` (regrava `ap
 | `make test-integration` | integração com Postgres e Kagi falso em Testcontainers | Docker |
 | `make e2e` | compila o Kagi de `KAGI_DIR` (padrão `../kagi`) e entra no console num navegador headless | Docker e `make web` antes |
 
-O CI (`.github/workflows/ci.yml`) roda `make build lint test web-check contracts-check` em PR e em merge no `develop`, com os produtos clonados do `develop`. A integração e o e2e rodam pelo `integration.yml`, disparado à mão (`workflow_dispatch`): `e2e_run` escolhe um teste só, e a falha guarda a tela e o HTML, sem os segredos, no artefato `e2e-failure`.
+O CI (`.github/workflows/ci.yml`) roda `make build lint test web-check contracts-check` em PR e em merge no `develop`, com os produtos clonados do `develop`. A integração e o e2e rodam pelo `integration.yml`, em todo PR e também à mão (`workflow_dispatch`), em que `e2e_run` escolhe um teste só. A falha guarda a tela e o HTML, sem os segredos, no artefato `e2e-failure`.
 
 ## Configuração
 
