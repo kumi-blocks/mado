@@ -6,6 +6,7 @@ must name something an agent would get wrong without it.
 
 # Commands
 
+- Every push to `develop` needs `make pre-push` green on the commit that you push, after `git pull --rebase`. It runs what the CI runs plus the Docker suites. The CI does not run those, so a push without it can break `develop` with no red check. Never add a `push` or `pull_request` trigger to `integration.yml`: Actions minutes are limited. It needs the sibling checkouts of the products at `develop`, Kagi included, and bun.
 - Build and unit tests: `make build`, `make test`. One Go test: `go test ./internal/console/command -run TestName`.
 - Lint: `make lint` (gofmt, vet, golangci-lint with the `integration` tag, squawk on `migrations/mado`, contract check).
 - SPA: `make web-check` runs what CI runs. In `web/`: `bun run test`, `bun run lint`, `bun run typecheck`, `bun run format`, `bun run dev` (port 7002, proxies to `MADO_BACKEND`, default `http://localhost:8160`).
