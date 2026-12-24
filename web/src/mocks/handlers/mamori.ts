@@ -79,6 +79,16 @@ function findProblems(rules: Policy["rules"]): FieldProblem[] {
   );
 }
 
+// readKept finds only `metadata.key`, which is what the rules of the mocks use.
+function readKept(rules: Policy["rules"]): Policy["kept_metadata"] {
+  const keys = rules.flatMap(({expression}) => [...expression.matchAll(/metadata\.(\w+)/g)].map(([, key]) => key));
+  return {all: false, keys: [...new Set(keys)].filter((key) => key !== undefined).toSorted()};
+}
+
+function findInForce({policy, versions}: StoredPolicy) {
+  return versions.find(({version}) => version === policy.published_version);
+}
+
 function publishContent(
   stored: StoredPolicy,
   content: Pick<Policy, "rules" | "limits" | "review_expires_in">,
@@ -95,7 +105,11 @@ function publishContent(
     ...(revertedFrom !== undefined && {reverted_from: revertedFrom}),
   };
   stored.versions.push(version);
-  stored.policy = {...stored.policy, published_version: version.version};
+  stored.policy = {
+    ...stored.policy,
+    published_version: version.version,
+    kept_metadata: readKept([...stored.policy.rules, ...content.rules]),
+  };
   return version;
 }
 
@@ -146,7 +160,8 @@ function advance(simulation: Simulation): Simulation {
 export const mamoriHandlers: HttpHandler[] = [
   mamoriHttp.get("/mamori/v1/policies", ({query, response}) => {
     const summaries = [...policyStore.values()].map(
-      ({policy: {rules: _rules, limits: _limits, review_expires_in: _deadline, ...summary}}) => summary,
+      ({policy: {rules: _rules, limits: _limits, review_expires_in: _deadline, kept_metadata: _kept, ...summary}}) =>
+        summary,
     );
     return response(200).json(paginate(summaries, query));
   }),
@@ -163,6 +178,7 @@ export const mamoriHandlers: HttpHandler[] = [
       rules,
       limits,
       review_expires_in,
+      kept_metadata: readKept(rules),
       created_at: at,
       updated_at: at,
     };
@@ -188,6 +204,7 @@ export const mamoriHandlers: HttpHandler[] = [
       rules,
       limits,
       review_expires_in,
+      kept_metadata: readKept([...rules, ...(findInForce(stored)?.rules ?? [])]),
       revision: revision + 1,
       updated_at: new Date().toISOString(),
     };

@@ -2,7 +2,7 @@ import {Link} from "@tanstack/react-router";
 import type {ColumnDef} from "@tanstack/react-table";
 import type {TFunction} from "i18next";
 import {useTranslation} from "react-i18next";
-import {RiCheckDoubleLine, RiFlaskLine, RiInformationLine} from "@remixicon/react";
+import {RiCheckDoubleLine, RiErrorWarningLine, RiFlaskLine, RiInformationLine} from "@remixicon/react";
 import {Alert, AlertDescription, AlertTitle} from "@/components/ui/alert";
 import {Button} from "@/components/ui/button";
 import {DataTable} from "@/components/data/DataTable";
@@ -137,7 +137,8 @@ function NothingToSimulate({context}: {context: string}) {
 
 export function ReportSections({context, report}: {context: string; report: SimulationReport}) {
   const {t} = useTranslation("control");
-  if (report.decisions === 0) return <NothingToSimulate context={context} />;
+  const partial = report.without_data > 0;
+  if (report.decisions === 0 && !partial) return <NothingToSimulate context={context} />;
   return (
     <>
       <Section title={t("simulations.report")}>
@@ -146,8 +147,22 @@ export function ReportSections({context, report}: {context: string; report: Simu
             items={[
               {label: t("simulations.decisions"), value: report.decisions.toLocaleString("en")},
               {label: t("simulations.changed"), value: report.changed.toLocaleString("en")},
+              ...(partial
+                ? [{label: t("simulations.withoutData"), value: report.without_data.toLocaleString("en")}]
+                : []),
             ]}
           />
+          {partial && (
+            <Alert>
+              <RiErrorWarningLine />
+              <AlertTitle>{t("simulations.partial", {count: report.without_data})}</AlertTitle>
+              <AlertDescription>
+                {report.missing_metadata.length > 0
+                  ? t("simulations.partialHint", {keys: report.missing_metadata.join(", ")})
+                  : t("simulations.partialAllHint")}
+              </AlertDescription>
+            </Alert>
+          )}
           <Alert role="note">
             <RiInformationLine />
             <AlertTitle>{t("simulations.limitsTitle")}</AlertTitle>

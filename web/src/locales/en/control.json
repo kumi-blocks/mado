@@ -49,6 +49,9 @@
     "neverPublished": "Never published",
     "createdAt": "Created",
     "updatedAt": "Draft changed",
+    "keptMetadata": "Metadata kept with each decision",
+    "keepsAll": "All of it: a rule goes through the whole metadata",
+    "keepsNone": "None: no rule reads it",
     "id": "Policy ID",
     "draft": "Draft",
     "draftHint": "The draft changes nothing in force. Publishing makes it the next version, which the next decision already uses.",
@@ -217,6 +220,11 @@
     "report": "Report",
     "decisions": "Decisions in the period",
     "changed": "Would have another answer",
+    "withoutData": "Left out, without data",
+    "partial_one": "This report leaves {{count}} decision out",
+    "partial_other": "This report leaves {{count}} decisions out",
+    "partialHint": "The draft reads metadata that was not kept with them: {{keys}}. The policy of the context keeps a key from the moment its draft is saved with a rule that reads it.",
+    "partialAllHint": "The draft goes through the whole metadata, and only part of it was kept with them. The policy of the context keeps everything from the moment its draft is saved with such a rule.",
     "count": "Decisions",
     "inAsset": "In {{asset}}",
     "assetSummary": "Decisions: {{decisions}}. Would have another answer: {{changed}}.",
@@ -388,7 +396,7 @@
   },
   "request": {
     "title": "What was asked",
-    "hint": "The app sent this. It is kept for 90 days.",
+    "hint": "The app sent this. It is kept for 90 days, with only the metadata that a rule reads.",
     "gone": "No longer kept: the request of a decision is deleted after 90 days.",
     "bare": "The app sent only the operation, the asset and the amount.",
     "sourceAccount": "Source account",
@@ -396,6 +404,7 @@
     "destinationAccount": "Destination account",
     "destinationGroup": "Destination group",
     "initiator": "Started by",
+    "dropped": "Sent and not kept, because no rule read them: {{keys}}",
     "copyMetadata": "Copy the metadata"
   }
 }

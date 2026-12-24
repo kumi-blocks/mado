@@ -25,7 +25,7 @@ const decision: DecisionDetail = {
   late: true,
   created_at: "2026-12-20T10:00:00Z",
   decided_at: "2026-12-20T10:05:00Z",
-  request: {source: {account: "acc-1"}, metadata: {risk: "high"}},
+  request: {source: {account: "acc-1"}, metadata: {risk: "high"}, dropped_metadata: ["document"]},
 };
 
 const reads = ["mamori.listDecisions", "mamori.getDecision"];
@@ -67,6 +67,7 @@ describe("the decisions", () => {
     expect(within(why).getByText("The transaction did not fit in the limit")).toBeInTheDocument();
     expect(screen.getByText("acc-1")).toBeInTheDocument();
     expect(screen.getByText(/"risk": "high"/)).toBeInTheDocument();
+    expect(screen.getByText("Sent and not kept, because no rule read them: document")).toBeInTheDocument();
   });
 
   it("does not say the app was told something when nobody asked before the transaction", async () => {

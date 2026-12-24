@@ -23,6 +23,7 @@ const policy: Policy = {
   rules: [newPayee, blocked],
   limits: [],
   review_expires_in: 90_061,
+  kept_metadata: {all: false, keys: ["channel", "risk"]},
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-20T10:00:00Z",
 };
@@ -98,6 +99,8 @@ describe("a policy", () => {
     await user.click(screen.getByRole("button", {name: "Save draft"}));
 
     expect(await screen.findByText("Draft saved. Publish it to put it in force.")).toBeInTheDocument();
+    expect(screen.getByText("Metadata kept with each decision")).toBeInTheDocument();
+    expect(screen.getByText("channel, risk")).toBeInTheDocument();
     expect(listWrites()[0]).toMatchObject({
       method: "PUT",
       path: `${base}/${policyId}/draft`,

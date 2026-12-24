@@ -358,7 +358,7 @@ func (w *mamoriWalk) checkReview(t *testing.T, id, status, resolution string) {
 }
 
 func (w *mamoriWalk) checkSimulation(t *testing.T) {
-	w.mamori.setReport(map[string]any{"decisions": 8, "changed": 1,
+	w.mamori.setReport(map[string]any{"decisions": 8, "changed": 1, "without_data": 3, "missing_metadata": []string{"risk"},
 		"assets": []any{map[string]any{"asset": "BRL", "decisions": 8, "changed": 1,
 			"verdicts": []any{
 				map[string]any{"from": "deny", "to": "deny", "count": 7, "amount": "6000000"},
@@ -378,6 +378,7 @@ func (w *mamoriWalk) checkSimulation(t *testing.T) {
 	// The page reads the simulation again by itself, and the stand-in moves it on each read.
 	w.waitText(t, "Going through the decisions")
 	w.waitText(t, "Would have another answer")
+	w.waitText(t, "This report leaves 3 decisions out")
 	w.waitText(t, "R$12,000.00")
 	w.shot(t, "52-simulation-report")
 	if location := w.readLocation(t); !strings.HasPrefix(location, w.madoURL+"/control/policies/"+policy.ID+"/simulations/") {

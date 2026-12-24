@@ -66,7 +66,14 @@ type mamoriPolicySummary struct {
 type mamoriPolicy struct {
 	mamoriPolicySummary
 	mamoriContent
-	versions []mamoriVersion
+	KeptMetadata mamoriKept `json:"kept_metadata"`
+	versions     []mamoriVersion
+}
+
+// mamoriKept is always empty: the rules of the walk read no metadata.
+type mamoriKept struct {
+	All  bool     `json:"all"`
+	Keys []string `json:"keys"`
 }
 
 type mamoriVersionSummary struct {
@@ -401,7 +408,7 @@ func (m *e2eMamori) createPolicy(r *http.Request) (any, error) {
 		}
 	}
 	now := time.Now().UTC()
-	policy := &mamoriPolicy{mamoriContent: body.mamoriContent, mamoriPolicySummary: mamoriPolicySummary{
+	policy := &mamoriPolicy{mamoriContent: body.mamoriContent, KeptMetadata: mamoriKept{Keys: []string{}}, mamoriPolicySummary: mamoriPolicySummary{
 		ID: ids.NewV7().String(), Name: body.Name, Revision: 1, CreatedAt: now, UpdatedAt: now}}
 	m.policies = append(m.policies, policy)
 	return policy, nil

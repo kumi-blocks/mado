@@ -600,7 +600,7 @@ export interface components {
              */
             expires_in?: number;
             initiator?: components["schemas"]["Initiator"];
-            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. */
+            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. The rules read all of it, and only the keys that the policy or its draft read are kept. */
             metadata?: {
                 [key: string]: string;
             };
@@ -672,7 +672,7 @@ export interface components {
             context: string;
             destination?: components["schemas"]["Party"];
             initiator?: components["schemas"]["Initiator"];
-            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. */
+            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. The rules read all of it, and only the keys that the policy or its draft read are kept. */
             metadata?: {
                 [key: string]: string;
             };
@@ -834,8 +834,10 @@ export interface components {
         };
         DecisionRequest: {
             destination?: components["schemas"]["Party"];
+            /** @description Names of the first 20 keys that were sent, evaluated and not kept */
+            dropped_metadata?: string[];
             initiator?: components["schemas"]["Initiator"];
-            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. */
+            /** @description Only the keys that the policy or its draft read when it was decided */
             metadata?: {
                 [key: string]: string;
             };
@@ -883,6 +885,12 @@ export interface components {
         Initiator: {
             /** @description Your id of the person who started the transaction */
             id: string;
+        };
+        KeptMetadata: {
+            /** @description A rule goes through the whole metadata, so every key is kept */
+            all: boolean;
+            /** @description The keys that the version in force or the draft read. The others are evaluated and not kept. */
+            keys: string[];
         };
         LimitBody: {
             /** @description Counts only this asset. Required when `measure` is `amount`. */
@@ -933,6 +941,7 @@ export interface components {
             created_at: string;
             /** Format: uuid */
             id: string;
+            kept_metadata: components["schemas"]["KeptMetadata"];
             /** @description Limits of the draft */
             limits: components["schemas"]["LimitBody"][];
             name: string;
@@ -1077,11 +1086,18 @@ export interface components {
             changed: number;
             /**
              * Format: int64
-             * @description Decisions made in the period, by the last attempt of each request
+             * @description Decisions of the period that the draft could judge, by the last attempt of each request
              */
             decisions: number;
             /** @description How many times each rule and limit of the draft applied. In enforce mode the limits are not checked when a rule already denies. */
             findings: components["schemas"]["FindingCount"][];
+            /** @description Keys the draft reads that were not kept in some decision. They are kept from the moment the draft of the policy of the context reads them. */
+            missing_metadata: string[];
+            /**
+             * Format: int64
+             * @description Decisions of the period that are in no other number here: the draft reads metadata of them that was not kept. When it is not 0, the report is partial.
+             */
+            without_data: number;
         };
         RevertPolicyRequest: {
             /**
@@ -1261,7 +1277,7 @@ export interface components {
             context: string;
             destination?: components["schemas"]["Party"];
             initiator?: components["schemas"]["Initiator"];
-            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. */
+            /** @description What your rules need to know about the transaction, such as a risk score. Do not send personal data. The rules read all of it, and only the keys that the policy or its draft read are kept. */
             metadata?: {
                 [key: string]: string;
             };

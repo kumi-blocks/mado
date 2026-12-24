@@ -61,12 +61,18 @@ function RequestSection({request}: {request: DecisionDetail["request"]}) {
   const items = buildRequestItems(t, request);
   const metadata = request.metadata ?? {};
   const hasMetadata = Object.keys(metadata).length > 0;
+  const dropped = request.dropped_metadata ?? [];
   return (
     <Section title={t("request.title")} description={t("request.hint")}>
       <div className="grid gap-4">
         {items.length > 0 && <DetailList items={items} />}
         {hasMetadata && <JsonBlock title="metadata" value={metadata} copyLabel={t("request.copyMetadata")} />}
-        {items.length === 0 && !hasMetadata && <p className="text-sm text-muted-foreground">{t("request.bare")}</p>}
+        {dropped.length > 0 && (
+          <p className="text-sm text-muted-foreground">{t("request.dropped", {keys: dropped.join(", ")})}</p>
+        )}
+        {items.length === 0 && !hasMetadata && dropped.length === 0 && (
+          <p className="text-sm text-muted-foreground">{t("request.bare")}</p>
+        )}
       </div>
     </Section>
   );

@@ -81,6 +81,7 @@ const pixDraft: Policy = {
   revision: 4,
   published_version: 2,
   review_expires_in: 4 * 3_600,
+  kept_metadata: {all: false, keys: ["risk"]},
   rules: pixRules,
   limits: [
     ...pixLimits,
@@ -123,6 +124,7 @@ export const policyStore = new Map<string, StoredPolicy>([
         rules: [],
         limits: [],
         review_expires_in: oneDay,
+        kept_metadata: {all: false, keys: []},
         created_at: daysAgo(2, 10),
         updated_at: daysAgo(2, 10),
       },
@@ -162,7 +164,8 @@ function buildDecision(index: number, {account, risk = "low", ...seed}: Decision
     request: {
       source: {account, group: "retail"},
       destination: {account: accounts.oficina.id, group: holders.oficina.id},
-      metadata: {risk, channel: "mobile"},
+      metadata: {risk},
+      dropped_metadata: ["channel"],
     },
     ...seed,
   };
@@ -299,6 +302,8 @@ const pixFindings: SimulationReport["findings"] = [
 const pixReport: SimulationReport = {
   decisions: 48_212,
   changed: 128,
+  without_data: 0,
+  missing_metadata: [],
   assets: [
     {
       asset: "BRL",
@@ -320,6 +325,8 @@ const pixReport: SimulationReport = {
 const olderReport: SimulationReport = {
   decisions: 45_020,
   changed: 0,
+  without_data: 1_306,
+  missing_metadata: ["risk"],
   assets: [
     {
       asset: "BRL",
@@ -340,6 +347,8 @@ const olderReport: SimulationReport = {
 const scheduledReport: SimulationReport = {
   decisions: 1,
   changed: 0,
+  without_data: 0,
+  missing_metadata: [],
   assets: [
     {
       asset: "BRL",
@@ -352,7 +361,14 @@ const scheduledReport: SimulationReport = {
   findings: [{...night, count: 1}],
 };
 
-const emptyReport: SimulationReport = {decisions: 0, changed: 0, assets: [], findings: []};
+const emptyReport: SimulationReport = {
+  decisions: 0,
+  changed: 0,
+  without_data: 0,
+  missing_metadata: [],
+  assets: [],
+  findings: [],
+};
 
 // readReport answers what a simulation on a context finds. A context that is off has no decisions.
 export function readReport(context: string): SimulationReport {

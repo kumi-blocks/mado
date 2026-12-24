@@ -14,6 +14,7 @@ const policy: Policy = {
   rules: [{code: "blocked-group", expression: 'source.group == "blocked"', effect: "deny"}],
   limits: [],
   review_expires_in: 86_400,
+  kept_metadata: {all: false, keys: []},
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-20T10:00:00Z",
 };
@@ -47,6 +48,8 @@ const done: Simulation = {
   report: {
     decisions: 1200,
     changed: 1,
+    without_data: 0,
+    missing_metadata: [],
     assets: [
       {
         asset: "BRL",
@@ -199,12 +202,33 @@ describe("a simulation", () => {
       read: () => ({
         ...done,
         policy: {id: policy.id, revision: 3},
-        report: {decisions: 0, changed: 0, assets: [], findings: []},
+        report: {decisions: 0, changed: 0, without_data: 0, missing_metadata: [], assets: [], findings: []},
       }),
     });
     renderAt(simulationPage, buildMe(reads));
     expect(await screen.findByText("This report is about an older draft")).toBeInTheDocument();
     expect(screen.getByText(/put it in advisory mode for some weeks/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("does not let a partial report pass for a complete one, even when nothing could be judged", async () => {
+    answerMamori({
+      read: () => ({
+        ...done,
+        report: {
+          decisions: 0,
+          changed: 0,
+          without_data: 1306,
+          missing_metadata: ["channel", "risk"],
+          assets: [],
+          findings: [],
+        },
+      }),
+    });
+    renderAt(simulationPage, buildMe(reads));
+    expect(await screen.findByText("This report leaves 1306 decisions out")).toBeInTheDocument();
+    expect(screen.getByText(/metadata that was not kept with them: channel, risk\./)).toBeInTheDocument();
+    expect(screen.getByText("Left out, without data")).toBeInTheDocument();
+    expect(screen.queryByText(/put it in advisory mode for some weeks/)).not.toBeInTheDocument();
   });
 });

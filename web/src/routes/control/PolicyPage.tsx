@@ -33,6 +33,11 @@ export function LoadingRecord() {
   );
 }
 
+function describeKept(t: TFunction<"control">, {all, keys}: Policy["kept_metadata"]): string {
+  if (all) return t("policies.keepsAll");
+  return keys.length > 0 ? keys.join(", ") : t("policies.keepsNone");
+}
+
 // PolicyPage is one policy: the draft a person edits and publishes, and the versions that decided so far.
 export function PolicyPage() {
   const {t} = useTranslation("control");
@@ -57,6 +62,7 @@ export function PolicyPage() {
             {label: t("policies.id"), value: policy.id, copy: policy.id},
             {label: t("policies.createdAt"), value: <DateTime value={policy.created_at} />},
             {label: t("policies.updatedAt"), value: <DateTime value={policy.updated_at} />},
+            {label: t("policies.keptMetadata"), value: describeKept(t, policy.kept_metadata)},
           ]}
         />
         <Tabs defaultValue="draft">
