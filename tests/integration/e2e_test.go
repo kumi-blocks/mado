@@ -24,6 +24,7 @@ import (
 	"github.com/kumi-blocks/libs/kumi-core/go/ids"
 	"github.com/kumi-blocks/libs/kumi-keys/go/keys/keystest"
 	"github.com/kumi-blocks/libs/kumi-store/go/postgres"
+	"github.com/kumi-blocks/libs/kumi-testkit/go/pgtest"
 
 	"github.com/kumi-blocks/mado/internal/console/adapters/contract"
 	"github.com/kumi-blocks/mado/internal/console/adapters/kagi"
@@ -300,14 +301,14 @@ func startE2EConsole(ctx context.Context, t *testing.T, listener net.Listener, o
 	if err != nil {
 		t.Fatal(err)
 	}
-	migrator, err := migrate.New(db.AdminURL, migrations.FS)
+	migrator, err := migrate.New(db.AdminURL, pgtest.AppRole, migrations.FS)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = migrator.Up(ctx); err != nil {
 		t.Fatal(err)
 	}
-	pool, err := postgres.NewPool(ctx, postgres.Config{URL: db.AdminURL, MaxConns: 10})
+	pool, err := postgres.NewPool(ctx, postgres.Config{URL: db.AppURL, MaxConns: 10})
 	if err != nil {
 		t.Fatal(err)
 	}

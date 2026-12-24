@@ -46,7 +46,7 @@ cd web && bun run dev
 
 Sem backend, `make web-mock` sobe a SPA com dados falsos na mesma porta. `?persona=` escolhe quem entrou: `tenant` (admin de um cliente do SaaS), `operator`, `byoc` (cliente com instalação própria, no console da Kumi) ou `installation` (o console dentro da instalação dele). `?extensions=kiroku` deixa ligadas só as extensões listadas; `?extensions=` desliga todas, como num cliente novo.
 
-Outros alvos: `make migrate`, `make migrate-status`, `make openapi` (regrava `api/openapi/mado.v1.yaml`) e `make contracts` (copia o OpenAPI de cada produto de `PRODUCTS_DIR`, padrão `..`, para `contracts/`).
+Outros alvos: `make migrate`, `make migrate-status`, `make openapi` (regrava `api/openapi/mado.v1.yaml`) e `make contracts` (copia o OpenAPI de cada produto de `PRODUCTS_DIR`, padrão `..`, para `contracts/`). Com `DATABASE_APP_ROLE`, a migração dá a esse papel só as linhas das tabelas e recusa um papel com mais poder; o processo roda com ele (`DATABASE_URL`), e o dono só migra (`DATABASE_MIGRATION_URL`).
 
 ## Testar
 
