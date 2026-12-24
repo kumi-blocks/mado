@@ -188,6 +188,25 @@ describe("the sign-in of the console", () => {
     expect(window.sessionStorage.getItem("mado.sign-in.email")).toBeNull();
   });
 
+  it("asks for the next code when the code was already used", async () => {
+    stubLocation();
+    answerSignIn({
+      discover: {body: {password: true, sso: null, passkey: false}},
+      password: {body: {next: "mfa", methods: ["app"]}},
+      "mfa/verify": {status: 400, body: {code: "MADO-0024", title: "Code already used", status: 400}},
+    });
+    renderAt("/sign-in");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email"), email);
+    await user.click(screen.getByRole("button", {name: "Continue"}));
+    await user.type(await screen.findByLabelText("Password"), "secret");
+    await user.click(screen.getByRole("button", {name: "Sign in"}));
+    await user.type(await screen.findByLabelText("Code from the app"), "123456");
+    await user.click(screen.getByRole("button", {name: "Verify"}));
+    expect(await screen.findByText(/Wait for the app to show the next one/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Code from the app")).toBeInTheDocument();
+  });
+
   it("sends a browser without a session from the console to the sign-in and back", async () => {
     stubLocation();
     stubFetch(({path}) => {

@@ -1328,7 +1328,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0001" | "MADO-0005" | "MADO-0011" | "MADO-0014";
+                        code?: "KUMI-0001" | "MADO-0005" | "MADO-0011" | "MADO-0014" | "MADO-0024";
                     };
                 };
             };
@@ -1543,7 +1543,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KUMI-0001" | "MADO-0005" | "MADO-0011" | "MADO-0014";
+                        code?: "KUMI-0001" | "MADO-0005" | "MADO-0011" | "MADO-0014" | "MADO-0024";
                     };
                 };
             };

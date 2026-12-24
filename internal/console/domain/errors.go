@@ -33,6 +33,7 @@ var (
 	ErrInvitationTaken   = errs.Define("MADO-0021", "invitation_taken", 409, 6, "Someone else has the email or the username of the invitation")
 	ErrRecoveryExpired   = errs.Define("MADO-0022", "recovery_expired", 400, 9, "The recovery link expired, was cancelled or was already used")
 	ErrRecoveryWaiting   = errs.Define("MADO-0023", "recovery_waiting", 409, 9, "The recovery link does not work yet")
+	ErrMFACodeUsed       = errs.Define("MADO-0024", "mfa_code_used", 400, 3, "Code already used, wait for the next one")
 )
 
 // RecentMFA is the cause of an ErrStepUpRequired a product asked for with max_age (RFC 9470): how recent the second

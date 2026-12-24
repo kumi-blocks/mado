@@ -11,6 +11,7 @@
   "MADO-0012": "Your temporary password expired. Ask your administrator for a new one.",
   "MADO-0013": "Too many attempts. Wait a few minutes and try again.",
   "MADO-0014": "That code is not right. Type the current code of the app.",
+  "MADO-0024": "You already used this code. Wait for the app to show the next one.",
   "MADO-0015": "Your organization cannot sign in now. Talk to your administrator.",
   "MADO-0018": "This reset link expired or was already used. Ask for a new one.",
   "MADO-0016": "That password does not meet the organization's policy. Choose a longer or stronger one.",

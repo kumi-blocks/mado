@@ -543,8 +543,8 @@ func signInOperator(t *testing.T, b *e2eBrowser) (string, *totpCodes) {
 }
 
 // checkPlanVersion creates a plan in Operations > Plans and publishes its first version in the editor, which sends
-// Kanri the product's rate and meter. Kanri asks for a recent second factor first: the operator signs in again, finds
-// the form as it was and nothing sent, and confirms it (ADR 40).
+// Kanri the product's rate and meter. Kanri asks for a recent second factor first: the operator signs in again, where the
+// console tells the code of the last sign-in from a wrong one, finds the form as it was and nothing sent, and confirms it (ADR 40).
 func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2eProducts, password string, codes *totpCodes) {
 	t.Helper()
 	b.clickLink(t, "Plans")
@@ -556,7 +556,12 @@ func checkPlanVersion(t *testing.T, b *e2eBrowser, madoURL string, products *e2e
 	b.clickDialogButton(t, "Create plan")
 	b.waitPathPrefix(t, madoURL+"/sign-in?return_to=%2Fops%2Fplans&step_up=true")
 	b.shot(t, "16-step-up")
-	b.signIn(t, kagiRootEmail, password, codes)
+	b.openMFA(t, kagiRootEmail, password)
+	b.fill(t, "#passcode", codes.used)
+	b.clickButton(t, "Verify")
+	b.waitText(t, "You already used this code. Wait for the app to show the next one.")
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
 	b.waitPathPrefix(t, madoURL+"/ops/plans")
 	if name := b.readValue(t, "#plan-name"); name != "E2E plan" || len(products.readPlans()) != 0 {
 		t.Fatalf("after the step-up the form has %q and Kanri has %v", name, products.readPlans())

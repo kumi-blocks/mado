@@ -207,11 +207,11 @@ func (h SignInHandlers) Register(api huma.API) {
 	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
 		OperationID: "confirmSignInMfaSetup", Method: http.MethodPost, Path: SignInPrefix + "/mfa/confirm", Tags: tags,
 		Summary: "Confirm the TOTP", Description: "Finishes the sign-in and answers the recovery codes, once.",
-	}, declareStep(domain.ErrMFAFailed, domain.ErrLoginFailed)...), h.confirmMFA)
+	}, declareStep(domain.ErrMFAFailed, domain.ErrMFACodeUsed, domain.ErrLoginFailed)...), h.confirmMFA)
 	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
 		OperationID: "verifySignInMfa", Method: http.MethodPost, Path: SignInPrefix + "/mfa/verify", Tags: tags,
 		Summary: "Pass the second factor", Description: "The code of the authenticator or a recovery code; finishes the sign-in.",
-	}, declareStep(domain.ErrMFAFailed, domain.ErrLoginFailed)...), h.verifyMFA)
+	}, declareStep(domain.ErrMFAFailed, domain.ErrMFACodeUsed, domain.ErrLoginFailed)...), h.verifyMFA)
 	huma.Register(api, httpkit.NewSignInOperation(huma.Operation{
 		OperationID: "requestPasswordReset", Method: http.MethodPost, Path: SignInPrefix + "/password-reset", Tags: tags,
 		Summary: "Ask for a reset link", DefaultStatus: http.StatusAccepted,

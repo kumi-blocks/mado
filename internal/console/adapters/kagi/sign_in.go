@@ -62,6 +62,7 @@ var signInErrors = map[string]errs.Definition{
 	"KAGI-0049": domain.ErrInvitationExpired,
 	"KAGI-0055": domain.ErrRecoveryWaiting,
 	"KAGI-0056": domain.ErrRecoveryExpired,
+	"KAGI-0057": domain.ErrMFACodeUsed,
 }
 
 type discoverRequest struct {

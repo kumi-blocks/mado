@@ -142,6 +142,7 @@ func TestKagiRefusalsReadAsTheConsoleCodes(t *testing.T) {
 		{http.StatusTooManyRequests, "KAGI-0016", domain.ErrSignInLocked},
 		{http.StatusTooManyRequests, "KUMI-0010", domain.ErrSignInLocked},
 		{http.StatusUnauthorized, "KAGI-0017", domain.ErrMFAFailed},
+		{http.StatusUnauthorized, "KAGI-0057", domain.ErrMFACodeUsed},
 		{http.StatusUnauthorized, "KAGI-0018", domain.ErrSignInExpired},
 		{http.StatusUnauthorized, "KUMI-0002", domain.ErrProductUnavailable},
 		{http.StatusTooManyRequests, "KUMI-0012", domain.ErrProductUnavailable},

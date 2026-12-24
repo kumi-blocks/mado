@@ -8576,7 +8576,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0017" | "KAGI-0018" | "KUMI-0002" | "KUMI-0013";
+                        code?: "KAGI-0017" | "KAGI-0018" | "KAGI-0057" | "KUMI-0002" | "KUMI-0013";
                     };
                 };
             };
@@ -8794,7 +8794,7 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"] & {
                         /** @enum {string} */
-                        code?: "KAGI-0017" | "KAGI-0018" | "KUMI-0002" | "KUMI-0013";
+                        code?: "KAGI-0017" | "KAGI-0018" | "KAGI-0057" | "KUMI-0002" | "KUMI-0013";
                     };
                 };
             };

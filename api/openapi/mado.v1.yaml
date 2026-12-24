@@ -2115,6 +2115,13 @@ paths:
                     status: 400
                     title: Wrong code
                     type: https://kumi.dev/errors/MADO-0014
+                MADO-0024:
+                  summary: Code already used, wait for the next one
+                  value:
+                    code: MADO-0024
+                    status: 400
+                    title: Code already used, wait for the next one
+                    type: https://kumi.dev/errors/MADO-0024
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -2125,6 +2132,7 @@ paths:
                           - MADO-0005
                           - MADO-0011
                           - MADO-0014
+                          - MADO-0024
                         type: string
                     type: object
           description: Bad Request
@@ -2315,6 +2323,7 @@ paths:
         - MADO-0013
         - MADO-0014
         - MADO-0017
+        - MADO-0024
   /bff/sign-in/mfa/setup:
     post:
       description: The secret stays in Kagi; the browser draws the QR code.
@@ -2600,6 +2609,13 @@ paths:
                     status: 400
                     title: Wrong code
                     type: https://kumi.dev/errors/MADO-0014
+                MADO-0024:
+                  summary: Code already used, wait for the next one
+                  value:
+                    code: MADO-0024
+                    status: 400
+                    title: Code already used, wait for the next one
+                    type: https://kumi.dev/errors/MADO-0024
               schema:
                 allOf:
                   - $ref: "#/components/schemas/Problem"
@@ -2610,6 +2626,7 @@ paths:
                           - MADO-0005
                           - MADO-0011
                           - MADO-0014
+                          - MADO-0024
                         type: string
                     type: object
           description: Bad Request
@@ -2800,6 +2817,7 @@ paths:
         - MADO-0013
         - MADO-0014
         - MADO-0017
+        - MADO-0024
   /bff/sign-in/password:
     post:
       description: A wrong password and an unknown email answer the same.
@@ -4445,3 +4463,7 @@ x-kumi-errors:
     name: recovery_waiting
     status: 409
     title: The recovery link does not work yet
+  - code: MADO-0024
+    name: mfa_code_used
+    status: 400
+    title: Code already used, wait for the next one

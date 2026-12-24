@@ -205,12 +205,18 @@ func (b *e2eBrowser) capture(t *testing.T, name string, take func(png *[]byte) c
 // fresh code. The email is already there when the console asked for the second factor again.
 func (b *e2eBrowser) signIn(t *testing.T, email, password string, codes *totpCodes) {
 	t.Helper()
+	b.openMFA(t, email, password)
+	b.fill(t, "#passcode", codes.readFresh(t))
+	b.clickButton(t, "Verify")
+}
+
+// openMFA walks the sign-in up to the step of the code.
+func (b *e2eBrowser) openMFA(t *testing.T, email, password string) {
+	t.Helper()
 	b.fill(t, "#email", email)
 	b.clickButton(t, "Continue")
 	b.fill(t, "#password", password)
 	b.clickButton(t, "Sign in")
-	b.fill(t, "#passcode", codes.readFresh(t))
-	b.clickButton(t, "Verify")
 }
 
 // readMe answers the scopes and operations /bff/me lists, to explain a menu.
