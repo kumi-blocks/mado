@@ -74,7 +74,7 @@ func (h Handlers) readSSOReason(r *http.Request, err error) string {
 // buildSSOCookie is the only SameSite=Lax cookie of the console: the provider's return is a navigation from another
 // site, which never brings a Strict cookie (ADR 34, point 1, step 3).
 func buildSSOCookie(value string, maxAge int) http.Cookie {
-	c := buildCookie(httpkit.SSOCookie, value, maxAge)
+	c := buildCookie(httpkit.SSOCookie, value, maxAge) //nolint:gosec // buildCookie sets Secure and HttpOnly
 	c.SameSite = http.SameSiteLaxMode
 	return c
 }

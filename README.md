@@ -61,7 +61,7 @@ Outros alvos: `make migrate`, `make migrate-status`, `make openapi` (regrava `ap
 
 O CI (`.github/workflows/ci.yml`) roda `make build lint test web-check contracts-check` em PR e em merge no `develop`, com os produtos clonados do `develop`. A integração e o e2e rodam pelo `integration.yml`, disparado à mão (`workflow_dispatch`): `e2e_run` escolhe um teste só, e a falha guarda a tela e o HTML, sem os segredos, no artefato `e2e-failure`.
 
-Antes de todo push na `develop` que mude mais que Markdown, rode `make pre-push` com o Docker de pé, já com o `git pull --rebase` feito. Se a `develop` andar durante a rodada, faça o rebase e repita só quando os commits novos mexerem no código que a sua mudança usa ou altera. Ele roda o mesmo que o CI e mais as suítes que precisam de Docker (`make test-integration` e o e2e do navegador, que usa o Kagi de `../kagi`). Essas o CI não roda, para poupar os minutos do Actions: o `integration.yml` só sobe à mão (`workflow_dispatch`).
+Antes de todo push na `develop` que mude mais que Markdown, rode `make pre-push` com o Docker de pé, já com o `git pull --rebase` feito. Se a `develop` andar durante a rodada, faça o rebase e repita só quando os commits novos mexerem no código que a sua mudança usa ou altera. Ele roda o mesmo que o CI e mais as suítes que precisam de Docker (`make test-integration` e o e2e do navegador, que usa o Kagi de `../kagi`). Essas o CI não roda, para poupar os minutos do Actions: o `integration.yml` só sobe à mão (`workflow_dispatch`). O `pre-push` também falha quando o código alcança uma vulnerabilidade publicada (`make vuln`, com o govulncheck) ou quando um commit novo traz um segredo (`make secrets`, com o gitleaks).
 
 ## Configuração
 

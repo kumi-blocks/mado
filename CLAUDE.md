@@ -7,6 +7,7 @@ must name something an agent would get wrong without it.
 # Commands
 
 - Every push to `develop` that changes more than Markdown needs `make pre-push` green, after `git pull --rebase`. If `develop` moved during the run, rebase, and repeat it only when the new commits touch code that your change uses or changes. It runs what the CI runs plus the Docker suites. The CI does not run those, so a push without it can break `develop` with no red check. Never add a `push` or `pull_request` trigger to `integration.yml`: Actions minutes are limited. It needs the sibling checkouts of the products at `develop`, Kagi included, and bun.
+- `make vuln` (govulncheck) and `make secrets` (gitleaks on the commits out of `develop`) are part of `pre-push`. In a container that blocks vuln.go.dev, build the database from the module `golang.org/x/vulndb` (`cmd/indexdb` over `data/osv`) and set `VULN_DB=file://<dir>`. A false positive of gitleaks gets `gitleaks:allow` on its line.
 - Build and unit tests: `make build`, `make test`. One Go test: `go test ./internal/console/command -run TestName`.
 - Lint: `make lint` (gofmt, vet, golangci-lint with the `integration` tag, squawk on `migrations/mado`, contract check).
 - SPA: `make web-check` runs what CI runs. In `web/`: `bun run test`, `bun run lint`, `bun run typecheck`, `bun run format`, `bun run dev` (port 7002, proxies to `MADO_BACKEND`, default `http://localhost:8160`).
