@@ -13,8 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/runtime"
+	"github.com/chromedp/cdproto/target"
 	"github.com/chromedp/chromedp"
 	"github.com/moby/moby/api/types/container"
 	"github.com/pquerna/otp/totp"
@@ -286,10 +288,20 @@ func (b *e2eBrowser) readSignedInName(t *testing.T) string {
 	return name
 }
 
+// readLocation asks the browser, and not the document: a document that a navigation is replacing answers "Inspected
+// target navigated or closed", and waitPathPrefix asks in the middle of navigations.
 func (b *e2eBrowser) readLocation(t *testing.T) string {
 	t.Helper()
 	var location string
-	b.run(t, chromedp.Location(&location))
+	b.run(t, chromedp.ActionFunc(func(ctx context.Context) error {
+		c := chromedp.FromContext(ctx)
+		info, err := target.GetTargetInfo().WithTargetID(c.Target.TargetID).Do(cdp.WithExecutor(ctx, c.Browser))
+		if err != nil {
+			return err
+		}
+		location = info.URL
+		return nil
+	}))
 	return location
 }
 
